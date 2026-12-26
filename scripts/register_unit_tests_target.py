@@ -9,13 +9,13 @@ host build, not a firmware build).
 
 import os
 
-Import("env")
+Import("env")  # noqa: F821  -- provided by PlatformIO at script load
 
-PROJECT_DIR = env["PROJECT_DIR"]
+PROJECT_DIR = env["PROJECT_DIR"]  # noqa: F821
 BUILD_DIR = os.path.join(PROJECT_DIR, "build", "test")
 TEST_SRC_DIR = os.path.join(PROJECT_DIR, "test")
 
-env.AddCustomTarget(
+env.AddCustomTarget(  # noqa: F821
     name="unit-tests",
     dependencies=None,
     actions=[

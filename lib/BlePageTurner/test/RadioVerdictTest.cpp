@@ -20,9 +20,9 @@ RadioInputs reading(const Phase phase) {
 }
 
 struct Row {
-  const char* name = nullptr;
+  const char* name;
   RadioInputs in;
-  Why want{};
+  Why want;
 };
 
 template <typename F>

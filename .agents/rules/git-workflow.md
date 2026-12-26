@@ -64,10 +64,11 @@ commit; a pure refactor preserves behavior and goes in its own commit.
 
 ### Syncing With Upstream
 
-Upstream merges into `develop` are their own PR, with no other changes, except
-one lint commit for upstream Python so the required ruff job passes: run
-`ruff format` and `ruff check --fix`, then fix the rest by hand or suppress it
-with a one-line reason, and list those hand edits in the PR. Paths below are from the repository root.
+Upstream merges into `develop` are their own PR, with no other changes. ruff
+and clang-tidy skip upstream's code, so do not reformat or tidy it. If another
+required check fails on upstream's code (for example a compiler warning), make
+the smallest fix and list it in the PR. Paths below are from the repository
+root.
 
 - **Fork-owned; keep the fork's version:** `SCOPE.md`,
   `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`,
@@ -101,9 +102,10 @@ with a one-line reason, and list those hand edits in the PR. Paths below are fro
 - **Everything else** in `.agents/` is upstream technical guidance. Take
   upstream's version, but adapt or drop any upstream policy wording in it
   (human approval for commits, no agent PRs, interactive apps out of scope).
-- **Merge method:** a sync PR must land as a merge commit, not a squash, so
-  git records the upstream parent. If the repository allows only squash
-  merges, the owner merges the sync locally and pushes it.
+- **Merge method:** merge a sync PR with a merge commit, never a squash, so
+  git records the upstream parent. Without it, the same conflicts return at the
+  next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
+  Squash-merge every other PR.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.

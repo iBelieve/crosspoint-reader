@@ -106,9 +106,11 @@ yourself; do not leave them for CI to find.
 3. **Static analysis:** `pio check -e x4c --fail-on-defect low --fail-on-defect medium --fail-on-defect high`,
    and `./bin/clang-tidy-check` (clang-tidy 21, for example
    `pip install clang-tidy==21.1.6`; pass changed files to check only those
-   while iterating). clang-tidy covers the sources the host test build compiles.
+   while iterating). clang-tidy covers the sources the host test build compiles
+   and reports only on lines that differ from upstream; `--all` shows the rest.
    For Python, `ruff check .` and `ruff format --check .` (ruff 0.16.9, as
-   CI pins; `ruff.toml` lists the covered paths). For JavaScript, `npm ci && npx eslint .`.
+   CI pins). ruff covers only the fork's own files: add each new Python file to
+   `include` in `ruff.toml`. For JavaScript, `npm ci && npx eslint .`.
 4. **Firmware build:** `pio run -e <env>` for each board the change affects.
    CI builds boards other than `x4c` only on PRs with the `all-boards` label.
 5. **Any other linter or test job** in `.github/workflows/ci.yml`. Read it at
@@ -121,6 +123,8 @@ Rules for these checks:
   can compile, as `lib/LibraryIndex` does, and keep the activity a thin UI
   layer. A bug fix gets a test that fails before the fix when the code is
   host-testable.
+- Do not reformat or tidy upstream's code: edits that change no behavior make
+  every upstream sync conflict.
 - Do not add compiler warnings, cppcheck or clang-tidy findings, or lint findings. Fix the
   cause. Suppress only with a one-line reason at the suppression.
 - Never skip, disable, weaken, or delete a test or check to get green. If a
