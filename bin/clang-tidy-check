@@ -146,17 +146,27 @@ def parse_changed_lines(diff):
     return ranges
 
 
+def filter_names(path):
+    """The path suffixes that clang-tidy can know a file by.
+
+    A header included as "../Foo.h" is reported as dir/../Foo.h, which does not
+    end with its own path. The slashes stop partial directory names matching.
+    """
+    parts = path.split("/")
+    return [f"/{path}"] + ["/../" + "/".join(parts[i:]) for i in range(1, len(parts))]
+
+
 def line_filter(base):
     """clang-tidy's --line-filter value for the lines that differ from base."""
     prefixes = ["--src-prefix=a/", "--dst-prefix=b/"]
     diff = git("diff", "-U0", "--no-color", "--no-ext-diff", *prefixes, base, "--", "*.c", "*.cpp", "*.h")
     changed = parse_changed_lines(diff)
-    # clang-tidy matches names as path suffixes; the slash stops partial directory names.
     return json.dumps(
         [
-            {"name": f"/{path}", "lines": lines}
+            {"name": name, "lines": lines}
             for path, lines in sorted(changed.items())
             if not path.startswith(EXCLUDED_PREFIXES)
+            for name in filter_names(path)
         ]
     )
 

@@ -48,7 +48,7 @@ class ChangedLinesTest(unittest.TestCase):
 
     def changed(self):
         entries = json.loads(tidy.line_filter(tidy.upstream_base("upstream")))
-        return {entry["name"]: entry["lines"] for entry in entries}
+        return {entry["name"]: entry["lines"] for entry in entries if not entry["name"].startswith("/../")}
 
     def test_reports_changed_and_added_lines_only(self):
         self.write("lib/A.cpp", "one\nTWO\nthree\nfour\nfive\nsix\n")
@@ -56,6 +56,11 @@ class ChangedLinesTest(unittest.TestCase):
         (self.root / "lib/Gone.cpp").unlink()
         self.commit("fork")
         self.assertEqual(self.changed(), {"/lib/A.cpp": [[2, 2], [5, 6]], "/lib/New.h": [[1, 2]]})
+
+    def test_names_cover_headers_included_through_a_parent_directory(self):
+        reported = "/repo/test/../src/util/../store/Entry.h"
+        self.assertTrue(any(reported.endswith(name) for name in tidy.filter_names("src/store/Entry.h")))
+        self.assertFalse(any(reported.endswith(name) for name in tidy.filter_names("src/other/Entry.h")))
 
     def test_a_pure_deletion_leaves_nothing_to_report(self):
         self.write("lib/A.cpp", "one\nfour\n")
