@@ -3,10 +3,12 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "clang-tidy-check"
 loader = importlib.machinery.SourceFileLoader("clang_tidy_check", str(SCRIPT))
@@ -22,6 +24,11 @@ class ChangedLinesTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        # A git hook's GIT_DIR would point these commands at the real repository.
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        patched = mock.patch.dict(os.environ, environment, clear=True)
+        patched.start()
+        self.addCleanup(patched.stop)
         original_root = tidy.ROOT
         self.addCleanup(setattr, tidy, "ROOT", original_root)
         tidy.ROOT = str(self.root)
