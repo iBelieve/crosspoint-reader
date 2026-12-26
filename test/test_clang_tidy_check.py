@@ -82,7 +82,9 @@ class ChangedLinesTest(unittest.TestCase):
         self.commit("upstream 2")
         self.git("checkout", "--quiet", "fork")
         self.assertEqual(self.changed(), {"/lib/New.h": [[1, 1]]})
-        self.git("merge", "--quiet", "--no-edit", "upstream")
+        self.git("merge", "--quiet", "--no-commit", "upstream")
+        self.assertEqual(self.changed(), {"/lib/New.h": [[1, 1]]})
+        self.commit("merge")
         self.assertEqual(self.changed(), {"/lib/New.h": [[1, 1]]})
 
 

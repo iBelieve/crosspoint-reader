@@ -117,19 +117,28 @@ def filtered_database(database, build_dir, out_dir):
     return sorted({p for p, _ in seen})
 
 
+def run_git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False)
+
+
 def git(*args):
-    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False)
+    result = run_git(*args)
     if result.returncode != 0:
         sys.exit(f"git {args[0]} failed: {result.stderr.strip() or 'no output'}")
     return result.stdout
 
 
 def upstream_base(ref):
-    """The newest upstream commit that HEAD contains."""
+    """The newest upstream commit in HEAD, or in a merge that is not committed yet."""
     if ref is None:
-        git("fetch", "--quiet", "--no-tags", UPSTREAM_URL, UPSTREAM_BRANCH)
+        git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", UPSTREAM_URL, UPSTREAM_BRANCH)
         ref = "FETCH_HEAD"
-    return git("merge-base", "HEAD", ref).strip()
+    base = git("merge-base", "HEAD", ref).strip()
+    if run_git("rev-parse", "--quiet", "--verify", "MERGE_HEAD").returncode == 0:
+        merging = git("merge-base", "MERGE_HEAD", ref).strip()
+        if run_git("merge-base", "--is-ancestor", base, merging).returncode == 0:
+            base = merging
+    return base
 
 
 def parse_changed_lines(diff):
