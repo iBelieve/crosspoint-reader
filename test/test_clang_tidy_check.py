@@ -4,6 +4,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -93,6 +94,14 @@ class ChangedLinesTest(unittest.TestCase):
         self.assertEqual(self.changed(), {"/lib/New.h": [[1, 1]]})
         self.commit("merge")
         self.assertEqual(self.changed(), {"/lib/New.h": [[1, 1]]})
+
+    def test_a_filter_longer_than_one_argument_still_runs(self):
+        lines = json.dumps([{"name": f"/lib/File{i}.cpp", "lines": [[1, 2]]} for i in range(5000)])
+        self.assertGreater(len(lines), 128 * 1024)
+        saved = tidy.write_line_filter(str(self.root), lines)
+        self.assertEqual(shlex.split(Path(saved).read_text(encoding="utf-8")), [f"--line-filter={lines}"])
+        _, code, out, _ = tidy.run_one("echo", "db", "A.cpp", False, saved)
+        self.assertEqual((code, out.split()[0]), (0, f"@{saved}"))
 
 
 if __name__ == "__main__":

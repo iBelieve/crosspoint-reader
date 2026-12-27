@@ -180,6 +180,14 @@ def line_filter(base):
     )
 
 
+def write_line_filter(directory, lines):
+    """Save the option as a clang-tidy parameter file: Linux limits one argument to 128 KiB."""
+    path = os.path.join(directory, "line-filter")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(shlex.quote(f"--line-filter={lines}"))
+    return path
+
+
 def select(found, only):
     if only is None:
         return found
@@ -192,10 +200,10 @@ def select(found, only):
     return [p for p in found if p in wanted]
 
 
-def run_one(binary, build_dir, path, fix, lines):
+def run_one(binary, build_dir, path, fix, filter_file):
     cmd = [binary, "-p", build_dir, "--quiet", path]
-    if lines:
-        cmd.insert(1, f"--line-filter={lines}")
+    if filter_file:
+        cmd.insert(1, f"@{filter_file}")
     if fix:
         cmd.insert(1, "--fix")
     result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
@@ -236,6 +244,7 @@ def main():
     tidy_db = os.path.join(build_dir, "clang-tidy")
     paths = select(filtered_database(configure(build_dir), build_dir, tidy_db), args.files or None)
     paths = paths[shard - 1 :: shards]
+    filter_file = write_line_filter(tidy_db, lines) if lines else None
     if not paths:
         # A full run that finds nothing means the database or filters are wrong.
         print("No sources to check.")
@@ -245,7 +254,7 @@ def main():
     jobs = 1 if args.fix else args.jobs
     failed = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(run_one, binary, tidy_db, p, args.fix, lines) for p in paths]
+        futures = [pool.submit(run_one, binary, tidy_db, p, args.fix, filter_file) for p in paths]
         for future in concurrent.futures.as_completed(futures):
             path, code, out, err = future.result()
             if code != 0 or out:
