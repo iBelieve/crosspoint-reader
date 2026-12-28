@@ -124,8 +124,9 @@ root.
     - possible loss of data or an unsafe rollback;
     - on `x4c`, a change to partitions, the bootloader (including one from a
       platform bump), or code that flashes firmware or recovers a device;
-    - a new workflow trigger, permission, or use of a secret, or a changed job
-      that has a secret or write permission, other than adding release boards;
+    - a new workflow trigger, permission, or use of a secret, or a change to a
+      job that has a secret or write permission, or to a script it runs, other
+      than adding release boards;
     - a finding you cannot fix, or a check you cannot pass without weakening it.
 
 When upstream adds a release board, add it to the `all-boards` list in
