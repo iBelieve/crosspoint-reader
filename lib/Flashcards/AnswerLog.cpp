@@ -10,8 +10,6 @@
 namespace flashcards {
 namespace {
 
-constexpr uint8_t RATING_UNDO = 0;
-
 uint32_t recordCrc(const AnswerRecord& record) { return crc32Update(0, &record, offsetof(AnswerRecord, crc32)); }
 
 bool headerIsValid(HalFile& file) {
@@ -48,15 +46,17 @@ uint64_t prepareForAppend(HalFile& file) {
 
 bool AnswerLog::append(const Answer& answer) { return appendRecord(answer, static_cast<uint8_t>(answer.rating)); }
 
-bool AnswerLog::undo(const Answer& answer) { return appendRecord(answer, RATING_UNDO); }
+bool AnswerLog::undo(const Answer& answer) { return appendRecord(answer, ANSWER_UNDO); }
 
-bool AnswerLog::appendRecord(const Answer& answer, const uint8_t rating) {
+bool AnswerLog::markSending() { return appendRecord({}, ANSWER_SENDING); }
+
+bool AnswerLog::appendRecord(const Answer& answer, const uint8_t kind) {
   AnswerRecord record{};
   record.cardId = answer.cardId;
   record.answeredAtMs = answer.answeredAtMs;
   record.setId = answer.setId;
   record.takenMs = answer.takenMs;
-  record.rating = rating;
+  record.kind = kind;
   record.crc32 = recordCrc(record);
 
   HalFile file = Storage.open(path, O_RDWR | O_CREAT);
@@ -78,10 +78,22 @@ bool AnswerLog::appendRecord(const Answer& answer, const uint8_t rating) {
     return false;
   }
   if (!file.close()) {
+    // The record may be on the card or not. Remove it, or answering again would
+    // count twice.
     LOG_ERR("ANSWERS", "close failed");
+    removeRecordAt(offset);
     return false;
   }
   return true;
+}
+
+void AnswerLog::removeRecordAt(const uint64_t offset) {
+  HalFile file = Storage.open(path, O_RDWR);
+  if (!file) return;
+  if (file.fileSize64() > offset && !file.truncate(offset)) {
+    LOG_ERR("ANSWERS", "could not remove the record");
+  }
+  file.close();
 }
 
 bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
@@ -123,17 +135,21 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
     }
     for (size_t i = 0; i < batch; i++) {
       const AnswerRecord& record = chunk[i];
-      if (record.crc32 != recordCrc(record) || record.rating > static_cast<uint8_t>(Rating::Easy)) {
+      if (record.crc32 != recordCrc(record) || record.kind > ANSWER_SENDING) {
         out.damaged++;
         continue;
       }
-      if (record.setId != setId) continue;
-      if (record.rating != RATING_UNDO) {
-        out.items[out.count++] = Answer{record.cardId, record.answeredAtMs, record.setId, record.takenMs,
-                                        static_cast<Rating>(record.rating)};
+      if (record.kind == ANSWER_SENDING) {
+        out.sent = out.count;
         continue;
       }
-      for (size_t k = out.count; k-- > 0;) {
+      if (record.setId != setId) continue;
+      if (record.kind != ANSWER_UNDO) {
+        out.items[out.count++] =
+            Answer{record.cardId, record.answeredAtMs, record.setId, record.takenMs, static_cast<Rating>(record.kind)};
+        continue;
+      }
+      for (size_t k = out.count; k-- > out.sent;) {
         if (out.items[k].cardId != record.cardId || out.items[k].answeredAtMs != record.answeredAtMs) continue;
         std::move(out.items.get() + k + 1, out.items.get() + out.count, out.items.get() + k);
         out.count--;
@@ -149,6 +165,15 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
   return true;
 }
 
-bool AnswerLog::clear() { return !Storage.exists(path) || Storage.remove(path); }
+bool AnswerLog::clear(const uint32_t currentSetId) {
+  if (!Storage.exists(path)) return true;
+  AnswerList current;
+  if (!read(currentSetId, current)) return false;
+  if (current.count > 0) {
+    LOG_ERR("ANSWERS", "kept: %u answers are for the current cards", static_cast<unsigned>(current.count));
+    return false;
+  }
+  return Storage.remove(path);
+}
 
 }  // namespace flashcards

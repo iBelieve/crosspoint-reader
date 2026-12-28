@@ -29,6 +29,11 @@ inline constexpr size_t RATING_COUNT = 4;
 
 enum class CardKind : uint8_t { New = 0, Learning = 1, Review = 2, Relearning = 3 };
 
+enum CardFileFlags : uint8_t {
+  // Anki's "New cards ignore review limit" option.
+  FILE_NEW_IGNORES_REVIEW_LIMIT = 1 << 0,
+};
+
 enum CardFlags : uint8_t {
   // The part of the hint that is not shown at first can be asked for.
   CARD_HINT_ON_REQUEST = 1 << 0,
@@ -51,7 +56,8 @@ struct CardFileHeader {
   uint32_t learnAheadSecs;
   uint32_t textBytes;
   uint8_t dayCount;
-  uint8_t reserved[23];
+  uint8_t flags;
+  uint8_t reserved[22];
 };
 static_assert(sizeof(CardFileHeader) == 64);
 
@@ -96,12 +102,17 @@ struct AnswerLogHeader {
 };
 static_assert(sizeof(AnswerLogHeader) == 16);
 
+// Takes back the answer with the same cardId, setId and answeredAtMs.
+inline constexpr uint8_t ANSWER_UNDO = 0;
+// The records before it may have reached the service and can no longer be undone.
+inline constexpr uint8_t ANSWER_SENDING = 5;
+
 struct AnswerRecord {
   int64_t cardId;
   int64_t answeredAtMs;
   uint32_t setId;
   uint32_t takenMs;
-  uint8_t rating;  // 0 takes back the answer with the same cardId and answeredAtMs
+  uint8_t kind;  // a Rating, or ANSWER_UNDO or ANSWER_SENDING
   uint8_t reserved[3];
   uint32_t crc32;  // of the bytes before it
 };

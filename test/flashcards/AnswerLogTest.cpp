@@ -41,7 +41,7 @@ using Ids = std::vector<int64_t>;
 
 TEST_F(AnswerLogTest, MissingLogIsEmpty) {
   EXPECT_EQ(cardIds(), Ids{});
-  EXPECT_TRUE(log.clear());
+  EXPECT_TRUE(log.clear(SET));
 }
 
 TEST_F(AnswerLogTest, KeepsAnswersInOrder) {
@@ -71,6 +71,7 @@ TEST_F(AnswerLogTest, WritesTheBytesTheServiceExpects) {
   ASSERT_TRUE(log.append(Answer{1'600'000'000'123, 1'700'000'100'000, 0x12345678, 4321, Rating::Good}));
   ASSERT_TRUE(log.append(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, Rating::Again}));
   ASSERT_TRUE(log.undo(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, Rating::Again}));
+  ASSERT_TRUE(log.markSending());
   std::ifstream in(std::string(FLASHCARDS_FIXTURE_DIR) + "/answers.log", std::ios::binary);
   EXPECT_EQ(bytes(), fake::Bytes(std::istreambuf_iterator<char>(in), {}));
 }
@@ -130,7 +131,7 @@ TEST_F(AnswerLogTest, RemovesAPartialRecordAfterAFailedWrite) {
 
 TEST_F(AnswerLogTest, SkipsDamagedRecords) {
   for (int64_t i = 1; i <= 3; i++) ASSERT_TRUE(log.append(answerAt(i, i)));
-  bytes()[sizeof(AnswerLogHeader) + sizeof(AnswerRecord) + offsetof(AnswerRecord, rating)] ^= 1;
+  bytes()[sizeof(AnswerLogHeader) + sizeof(AnswerRecord) + offsetof(AnswerRecord, kind)] ^= 1;
   AnswerList list;
   ASSERT_TRUE(log.read(SET, list));
   EXPECT_EQ(list.count, 2u);
@@ -148,20 +149,41 @@ TEST_F(AnswerLogTest, NeverTouchesALogItDoesNotKnow) {
   EXPECT_EQ(bytes(), before);
 }
 
-TEST_F(AnswerLogTest, ReportsReadAndCloseErrors) {
+TEST_F(AnswerLogTest, ReportsReadErrors) {
   ASSERT_TRUE(log.append(answerAt(1, 1000)));
   AnswerList list;
   fake::failReadAfter = 1;
   EXPECT_FALSE(log.read(SET, list));
   EXPECT_EQ(list.count, 0u);
-  fake::failReadAfter = -1;
+}
+
+// Answering again must not leave two answers for one review.
+TEST_F(AnswerLogTest, AnAnswerReportedAsNotSavedIsNotInTheLog) {
+  ASSERT_TRUE(log.append(answerAt(1, 1000)));
   fake::failClose = true;
   EXPECT_FALSE(log.append(answerAt(2, 2000)));
+  fake::failClose = false;
+  EXPECT_EQ(cardIds(), Ids{1});
+}
+
+TEST_F(AnswerLogTest, AnswersThatMayHaveBeenSentCannotBeUndone) {
+  ASSERT_TRUE(log.append(answerAt(1, 1000)));
+  ASSERT_TRUE(log.markSending());
+  ASSERT_TRUE(log.append(answerAt(2, 2000)));
+  AnswerList list;
+  ASSERT_TRUE(log.read(SET, list));
+  EXPECT_EQ(list.count, 2u);
+  EXPECT_EQ(list.sent, 1u);
+  ASSERT_TRUE(log.undo(answerAt(1, 1000)));
+  ASSERT_TRUE(log.undo(answerAt(2, 2000)));
+  EXPECT_EQ(cardIds(), Ids{1});
 }
 
 TEST_F(AnswerLogTest, ClearDeletesTheLog) {
   ASSERT_TRUE(log.append(answerAt(1, 1000)));
-  ASSERT_TRUE(log.clear());
+  EXPECT_FALSE(log.clear(SET));  // the cards on the reader are still these
+  EXPECT_EQ(cardIds(), Ids{1});
+  ASSERT_TRUE(log.clear(SET + 1));
   EXPECT_FALSE(fake::files.contains(PATH));
   EXPECT_EQ(cardIds(), Ids{});
 }

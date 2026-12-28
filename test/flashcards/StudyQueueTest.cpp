@@ -160,14 +160,46 @@ TEST_F(StudyQueueTest, DailyLimitsHoldAfterSkippedDays) {
   built.addCard(6, deck, CardKind::New, 1);
   start();
   const uint32_t tomorrow = NOON + DAY;
-  expectCounts(tomorrow, 1, 0, 2);
+  expectCounts(tomorrow, 0, 0, 2);
   ASSERT_TRUE(give(show(tomorrow), Rating::Good, tomorrow));
   ASSERT_TRUE(give(show(tomorrow), Rating::Good, tomorrow));
-  EXPECT_EQ(show(tomorrow), 4u);  // reviews used up, a new card is left
+  EXPECT_EQ(show(tomorrow), NO_CARD);  // new cards count towards the review limit
+  expectCounts(tomorrow, 0, 0, 0);
+  expectCounts(tomorrow + DAY, 0, 0, 2);
+
+  built.header.flags = FILE_NEW_IGNORES_REVIEW_LIMIT;
+  start();
   expectCounts(tomorrow, 1, 0, 0);
+  EXPECT_EQ(show(tomorrow), 4u);
   ASSERT_TRUE(give(4, Rating::Easy, tomorrow));
   EXPECT_EQ(show(tomorrow), NO_CARD);
   expectCounts(tomorrow + DAY, 1, 0, 2);
+}
+
+TEST_F(StudyQueueTest, NewCardsUseUpTheReviewLimit) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 5, 2);
+  for (int64_t id = 1; id <= 3; id++) built.addCard(id, deck, CardKind::New);
+  built.addCard(4, deck, CardKind::Review);
+  start();
+  expectCounts(NOON, 2, 0, 0);
+}
+
+TEST_F(StudyQueueTest, AStepIntoTheNextDayIsDueFromItsStart) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[0].learnSteps[1] = DAY;
+  built.addCard(1, deck, CardKind::New).next[2] = -static_cast<int32_t>(DAY);
+  start();
+  const uint32_t evening = NOON + 8 * 3600;
+  ASSERT_TRUE(give(0, Rating::Again, evening));
+  ASSERT_TRUE(give(0, Rating::Good, evening + 60));
+  EXPECT_EQ(show(evening + 61), NO_CARD);
+  expectCounts(evening + 61, 0, 0, 0);
+  const uint32_t morning = TestCardFile::DAY0 + DAY;
+  EXPECT_EQ(show(morning), 0u);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -60);  // still in its learning steps
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -static_cast<int32_t>(DAY));
+  ASSERT_TRUE(give(0, Rating::Good, morning));
+  EXPECT_EQ(show(morning + 9 * DAY), NO_CARD);
 }
 
 TEST_F(StudyQueueTest, ParentLimitsApplyOnlyWhenStudyingTheParent) {
@@ -188,7 +220,7 @@ TEST_F(StudyQueueTest, ParentLimitsApplyOnlyWhenStudyingTheParent) {
 }
 
 TEST_F(StudyQueueTest, LoadRestoresTheSession) {
-  const uint16_t deck = built.addDeck("A", NO_DECK, 100, 2);
+  const uint16_t deck = built.addDeck("A", NO_DECK, 100, 30);
   for (int64_t id = 1; id <= 40; id++) built.addCard(id, deck, id % 2 ? CardKind::New : CardKind::Review);
   start();
   uint32_t now = NOON;
@@ -204,7 +236,7 @@ TEST_F(StudyQueueTest, LoadRestoresTheSession) {
 }
 
 TEST_F(StudyQueueTest, UndoRestoresEachEarlierState) {
-  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 1);
+  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 2);
   built.addCard(1, deck, CardKind::New);
   built.addCard(2, deck, CardKind::Review);
   start();
@@ -245,6 +277,35 @@ TEST_F(StudyQueueTest, AFailedSaveChangesNothing) {
   EXPECT_EQ(queue.undo(), NO_CARD);
   EXPECT_EQ(show(NOON), NO_CARD);
   EXPECT_TRUE(queue.canUndo());
+}
+
+TEST_F(StudyQueueTest, AFailedUndoChangesNothing) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  for (int reads = 0; reads < 4; reads++) {
+    fake::failReadAfter = reads;
+    EXPECT_EQ(queue.undo(), NO_CARD) << reads;
+    fake::failReadAfter = -1;
+    EXPECT_TRUE(queue.canUndo());
+    expectCounts(NOON, 0, 1, 0);
+  }
+  EXPECT_EQ(queue.undo(), 0u);
+}
+
+TEST_F(StudyQueueTest, CannotUndoAnswersThatMayHaveBeenSent) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  ASSERT_TRUE(log.markSending());
+  ASSERT_TRUE(queue.load(file, log));
+  EXPECT_FALSE(queue.canUndo());
+  ASSERT_TRUE(give(1, Rating::Good, NOON));
+  EXPECT_EQ(queue.undo(), 1u);
+  EXPECT_FALSE(queue.canUndo());
+  EXPECT_EQ(show(NOON), 1u);
 }
 
 TEST_F(StudyQueueTest, LoadFailsOnUnreadableFiles) {

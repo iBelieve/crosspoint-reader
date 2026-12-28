@@ -21,6 +21,7 @@ struct Answer {
 struct AnswerList {
   std::unique_ptr<Answer[]> items;
   size_t count = 0;
+  size_t sent = 0;     // how many of them may have reached the service
   size_t damaged = 0;  // records skipped because their checksum was wrong
 };
 
@@ -34,18 +35,27 @@ class AnswerLog {
 
   // True only once the answer is on the card.
   bool append(const Answer& answer);
-  // Takes back an answer by adding a record; nothing is erased.
+  // Takes back an answer by adding a record; nothing is erased. Only for an
+  // answer that has not been sent.
   bool undo(const Answer& answer);
+
+  // Call before each upload. An upload can arrive although its reply is lost, so
+  // from here on the answers in the log cannot be undone.
+  bool markSending();
 
   // Answers given on card file `setId`, oldest first, without those taken
   // back. A missing log is empty; false means it could not be read.
   bool read(uint32_t setId, AnswerList& out) const;
 
-  // Deletes the log. Call only after the service has confirmed every answer.
-  bool clear();
+  // Deletes the log. Call only after the service has confirmed every answer and
+  // a new card file is in place; `currentSetId` is that file's. Until then the
+  // log is what marks cards as answered, so this refuses while it holds answers
+  // for the current file.
+  bool clear(uint32_t currentSetId);
 
  private:
-  bool appendRecord(const Answer& answer, uint8_t rating);
+  bool appendRecord(const Answer& answer, uint8_t kind);
+  void removeRecordAt(uint64_t offset);
 
   const char* path;
 };

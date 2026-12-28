@@ -47,8 +47,8 @@ class StudyQueue {
   bool answer(uint32_t card, Rating rating, int64_t nowMs, uint32_t takenMs);
 
   bool canUndo() const { return hasLast; }
-  // Takes back the last answer given on this card file. Returns its card, or
-  // NO_CARD if nothing was taken back.
+  // Takes back the last answer, unless it was already sent. Returns its card, or
+  // NO_CARD if nothing changed.
   uint32_t undo();
 
   // What `rating` would do now: days if positive, seconds if negative, or 0
@@ -70,6 +70,7 @@ class StudyQueue {
     CardKind kind;
     Phase phase;
     uint8_t step;
+    bool inSteps;  // on `step` of the learning or relearning steps
     bool relearning;
     bool answered;
   };
@@ -80,13 +81,12 @@ class StudyQueue {
   };
 
   struct Outcome {
-    Phase phase;
     int32_t interval;  // as CardRecord::next; 0 if unknown
     uint8_t step;
     bool relearning;
   };
 
-  void clear();
+  bool build(CardFile& cards, AnswerLog& answers, bool withoutLast);
   bool readStates();
   Outcome outcomeOf(const CardState& state, Rating rating) const;
   void apply(CardState& state, Rating rating, uint32_t now);

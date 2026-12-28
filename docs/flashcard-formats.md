@@ -41,7 +41,8 @@ nothing between them.
 | 32 | learnAheadSecs | `u32` | how early a learning card may be shown when nothing else is left |
 | 36 | textBytes | `u32` | size of the text section |
 | 40 | dayCount | `u8` | study days the file covers |
-| 41 | reserved | 23 bytes | |
+| 41 | flags | `u8` | 1: new cards do not count towards the review limit |
+| 42 | reserved | 22 bytes | |
 
 ### Deck record, 64 bytes
 
@@ -100,10 +101,12 @@ The question, the answer and the hint follow each other from `textOffset`.
 ### How the reader uses it
 
 - A card may be shown from its `day` on. Each deck's daily limits then apply, in
-  the studied deck and every deck between it and the card, as in Anki.
+  the studied deck and every deck between it and the card, as in Anki. A new card
+  counts towards the review limit too, unless the header flag says otherwise.
 - After an answer whose `next` is in seconds, the card comes back in the same
-  session. From then on the reader follows the deck's learning steps, and shows
-  the whole hint.
+  session, or at the start of the day the delay ends on if that is a later one.
+  From then on the reader follows the deck's learning steps, and shows the whole
+  hint.
 - After an answer whose `next` is in days, the card comes back on that day if
   the reader has not synced by then.
 - These repeats are only an approximation of Anki. The service replays every
@@ -112,8 +115,9 @@ The question, the answer and the hint follow each other from `textOffset`.
 ## `answers.log`, version 1
 
 A 16-byte header, then one 32-byte record for each answer, in the order they
-were given. The reader only ever adds to the file, and deletes it once the
-service has confirmed every answer in it.
+were given. The reader only ever adds to the file. It deletes the file once the
+service has confirmed every answer in it **and** a card file with a new `setId`
+is in place, because until then the log is what marks cards as answered.
 
 ### Header, 16 bytes
 
@@ -132,12 +136,15 @@ service has confirmed every answer in it.
 | 8 | answeredAtMs | `i64` | Unix milliseconds |
 | 16 | setId | `u32` | the card file the answer was given on |
 | 20 | takenMs | `u32` | time from question to answer |
-| 24 | rating | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo |
+| 24 | kind | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo, 5 sending |
 | 25 | reserved | 3 bytes | |
 | 28 | crc32 | `u32` | checksum of the 28 bytes before it |
 
 - **Undo** takes back the earlier answer with the same `cardId`, `setId` and
   `answeredAtMs`.
+- **Sending** is written before each upload, with every other field but the
+  checksum zero. An upload can arrive although its reply is lost, so an answer
+  before this record can no longer be undone. The service ignores this record.
 - **Damaged records**, whose checksum does not match, are skipped.
 - **A partial record** at the end comes from losing power while it was written.
   Readers ignore it, and the next answer replaces it.
