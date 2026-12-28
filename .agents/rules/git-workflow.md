@@ -108,12 +108,16 @@ root.
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
   Squash-merge every other PR.
-- **Who merges:** an agent may merge a sync PR without asking once CI is green
-  and the `xhigh` review covers the final head. Leave it for the owner if
-  something needs their attention or decision: a real choice about a fork
+- **Who merges:** an agent may merge a sync PR without asking once the `xhigh`
+  review covers the final head and CI is green on it with the `all-boards`
+  label. Check that the PR's firmware comment lists every board; see
+  [CI](testing-debugging.md#cicd-pipeline-awareness). Leave the PR for the owner
+  if something needs their attention or decision: a real choice about a fork
   feature, possible loss of data or an unsafe rollback, a partition or
   bootloader change on `x4c`, or a check or finding you cannot fix. Report the
   merge and what to watch for when flashing.
+- **Release workflows:** a sync may carry upstream's own changes to release and
+  OTA publishing steps. List them in the PR, because PR CI does not run them.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.

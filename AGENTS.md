@@ -74,7 +74,8 @@ The owner keeps these decisions:
 - Opening PRs or issues anywhere except `iBelieve/crosspoint-reader`,
   including upstream.
 - Force-pushing or rewriting history on a branch you did not create.
-- Tags, releases, and changes to release or OTA workflows' publishing steps.
+- Tags, releases, and changes to release or OTA workflows' publishing steps,
+  other than upstream's own changes in a sync PR.
 
 Decide these yourself, but flag them in the PR:
 
