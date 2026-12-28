@@ -119,14 +119,14 @@ root.
     job for every board in the head's `all-boards` list. The PR's firmware
     comment leaves out boards that the sync adds.
   - Nothing needs the owner's attention or decision. Leave the PR for them if it
-    involves a real choice about a fork feature, possible loss of data or an
-    unsafe rollback, a partition or bootloader change on `x4c` (including one
-    from a platform bump), a new workflow trigger, permission, or use of a
-    secret, a finding you cannot fix, or a check you cannot pass without
-    weakening it.
-  - Other upstream changes to OTA and SD recovery code, and to release and OTA
-    workflows, may go in, since USB flashing still works if they fail. List them
-    in the PR and the report.
+    involves any of these:
+    - a real choice about a fork feature;
+    - possible loss of data or an unsafe rollback;
+    - on `x4c`, a change to partitions, the bootloader (including one from a
+      platform bump), or code that flashes firmware or recovers a device;
+    - a new workflow trigger, permission, or use of a secret, or a changed job
+      that has a secret or write permission, other than adding release boards;
+    - a finding you cannot fix, or a check you cannot pass without weakening it.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
