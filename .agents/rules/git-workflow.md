@@ -58,8 +58,7 @@ commit; a pure refactor preserves behavior and goes in its own commit.
 - Before merging any PR, run a code review at `xhigh` effort on its current
   head, unless one was already run on that head (see
   [Verification](../../AGENTS.md#verification-is-not-optional)). Fix real
-  findings and rerun affected checks first. A clean merge or rebase of `develop`
-  into a reviewed PR needs green CI, not a new review.
+  findings and rerun affected checks first.
 - Do not merge unless the owner asks you to. The owner normally merges after
   testing on hardware. Upstream sync PRs are the exception; see below.
 
@@ -113,19 +112,18 @@ root.
   hold. Afterwards, report the merge and what to watch for when flashing.
   - The owner's agents opened it from this repository, and it merges a commit
     from upstream's `develop`.
-  - The head contains the current `develop`. If not, merge `develop` in and wait
-    for CI again. Repeat the review only if that merge had conflicts.
-  - The `xhigh` review covers the head, apart from such a merge, and the changes
-    behind each submodule pin that moved.
+  - The head contains the current `develop`, and the `xhigh` review covers that
+    head and the changes behind each submodule pin that moved.
   - CI is green on the head with the `all-boards` label, with a passing build
     job for every board in the head's `all-boards` list. The PR's firmware
     comment leaves out boards that the sync adds.
   - Nothing needs the owner's attention or decision. Leave the PR for them if it
     involves a real choice about a fork feature, possible loss of data or an
-    unsafe rollback, a partition or bootloader change on `x4c`, a new workflow
-    trigger, permission, or use of a secret, a finding you cannot fix, or a
-    check you cannot pass without weakening it. Other upstream changes to release
-    and OTA workflows may go in; list them in the PR and the report.
+    unsafe rollback, a partition, bootloader or recovery change on `x4c`, a new
+    workflow trigger, permission, or use of a secret, a finding you cannot fix,
+    or a check you cannot pass without weakening it.
+  - Other upstream changes to OTA code and to release and OTA workflows may go
+    in. List them in the PR and the report.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
