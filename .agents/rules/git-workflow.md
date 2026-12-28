@@ -113,17 +113,20 @@ root.
   - The owner's agents opened it from this repository, and it merges a commit
     from upstream's `develop`.
   - The head contains the current `develop`, and the `xhigh` review covers that
-    head and the changes behind each submodule pin that moved.
+    head and the changes behind each submodule, platform, or library pin that
+    moved.
   - CI is green on the head with the `all-boards` label, with a passing build
     job for every board in the head's `all-boards` list. The PR's firmware
     comment leaves out boards that the sync adds.
   - Nothing needs the owner's attention or decision. Leave the PR for them if it
     involves a real choice about a fork feature, possible loss of data or an
-    unsafe rollback, a partition, bootloader or recovery change on `x4c`, a new
-    workflow trigger, permission, or use of a secret, a finding you cannot fix,
-    or a check you cannot pass without weakening it.
-  - Other upstream changes to OTA code and to release and OTA workflows may go
-    in. List them in the PR and the report.
+    unsafe rollback, a partition or bootloader change on `x4c` (including one
+    from a platform bump), a new workflow trigger, permission, or use of a
+    secret, a finding you cannot fix, or a check you cannot pass without
+    weakening it.
+  - Other upstream changes to OTA and SD recovery code, and to release and OTA
+    workflows, may go in, since USB flashing still works if they fail. List them
+    in the PR and the report.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
