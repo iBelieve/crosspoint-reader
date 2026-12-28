@@ -68,7 +68,9 @@ diagnostics, commit, push, publish, or flash.
 
 The owner keeps these decisions:
 
-- Merging to `develop`, and any push to `develop` or `master`.
+- Merging to `develop`, and any push to `develop` or `master`. Exception:
+  agents may merge an upstream sync PR; see
+  [Syncing With Upstream](.agents/rules/git-workflow.md#syncing-with-upstream).
 - Opening PRs or issues anywhere except `iBelieve/crosspoint-reader`,
   including upstream.
 - Force-pushing or rewriting history on a branch you did not create.

@@ -60,7 +60,7 @@ commit; a pure refactor preserves behavior and goes in its own commit.
   [Verification](../../AGENTS.md#verification-is-not-optional)). Fix real
   findings and rerun affected checks first.
 - Do not merge unless the owner asks you to. The owner normally merges after
-  testing on hardware.
+  testing on hardware. Upstream sync PRs are the exception; see below.
 
 ### Syncing With Upstream
 
@@ -108,6 +108,12 @@ root.
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
   Squash-merge every other PR.
+- **Who merges:** an agent may merge a sync PR without asking once CI is green
+  and the `xhigh` review covers the final head. Leave it for the owner if
+  something needs their attention or decision: a real choice about a fork
+  feature, possible loss of data or an unsafe rollback, a partition or
+  bootloader change on `x4c`, or a check or finding you cannot fix. Report the
+  merge and what to watch for when flashing.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
