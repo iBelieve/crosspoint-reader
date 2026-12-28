@@ -108,16 +108,23 @@ root.
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
   Squash-merge every other PR.
-- **Who merges:** an agent may merge a sync PR without asking once the `xhigh`
-  review covers the final head and CI is green on it with the `all-boards`
-  label. Check that the PR's firmware comment lists every board; see
-  [CI](testing-debugging.md#cicd-pipeline-awareness). Leave the PR for the owner
-  if something needs their attention or decision: a real choice about a fork
-  feature, possible loss of data or an unsafe rollback, a partition or
-  bootloader change on `x4c`, or a check or finding you cannot fix. Report the
-  merge and what to watch for when flashing.
-- **Release workflows:** a sync may carry upstream's own changes to release and
-  OTA publishing steps. List them in the PR, because PR CI does not run them.
+- **Who merges:** an agent may merge a sync PR without asking when all of these
+  hold. Afterwards, report the merge and what to watch for when flashing.
+  - The owner's agents opened it from this repository, and it merges a commit
+    from upstream's `develop`.
+  - The head contains the current `develop`. If not, merge `develop` in and wait
+    for CI again. Repeat the review only if that merge had conflicts or touches
+    code that the sync changes.
+  - The `xhigh` review covers the head, apart from such a merge.
+  - CI is green on the head with the `all-boards` label, with a passing build
+    job for every board in the head's `all-boards` list. The PR's firmware
+    comment leaves out boards that the sync adds.
+  - Nothing needs the owner's attention or decision. Leave the PR for them if it
+    involves a real choice about a fork feature, possible loss of data or an
+    unsafe rollback, a partition or bootloader change on `x4c`, a new workflow
+    trigger, permission, or use of a secret, or a check or finding you cannot
+    fix. Other upstream changes to release and OTA workflows may go in; list
+    them in the PR and the report.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
