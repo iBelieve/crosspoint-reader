@@ -1,0 +1,154 @@
+#include "AnswerLog.h"
+
+#include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstring>
+
+namespace flashcards {
+namespace {
+
+constexpr uint8_t RATING_UNDO = 0;
+
+uint32_t recordCrc(const AnswerRecord& record) { return crc32Update(0, &record, offsetof(AnswerRecord, crc32)); }
+
+bool headerIsValid(HalFile& file) {
+  AnswerLogHeader header{};
+  return file.seekSet(0) && file.read(&header, sizeof(header)) == static_cast<int>(sizeof(header)) &&
+         memcmp(header.magic, ANSWER_LOG_MAGIC, sizeof(header.magic)) == 0 && header.version == ANSWER_LOG_VERSION &&
+         header.recordBytes == sizeof(AnswerRecord);
+}
+
+bool writeHeader(HalFile& file) {
+  AnswerLogHeader header{};
+  memcpy(header.magic, ANSWER_LOG_MAGIC, sizeof(header.magic));
+  header.version = ANSWER_LOG_VERSION;
+  header.recordBytes = sizeof(AnswerRecord);
+  return file.seekSet(0) && file.write(&header, sizeof(header)) == sizeof(header);
+}
+
+// Leaves `file` ready for the next record and returns its offset, or 0 on failure.
+uint64_t prepareForAppend(HalFile& file) {
+  const uint64_t size = file.fileSize64();
+  if (size < sizeof(AnswerLogHeader)) {
+    // New, or power was lost while the header was being written.
+    if ((size > 0 && !file.truncate(0)) || !writeHeader(file)) return 0;
+    return sizeof(AnswerLogHeader);
+  }
+  if (!headerIsValid(file)) return 0;
+  const uint64_t partial = (size - sizeof(AnswerLogHeader)) % sizeof(AnswerRecord);
+  const uint64_t end = size - partial;
+  if (partial > 0 && !file.truncate(end)) return 0;
+  return file.seekSet(end) ? end : 0;
+}
+
+}  // namespace
+
+bool AnswerLog::append(const Answer& answer) { return appendRecord(answer, static_cast<uint8_t>(answer.rating)); }
+
+bool AnswerLog::undo(const Answer& answer) { return appendRecord(answer, RATING_UNDO); }
+
+bool AnswerLog::appendRecord(const Answer& answer, const uint8_t rating) {
+  AnswerRecord record{};
+  record.cardId = answer.cardId;
+  record.answeredAtMs = answer.answeredAtMs;
+  record.setId = answer.setId;
+  record.takenMs = answer.takenMs;
+  record.rating = rating;
+  record.crc32 = recordCrc(record);
+
+  HalFile file = Storage.open(path, O_RDWR | O_CREAT);
+  if (!file) {
+    LOG_ERR("ANSWERS", "cannot open %s", path);
+    return false;
+  }
+  const uint64_t offset = prepareForAppend(file);
+  if (offset == 0) {
+    LOG_ERR("ANSWERS", "%s is not a usable answer log", path);
+    file.close();
+    return false;
+  }
+  if (file.write(&record, sizeof(record)) != sizeof(record)) {
+    LOG_ERR("ANSWERS", "write failed");
+    // A partial record is also dropped by the next append.
+    file.truncate(offset);
+    file.close();
+    return false;
+  }
+  if (!file.close()) {
+    LOG_ERR("ANSWERS", "close failed");
+    return false;
+  }
+  return true;
+}
+
+bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
+  out = {};
+  if (!Storage.exists(path)) return true;
+  HalFile file;
+  if (!Storage.openFileForRead("ANSWERS", path, file)) return false;
+  const uint64_t size = file.fileSize64();
+  if (size < sizeof(AnswerLogHeader)) {
+    file.close();
+    return true;
+  }
+  if (!headerIsValid(file)) {
+    LOG_ERR("ANSWERS", "%s is not a usable answer log", path);
+    file.close();
+    return false;
+  }
+
+  const size_t total = static_cast<size_t>((size - sizeof(AnswerLogHeader)) / sizeof(AnswerRecord));
+  constexpr size_t CHUNK_RECORDS = 32;
+  const auto chunk = makeUniqueNoThrow<AnswerRecord[]>(CHUNK_RECORDS);
+  out.items = makeUniqueNoThrow<Answer[]>(total);
+  if (!chunk || !out.items) {
+    LOG_ERR("ANSWERS", "OOM: %u bytes",
+            static_cast<unsigned>(total * sizeof(Answer) + CHUNK_RECORDS * sizeof(AnswerRecord)));
+    out = {};
+    file.close();
+    return false;
+  }
+
+  for (size_t done = 0; done < total;) {
+    const size_t batch = std::min(CHUNK_RECORDS, total - done);
+    const size_t bytes = batch * sizeof(AnswerRecord);
+    if (file.read(chunk.get(), bytes) != static_cast<int>(bytes)) {
+      LOG_ERR("ANSWERS", "read failed");
+      out = {};
+      file.close();
+      return false;
+    }
+    for (size_t i = 0; i < batch; i++) {
+      const AnswerRecord& record = chunk[i];
+      if (record.crc32 != recordCrc(record) || record.rating > static_cast<uint8_t>(Rating::Easy)) {
+        out.damaged++;
+        continue;
+      }
+      if (record.setId != setId) continue;
+      if (record.rating != RATING_UNDO) {
+        out.items[out.count++] = Answer{record.cardId, record.answeredAtMs, record.setId, record.takenMs,
+                                        static_cast<Rating>(record.rating)};
+        continue;
+      }
+      for (size_t k = out.count; k-- > 0;) {
+        if (out.items[k].cardId != record.cardId || out.items[k].answeredAtMs != record.answeredAtMs) continue;
+        std::move(out.items.get() + k + 1, out.items.get() + out.count, out.items.get() + k);
+        out.count--;
+        break;
+      }
+    }
+    done += batch;
+  }
+  file.close();
+  if (out.damaged > 0) {
+    LOG_ERR("ANSWERS", "skipped %u damaged records", static_cast<unsigned>(out.damaged));
+  }
+  return true;
+}
+
+bool AnswerLog::clear() { return !Storage.exists(path) || Storage.remove(path); }
+
+}  // namespace flashcards

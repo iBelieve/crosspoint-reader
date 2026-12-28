@@ -1,0 +1,270 @@
+#include <gtest/gtest.h>
+
+#include "StudyQueue.h"
+#include "TestCardFile.h"
+
+using namespace flashcards;
+
+namespace {
+
+constexpr char CARDS[] = "/flashcards/cards.bin";
+constexpr char LOG[] = "/flashcards/answers.log";
+constexpr uint32_t NOON = TestCardFile::DAY0 + 12 * 3600;
+constexpr uint32_t DAY = SECONDS_PER_DAY;
+
+class StudyQueueTest : public testing::Test {
+ protected:
+  void SetUp() override { fake::reset(); }
+
+  void start() {
+    built.save(CARDS);
+    ASSERT_EQ(file.open(CARDS), CardFileStatus::Ok);
+    ASSERT_TRUE(queue.load(file, log));
+  }
+
+  uint32_t show(const uint32_t now, const uint16_t deck = ALL_DECKS) const { return queue.next(deck, now).card; }
+
+  bool give(const uint32_t card, const Rating rating, const uint32_t now) {
+    return queue.answer(card, rating, static_cast<int64_t>(now) * 1000, 4000);
+  }
+
+  void expectCounts(const uint32_t now, const uint32_t fresh, const uint32_t learning, const uint32_t reviews,
+                    const uint16_t deck = ALL_DECKS) {
+    const DeckCounts counts = queue.counts(deck, now);
+    EXPECT_EQ(counts.newCards, fresh);
+    EXPECT_EQ(counts.learning, learning);
+    EXPECT_EQ(counts.reviews, reviews);
+  }
+
+  TestCardFile built;
+  CardFile file;
+  AnswerLog log{LOG};
+  StudyQueue queue;
+};
+
+}  // namespace
+
+TEST_F(StudyQueueTest, EmptyQueueHasNothingToShow) {
+  EXPECT_EQ(show(NOON), NO_CARD);
+  EXPECT_FALSE(give(0, Rating::Good, NOON));
+  EXPECT_EQ(queue.undo(), NO_CARD);
+  start();
+  EXPECT_EQ(show(NOON), NO_CARD);
+  expectCounts(NOON, 0, 0, 0);
+}
+
+TEST_F(StudyQueueTest, ShowsCardsInFileOrderFromTheirDay) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review, 1);
+  built.addCard(3, deck, CardKind::New);
+  start();
+  expectCounts(NOON, 1, 0, 1);
+  EXPECT_EQ(show(NOON), 0u);
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  EXPECT_EQ(show(NOON), 2u);
+  ASSERT_TRUE(give(2, Rating::Easy, NOON));
+  EXPECT_EQ(show(NOON), NO_CARD);
+  EXPECT_EQ(show(NOON + DAY), 1u);
+}
+
+TEST_F(StudyQueueTest, ANewDayStartsAtAnkisRollover) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review, 1);
+  start();
+  EXPECT_EQ(show(TestCardFile::DAY0 - 100), NO_CARD);
+  EXPECT_EQ(show(TestCardFile::DAY0 + DAY - 1), NO_CARD);
+  EXPECT_EQ(show(TestCardFile::DAY0 + DAY), 0u);
+}
+
+TEST_F(StudyQueueTest, NewCardFollowsTheLearningSteps) {
+  built.addCard(1, built.addDeck("A"), CardKind::New);
+  start();
+  EXPECT_FALSE(queue.isRepeat(0));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Easy), 4);
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_TRUE(queue.isRepeat(0));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -60);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -330);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Easy), 0);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + 60));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+  expectCounts(NOON + 60, 0, 1, 0);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + 660));
+  expectCounts(NOON + 660, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, LapsedReviewFollowsTheRelearningSteps) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -900);  // one step: half as long again
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+}
+
+TEST_F(StudyQueueTest, ContinuesALearningCardAtItsStep) {
+  CardRecord& card = built.addCard(1, built.addDeck("A"), CardKind::Learning);
+  card.dueAt = NOON;
+  card.stepsLeft = 1;
+  card.next[1] = -600;
+  start();
+  expectCounts(NOON, 0, 1, 0);
+  EXPECT_EQ(show(NOON), 0u);
+  ASSERT_TRUE(give(0, Rating::Hard, NOON));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);  // it was on the last step
+}
+
+TEST_F(StudyQueueTest, LearningCardsComeBackOnTimeOrEarlyWhenNothingElseIsLeft) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::New);
+  built.addCard(2, deck, CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(show(NOON + 59), 1u);
+  EXPECT_EQ(show(NOON + 60), 0u);
+  ASSERT_TRUE(give(1, Rating::Good, NOON + 5));
+  EXPECT_EQ(show(NOON + 6), 0u);
+}
+
+TEST_F(StudyQueueTest, SaysWhenToComeBack) {
+  built.header.learnAheadSecs = 0;
+  built.addCard(1, built.addDeck("A"), CardKind::New);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  const NextCard next = queue.next(ALL_DECKS, NOON + 1);
+  EXPECT_EQ(next.card, NO_CARD);
+  EXPECT_EQ(next.waitUntil, NOON + 600);
+}
+
+TEST_F(StudyQueueTest, CardReturnsOnItsNextDayWithoutASync) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Hard, NOON));
+  EXPECT_EQ(show(NOON + 2 * DAY), NO_CARD);
+  EXPECT_EQ(show(NOON + 3 * DAY), 0u);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -600);
+  ASSERT_TRUE(give(0, Rating::Again, NOON + 3 * DAY));
+  EXPECT_EQ(show(NOON + 3 * DAY + 600), 0u);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + 3 * DAY + 600));
+  EXPECT_EQ(show(NOON + 30 * DAY), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, DailyLimitsHoldAfterSkippedDays) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 2);
+  for (int64_t id = 1; id <= 4; id++) built.addCard(id, deck, CardKind::Review, id <= 2 ? 0 : 1);
+  built.addCard(5, deck, CardKind::New, 0);
+  built.addCard(6, deck, CardKind::New, 1);
+  start();
+  const uint32_t tomorrow = NOON + DAY;
+  expectCounts(tomorrow, 1, 0, 2);
+  ASSERT_TRUE(give(show(tomorrow), Rating::Good, tomorrow));
+  ASSERT_TRUE(give(show(tomorrow), Rating::Good, tomorrow));
+  EXPECT_EQ(show(tomorrow), 4u);  // reviews used up, a new card is left
+  expectCounts(tomorrow, 1, 0, 0);
+  ASSERT_TRUE(give(4, Rating::Easy, tomorrow));
+  EXPECT_EQ(show(tomorrow), NO_CARD);
+  expectCounts(tomorrow + DAY, 1, 0, 2);
+}
+
+TEST_F(StudyQueueTest, ParentLimitsApplyOnlyWhenStudyingTheParent) {
+  const uint16_t parent = built.addDeck("P", NO_DECK, 10, 1);
+  const uint16_t a = built.addDeck("A", parent);
+  const uint16_t b = built.addDeck("B", parent);
+  built.addCard(1, a, CardKind::Review);
+  built.addCard(2, b, CardKind::Review);
+  start();
+  expectCounts(NOON, 0, 0, 1, parent);
+  expectCounts(NOON, 0, 0, 1, a);
+  expectCounts(NOON, 0, 0, 1, b);
+  EXPECT_EQ(show(NOON, b), 1u);
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  EXPECT_EQ(show(NOON, parent), NO_CARD);
+  EXPECT_EQ(show(NOON, b), 1u);
+  EXPECT_EQ(show(NOON, a), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, LoadRestoresTheSession) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 100, 2);
+  for (int64_t id = 1; id <= 40; id++) built.addCard(id, deck, id % 2 ? CardKind::New : CardKind::Review);
+  start();
+  uint32_t now = NOON;
+  for (int i = 0; i < 25; i++, now += 20) {
+    ASSERT_TRUE(give(show(now), static_cast<Rating>(1 + i % 4), now));
+  }
+  StudyQueue again;
+  ASSERT_TRUE(again.load(file, log));
+  for (uint32_t t = now; t < now + 3 * DAY; t += 977) {
+    EXPECT_EQ(again.next(ALL_DECKS, t).card, queue.next(ALL_DECKS, t).card) << t;
+    EXPECT_EQ(again.next(ALL_DECKS, t).waitUntil, queue.next(ALL_DECKS, t).waitUntil) << t;
+  }
+}
+
+TEST_F(StudyQueueTest, UndoRestoresEachEarlierState) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 1);
+  built.addCard(1, deck, CardKind::New);
+  built.addCard(2, deck, CardKind::Review);
+  start();
+  EXPECT_FALSE(queue.canUndo());
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  ASSERT_TRUE(give(1, Rating::Good, NOON + 10));
+  expectCounts(NOON + 10, 0, 1, 0);
+  EXPECT_EQ(queue.undo(), 1u);
+  expectCounts(NOON + 10, 0, 1, 1);
+  EXPECT_EQ(queue.undo(), 0u);
+  expectCounts(NOON + 10, 1, 0, 1);
+  EXPECT_FALSE(queue.isRepeat(0));
+  EXPECT_FALSE(queue.canUndo());
+  EXPECT_EQ(queue.undo(), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, IgnoresAnswersFromAnotherCardFile) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  built.header.setId++;
+  start();
+  EXPECT_EQ(show(NOON), 0u);
+  EXPECT_FALSE(queue.canUndo());
+}
+
+TEST_F(StudyQueueTest, AFailedSaveChangesNothing) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  fake::writeBudget = 5;
+  EXPECT_FALSE(give(0, Rating::Good, NOON));
+  EXPECT_EQ(show(NOON), 0u);
+  EXPECT_FALSE(queue.canUndo());
+  fake::writeBudget = -1;
+  EXPECT_TRUE(give(0, Rating::Good, NOON));
+
+  fake::writeBudget = 5;
+  EXPECT_EQ(queue.undo(), NO_CARD);
+  EXPECT_EQ(show(NOON), NO_CARD);
+  EXPECT_TRUE(queue.canUndo());
+}
+
+TEST_F(StudyQueueTest, LoadFailsOnUnreadableFiles) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review).kind = 9;
+  built.save(CARDS);
+  ASSERT_EQ(file.open(CARDS), CardFileStatus::Ok);
+  EXPECT_FALSE(queue.load(file, log));
+  EXPECT_EQ(show(NOON), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, DeckWithoutStepsFinishesARepeat) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[0].learnStepCount = 0;
+  built.decks[0].relearnStepCount = 0;
+  built.addCard(1, deck, CardKind::Review).next[0] = 1;
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(show(NOON), NO_CARD);
+  ASSERT_EQ(show(NOON + DAY), 0u);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again), 0);
+  ASSERT_TRUE(give(0, Rating::Again, NOON + DAY));
+  EXPECT_EQ(show(NOON + 9 * DAY), NO_CARD);
+}

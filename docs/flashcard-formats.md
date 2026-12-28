@@ -1,0 +1,145 @@
+# Flashcard file formats
+
+The flashcard app uses two files on the SD card, both in `/flashcards`:
+
+| File | Written by | Read by |
+|---|---|---|
+| `cards.bin` | the [homelab service](https://github.com/iBelieve/anki-crosspoint-api) | the reader |
+| `answers.log` | the reader | the service |
+
+The service does all Anki work. It chooses the cards, works out what each answer
+button does, and later replays the answers in Anki. The reader shows cards and
+logs answers. The code is in `lib/Flashcards`; `FlashcardFormat.h` defines the
+structs.
+
+Every number is little-endian. Every text is UTF-8. Times are Unix seconds
+unless the name ends in `Ms`. Each checksum is the IEEE CRC-32 that zlib uses.
+Reserved bytes are written as zero and ignored when read.
+
+`cards.bin` can always be downloaded again, so a file with an unknown version is
+rejected. `answers.log` cannot be rebuilt: firmware that changes its format must
+still read the old one until those answers are sent.
+
+## `cards.bin`, version 1
+
+A 64-byte header, then the deck records, the card records and the text, with
+nothing between them.
+
+### Header, 64 bytes
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | magic | `char[4]` | `CFC1` |
+| 4 | version | `u16` | 1 |
+| 6 | deckCount | `u16` | at most 64 |
+| 8 | cardCount | `u32` | at most 4096 |
+| 12 | fileSize | `u32` | size of the whole file |
+| 16 | crc32 | `u32` | checksum of the whole file with this field as zero |
+| 20 | setId | `u32` | not zero; different for every file the service makes |
+| 24 | createdAt | `u32` | when the service made the file |
+| 28 | firstDayStart | `u32` | when the first study day began, at Anki's day rollover |
+| 32 | learnAheadSecs | `u32` | how early a learning card may be shown when nothing else is left |
+| 36 | textBytes | `u32` | size of the text section |
+| 40 | dayCount | `u8` | study days the file covers |
+| 41 | reserved | 23 bytes | |
+
+### Deck record, 64 bytes
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | nameOffset | `u32` | from the start of the text section |
+| 4 | nameLen | `u16` | bytes |
+| 6 | parent | `u16` | index of the parent deck, always an earlier one, or `0xFFFF` |
+| 8 | newPerDay | `u16` | daily limit for new cards |
+| 10 | reviewsPerDay | `u16` | daily limit for reviews |
+| 12 | learnStepCount | `u8` | at most 6 |
+| 13 | relearnStepCount | `u8` | at most 6 |
+| 14 | reserved | `u16` | |
+| 16 | learnSteps | `u32[6]` | seconds |
+| 40 | relearnSteps | `u32[6]` | seconds |
+
+Deck names are the last part of Anki's name: `Verses`, not `Bible::Verses`.
+
+### Card record, 96 bytes
+
+Records are in the order the cards should be studied.
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | cardId | `i64` | Anki's card id |
+| 8 | textOffset | `u32` | from the start of the text section |
+| 12 | questionLen | `u16` | bytes, at most 16384 |
+| 14 | answerLen | `u16` | bytes, at most 16384 |
+| 16 | hintLen | `u16` | bytes, at most 16384 |
+| 18 | hintShown | `u16` | leading bytes of the hint to show with the question |
+| 20 | deck | `u16` | index of the deck record |
+| 22 | day | `u8` | first study day the card may be shown, from 0 |
+| 23 | kind | `u8` | 0 new, 1 learning, 2 review, 3 relearning |
+| 24 | dueAt | `u32` | for a learning card due at a time of day, else 0 |
+| 28 | stepsLeft | `u8` | for a learning card, the learning steps it has left |
+| 29 | flags | `u8` | see below |
+| 30 | reserved | `u16` | |
+| 32 | next | `i32[4]` | what Again, Hard, Good and Easy do: days if positive, seconds if negative, 0 if unknown |
+| 48 | labels | `char[4][12]` | the interval to show for each button, padded with zero bytes |
+
+Flags:
+
+- `1`: the rest of the hint can be asked for. Without it, only the first
+  `hintShown` bytes may be shown before the card is answered.
+- `2`: the answer replaces the question. Without it, the answer goes below the
+  question.
+
+The question, the answer and the hint follow each other from `textOffset`.
+
+- **Question and answer** are text with only `<b>`, `<i>` and `<sup>` tags,
+  closed and correctly nested, and `<br/>`. `&`, `<` and `>` in the text are
+  written as `&amp;`, `&lt;` and `&gt;`.
+- **The hint** is plain text without tags or escapes. A line break is `\n`.
+  `hintShown` never splits a character.
+
+### How the reader uses it
+
+- A card may be shown from its `day` on. Each deck's daily limits then apply, in
+  the studied deck and every deck between it and the card, as in Anki.
+- After an answer whose `next` is in seconds, the card comes back in the same
+  session. From then on the reader follows the deck's learning steps, and shows
+  the whole hint.
+- After an answer whose `next` is in days, the card comes back on that day if
+  the reader has not synced by then.
+- These repeats are only an approximation of Anki. The service replays every
+  answer in Anki itself.
+
+## `answers.log`, version 1
+
+A 16-byte header, then one 32-byte record for each answer, in the order they
+were given. The reader only ever adds to the file, and deletes it once the
+service has confirmed every answer in it.
+
+### Header, 16 bytes
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | magic | `char[4]` | `CFA1` |
+| 4 | version | `u16` | 1 |
+| 6 | recordBytes | `u16` | 32 |
+| 8 | reserved | 8 bytes | |
+
+### Record, 32 bytes
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | cardId | `i64` | |
+| 8 | answeredAtMs | `i64` | Unix milliseconds |
+| 16 | setId | `u32` | the card file the answer was given on |
+| 20 | takenMs | `u32` | time from question to answer |
+| 24 | rating | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo |
+| 25 | reserved | 3 bytes | |
+| 28 | crc32 | `u32` | checksum of the 28 bytes before it |
+
+- **Undo** takes back the earlier answer with the same `cardId`, `setId` and
+  `answeredAtMs`.
+- **Damaged records**, whose checksum does not match, are skipped.
+- **A partial record** at the end comes from losing power while it was written.
+  Readers ignore it, and the next answer replaces it.
+- **Sending twice is safe.** `cardId` and `answeredAtMs` identify an answer, so
+  the service ignores one it already has.
