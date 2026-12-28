@@ -328,7 +328,7 @@ void TextBlock::render(const GfxRenderer& renderer, const int sectionFontId, con
   }
 
   struct DecorationLineTracker {
-    EpdFontFamily::Style style{};
+    EpdFontFamily::Style style;
     int startX = -1;
     int endX = -1;
     int yPos = 0;

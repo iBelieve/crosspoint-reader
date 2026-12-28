@@ -108,9 +108,11 @@ jobs:
         # Every source on one four-core runner takes about 15 minutes.
         shard: [1, 2]
     steps:
+      # The check compares with the last merged upstream commit, so it needs history.
       - uses: actions/checkout@v6
         with:
           submodules: recursive
+          fetch-depth: 0
 
       - uses: actions/setup-python@v6
         with:

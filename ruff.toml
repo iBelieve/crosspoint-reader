@@ -1,13 +1,13 @@
-# Lint and format settings for the repository's Python scripts and tests.
+# Lint and format settings for the Python files this fork owns.
 # CI runs `ruff check` and `ruff format --check` on the paths in `include`.
 required-version = "==0.16.9"  # keep in sync with ci.yml
 line-length = 120
 # PlatformIO build scripts run in PlatformIO's own Python; README.md documents
 # 3.8 as the minimum.
 target-version = "py38"
-include = ["scripts/**/*.py", "test/**/*.py", ".github/scripts/**/*.py"]
-# Not covered yet: lib/EpdFont/scripts (font tooling whose output is checked in).
-extend-exclude = ["scripts/vendor"]
+# Only Python files this fork added; add new ones here. Reformatting upstream's
+# files makes every upstream sync conflict.
+include = ["bin/clang-tidy-check", "test/simulator/**/*.py", "test/test_clang_tidy_check.py"]
 
 [lint]
 select = [
@@ -23,14 +23,9 @@ select = [
   "RUF",
 ]
 ignore = [
-  # Test EPUBs and translations use typographic quotes, dashes and other
-  # non-ASCII text on purpose.
+  # Test content uses typographic quotes, dashes and other non-ASCII text on
+  # purpose.
   "RUF001", "RUF002", "RUF003",
-  # The formatter wraps code; the long lines left are XHTML/CSS string
-  # literals in the EPUB generators and fixtures.
+  # The formatter wraps code; the long lines left are string literals.
   "E501",
 ]
-
-[lint.per-file-ignores]
-# SCons injects Import and env into PlatformIO extra_scripts.
-"scripts/{app_only_upload,patch_*,register_unit_tests_target}.py" = ["F821"]

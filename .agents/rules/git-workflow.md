@@ -64,16 +64,17 @@ commit; a pure refactor preserves behavior and goes in its own commit.
 
 ### Syncing With Upstream
 
-Upstream merges into `develop` are their own PR, with no other changes, except
-one lint commit for upstream Python so the required ruff job passes: run
-`ruff format` and `ruff check --fix`, then fix the rest by hand or suppress it
-with a one-line reason, and list those hand edits in the PR. Paths below are from the repository root.
+Upstream merges into `develop` are their own PR, with no other changes. ruff
+and clang-tidy skip upstream's code, so do not reformat or tidy it. If another
+required check fails on upstream's code (for example a compiler warning), make
+the smallest fix and list it in the PR. Paths below are from the repository
+root.
 
 - **Fork-owned; keep the fork's version:** `SCOPE.md`,
   `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`,
   `.agents/rules/git-workflow.md`, `.agents/skills/firmware-handoff/`,
-  `.agents/skills/scope-discipline/`, `ruff.toml`, `eslint.config.mjs`,
-  `package.json`, and `package-lock.json`. Read upstream's change for technical
+  `.agents/skills/scope-discipline/`, `.clang-tidy`, `bin/clang-tidy-check`,
+  `ruff.toml`, `eslint.config.mjs`, `package.json`, and `package-lock.json`. Read upstream's change for technical
   facts worth porting, but do not take its policy.
 - **Fork sections in shared files:** in `AGENTS.md`, keep the fork's "This
   fork", "How agents work here", "Verification is not optional", and "Firmware
@@ -94,16 +95,19 @@ with a one-line reason, and list those hand edits in the PR. Paths below are fro
   `touch-and-ui.md`, x4c target in `architecture.md`), `ROADMAP.md`
   (note and upstream links), and `GOVERNANCE.md` (upstream scope link). Take
   upstream's other changes in these files.
-- **Fork jobs in `.github/workflows/ci.yml`:** keep the `ruff` and `eslint`
-  jobs and their entries under the Test Status job's `needs:`, and the fork
-  edits listed above (x4c-only build matrix, `all-boards` label, concurrency,
-  x4c cppcheck). Take upstream's other changes to the workflow.
+- **Fork jobs in `.github/workflows/ci.yml`:** keep the `clang-tidy`
+  (with its `fetch-depth: 0`), `ruff`, `eslint`, `sanitizers`, and
+  `simulator-smoke` jobs and their entries under the Test Status job's
+  `needs:`, and the fork edits listed above (x4c-only build matrix,
+  `all-boards` label, concurrency, x4c cppcheck). Take upstream's other changes
+  to the workflow.
 - **Everything else** in `.agents/` is upstream technical guidance. Take
   upstream's version, but adapt or drop any upstream policy wording in it
   (human approval for commits, no agent PRs, interactive apps out of scope).
-- **Merge method:** a sync PR must land as a merge commit, not a squash, so
-  git records the upstream parent. If the repository allows only squash
-  merges, the owner merges the sync locally and pushes it.
+- **Merge method:** merge a sync PR with a merge commit, never a squash, so
+  git records the upstream parent. Without it, the same conflicts return at the
+  next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
+  Squash-merge every other PR.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
