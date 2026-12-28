@@ -139,9 +139,10 @@ Rules for these checks:
   calling the PR ready.
 - Fix CI failures on your PR. Do not ask the owner to merge a red PR.
 - Before a PR is marked ready, and again before it is merged if its head
-  changed, run a code review at `xhigh` effort on the current head. In Claude
-  Code this is the built-in `code-review` skill. Other agents run an equivalent
-  independent correctness review of the whole diff. Fix real findings first.
+  changed other than by a clean merge or rebase of `develop`, run a code review
+  at `xhigh` effort on the current head. In Claude Code this is the built-in
+  `code-review` skill. Other agents run an equivalent independent correctness
+  review of the whole diff. Fix real findings first.
 
 ## Firmware handoff
 
