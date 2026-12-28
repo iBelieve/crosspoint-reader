@@ -49,9 +49,9 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   ASSERT_EQ(file.deckCount(), 2);
   ASSERT_EQ(file.cardCount(), 2u);
 
-  std::string text;
+  CardText text;
   ASSERT_TRUE(file.readDeckName(1, text));
-  EXPECT_EQ(text, "Verses");
+  EXPECT_EQ(text.view(), "Verses");
   EXPECT_EQ(file.deck(1).parent, 0);
   EXPECT_EQ(file.deck(1).newPerDay, 2);
   EXPECT_EQ(file.deck(1).learnSteps[1], 600u);
@@ -70,18 +70,18 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   EXPECT_EQ(cards[1].dueAt, 1'700'000'500u);
   EXPECT_EQ(cards[1].stepsLeft, 1);
   ASSERT_TRUE(file.readQuestion(cards[0], text));
-  EXPECT_EQ(text, "Example 1:1");
+  EXPECT_EQ(text.view(), "Example 1:1");
   ASSERT_TRUE(file.readAnswer(cards[0], text));
-  EXPECT_EQ(text, "The <b>quick</b> brown fox,<br/>it\u2019s said, jumps.");
+  EXPECT_EQ(text.view(), "The <b>quick</b> brown fox,<br/>it\u2019s said, jumps.");
   ASSERT_TRUE(file.readHint(cards[0], text));
-  EXPECT_EQ(text, "Tqbf,\nisj.");
+  EXPECT_EQ(text.view(), "Tqbf,\nisj.");
   EXPECT_EQ(cards[0].hintShown, 3);
 }
 
 TEST_F(CardFileTest, OpensAnEmptyFile) {
   ASSERT_EQ(openBytes(TestCardFile().bytes()), CardFileStatus::Ok);
   EXPECT_EQ(file.verifyChecksum(), CardFileStatus::Ok);
-  std::string text;
+  CardText text;
   EXPECT_FALSE(file.readDeckName(0, text));
 }
 
@@ -117,7 +117,7 @@ TEST_F(CardFileTest, DetectsEveryFlippedBit) {
     flipped[bit / 8] ^= static_cast<uint8_t>(1u << (bit % 8));
     if (openBytes(std::move(flipped)) != CardFileStatus::Ok) continue;
     CardRecord card{};
-    std::string text;
+    CardText text;
     if (file.readCards(0, 1, &card)) {
       file.readQuestion(card, text);
       file.readAnswer(card, text);

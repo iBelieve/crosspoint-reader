@@ -2,13 +2,23 @@
 
 #include <HalStorage.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
+#include <string_view>
 
 #include "FlashcardFormat.h"
 
 namespace flashcards {
+
+// A std::string would restart the reader when memory runs out. The bytes end
+// with an extra zero.
+struct CardText {
+  std::unique_ptr<char[]> bytes;
+  size_t length = 0;
+
+  std::string_view view() const { return {bytes.get(), length}; }
+};
 
 // Read side of the card file. Keeps the file open and the deck table (at most
 // 4 KB) in memory; card records and texts are read on demand.
@@ -30,14 +40,14 @@ class CardFile {
   // invalid record.
   bool readCards(uint32_t first, uint32_t count, CardRecord* out);
 
-  bool readDeckName(uint16_t index, std::string& out);
-  bool readQuestion(const CardRecord& card, std::string& out);
-  bool readAnswer(const CardRecord& card, std::string& out);
-  bool readHint(const CardRecord& card, std::string& out);
+  bool readDeckName(uint16_t index, CardText& out);
+  bool readQuestion(const CardRecord& card, CardText& out);
+  bool readAnswer(const CardRecord& card, CardText& out);
+  bool readHint(const CardRecord& card, CardText& out);
 
  private:
   bool readAt(uint32_t offset, void* out, size_t len);
-  bool readText(uint32_t offset, uint16_t len, std::string& out);
+  bool readText(uint32_t offset, uint16_t len, CardText& out);
   CardFileStatus readHeaderAndDecks();
 
   HalFile file;

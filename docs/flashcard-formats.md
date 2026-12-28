@@ -49,7 +49,7 @@ nothing between them.
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
 | 0 | nameOffset | `u32` | from the start of the text section |
-| 4 | nameLen | `u16` | bytes |
+| 4 | nameLen | `u16` | bytes, at most 16384 |
 | 6 | parent | `u16` | index of the parent deck, always an earlier one, or `0xFFFF` |
 | 8 | newPerDay | `u16` | daily limit for new cards |
 | 10 | reviewsPerDay | `u16` | daily limit for reviews |
@@ -102,7 +102,8 @@ The question, the answer and the hint follow each other from `textOffset`.
 
 - A card may be shown from its `day` on. Each deck's daily limits then apply, in
   the studied deck and every deck between it and the card, as in Anki. A new card
-  counts towards the review limit too, unless the header flag says otherwise.
+  counts towards the review limit too, unless the header flag says otherwise;
+  due reviews use that limit first.
 - After an answer whose `next` is in seconds, the card comes back in the same
   session, or at the start of the day the delay ends on if that is a later one.
   From then on the reader follows the deck's learning steps, and shows the whole
@@ -144,8 +145,10 @@ is in place, because until then the log is what marks cards as answered.
   `answeredAtMs`.
 - **Sending** is written before each upload, with every other field but the
   checksum zero. An upload can arrive although its reply is lost, so an answer
-  before this record can no longer be undone. The service ignores this record.
+  before this record can no longer be undone. Both sides ignore an undo of it.
 - **Damaged records**, whose checksum does not match, are skipped.
+- **A damaged header**, whose magic is wrong, does not make the records useless.
+  The reader still reads them, and writes a new header before the next record.
 - **A partial record** at the end comes from losing power while it was written.
   Readers ignore it, and the next answer replaces it.
 - **Sending twice is safe.** `cardId` and `answeredAtMs` identify an answer, so

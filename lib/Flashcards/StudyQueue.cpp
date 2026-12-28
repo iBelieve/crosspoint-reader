@@ -10,21 +10,28 @@ namespace flashcards {
 
 bool StudyQueue::load(CardFile& cards, AnswerLog& answers) {
   *this = {};
-  if (build(cards, answers, false)) return true;
+  if (build(cards, answers, nullptr)) return true;
   *this = {};
   return false;
 }
 
-bool StudyQueue::build(CardFile& cards, AnswerLog& answers, const bool withoutLast) {
+bool StudyQueue::build(CardFile& cards, AnswerLog& answers, const Answer* takenBack) {
   file = &cards;
   log = &answers;
   AnswerList given;
   if (!readStates() || !answers.read(cards.header().setId, given)) return false;
-  const size_t count = withoutLast && given.count > 0 ? given.count - 1 : given.count;
+  size_t count = given.count;
+  if (takenBack) {
+    if (count <= given.sent) return false;
+    const Answer& newest = given.items[--count];
+    if (newest.cardId != takenBack->cardId || newest.answeredAtMs != takenBack->answeredAtMs) return false;
+  }
   for (size_t i = 0; i < count; i++) {
     const Answer& answer = given.items[i];
     const uint32_t card = findCard(answer.cardId);
-    if (card != NO_CARD) apply(states[card], answer.rating, static_cast<uint32_t>(answer.answeredAtMs / 1000));
+    if (card == NO_CARD) continue;
+    apply(states[card], answer.rating, static_cast<uint32_t>(answer.answeredAtMs / 1000));
+    lastCard = card;
   }
   if (count > given.sent) {
     last = given.items[count - 1];
@@ -94,12 +101,11 @@ bool StudyQueue::isIn(uint16_t deck, const uint16_t root) const {
 }
 
 // As in Anki, a deck's limits apply when studying it or a deck above it.
-bool StudyQueue::withinLimits(const CardState& state, const uint16_t root, const DailyTally* tally,
-                              const bool tallyIsCurrent) const {
+bool StudyQueue::withinLimits(const CardState& state, const uint16_t root, const DailyTally* tally) const {
   const bool newIgnoresReviews = (file->header().flags & FILE_NEW_IGNORES_REVIEW_LIMIT) != 0;
   for (uint16_t deck = state.deck; deck != NO_DECK; deck = file->deck(deck).parent) {
     const DeckRecord& record = file->deck(deck);
-    const DailyTally used = tallyIsCurrent ? tally[deck] : DailyTally{};
+    const DailyTally& used = tally[deck];
     if (isNew(state) && used.newCards >= record.newPerDay) return false;
     if (newIgnoresReviews) {
       if (!isNew(state) && used.reviews >= record.reviewsPerDay) return false;
@@ -118,55 +124,57 @@ void StudyQueue::addToTally(const CardState& state, DailyTally* tally) const {
   }
 }
 
-NextCard StudyQueue::next(const uint16_t deck, const uint32_t now) const {
-  NextCard result;
-  if (!file) return result;
-  const uint32_t today = dayOf(now);
-  uint32_t learning = NO_CARD;
-  uint32_t waiting = NO_CARD;
-  for (uint32_t i = 0; i < cardCount; i++) {
-    const CardState& state = states[i];
-    if (state.phase == Phase::Done || !isIn(state.deck, deck)) continue;
-    if (state.phase == Phase::Learning) {
-      if (learning == NO_CARD || state.dueAt < states[learning].dueAt) learning = i;
-    } else if (waiting == NO_CARD && state.dueDay <= today &&
-               withinLimits(state, deck, done.get(), tallyDay == today)) {
-      waiting = i;
-    }
-  }
-
-  if (learning != NO_CARD && states[learning].dueAt <= now) {
-    result.card = learning;
-  } else if (waiting != NO_CARD) {
-    result.card = waiting;
-  } else if (learning != NO_CARD) {
-    const uint32_t dueAt = states[learning].dueAt;
-    if (dueAt - now <= file->header().learnAheadSecs) {
-      result.card = learning;
-    } else {
-      result.waitUntil = dueAt;
-    }
-  }
-  return result;
-}
-
-DeckCounts StudyQueue::counts(const uint16_t deck, const uint32_t now) {
-  DeckCounts result;
+StudyQueue::Survey StudyQueue::survey(const uint16_t deck, const uint32_t now) {
+  Survey result;
   if (!file) return result;
   const uint32_t today = dayOf(now);
   for (uint16_t i = 0; i < file->deckCount(); i++) scratch[i] = tallyDay == today ? done[i] : DailyTally{};
-  for (uint32_t i = 0; i < cardCount; i++) {
-    const CardState& state = states[i];
-    if (state.phase == Phase::Done || !isIn(state.deck, deck)) continue;
-    if (state.phase == Phase::Learning) {
-      if (dayOf(state.dueAt) <= today) result.learning++;
-    } else if (state.dueDay <= today && withinLimits(state, deck, scratch.get(), true)) {
-      addToTally(state, scratch.get());
-      (isNew(state) ? result.newCards : result.reviews)++;
+  // As in Anki, due reviews use the limits first and new cards get what is left.
+  for (const bool fresh : {false, true}) {
+    for (uint32_t i = 0; i < cardCount; i++) {
+      const CardState& state = states[i];
+      if (state.phase == Phase::Done || isNew(state) != fresh || !isIn(state.deck, deck)) continue;
+      if (state.phase == Phase::Learning) {
+        if (dayOf(state.dueAt) <= today) result.counts.learning++;
+        if (result.learning == NO_CARD || state.dueAt < states[result.learning].dueAt) result.learning = i;
+        if (i != lastCard && (result.otherThanLast == NO_CARD || state.dueAt < states[result.otherThanLast].dueAt)) {
+          result.otherThanLast = i;
+        }
+      } else if (state.dueDay <= today && withinLimits(state, deck, scratch.get())) {
+        addToTally(state, scratch.get());
+        (fresh ? result.counts.newCards : result.counts.reviews)++;
+        result.waiting = std::min(result.waiting, i);
+      }
     }
   }
   return result;
 }
+
+NextCard StudyQueue::next(const uint16_t deck, const uint32_t now) {
+  NextCard result;
+  const Survey found = survey(deck, now);
+  const auto dueWithin = [&](const uint32_t card, const uint32_t secs) {
+    return card != NO_CARD && (states[card].dueAt <= now || states[card].dueAt - now <= secs);
+  };
+  if (dueWithin(found.learning, 0)) {
+    result.card = found.learning;
+  } else if (found.waiting != NO_CARD) {
+    result.card = found.waiting;
+  } else if (found.learning != NO_CARD) {
+    // Early, but as in Anki not the card just seen while there is another one.
+    const uint32_t ahead = file->header().learnAheadSecs;
+    if (dueWithin(found.otherThanLast, ahead)) {
+      result.card = found.otherThanLast;
+    } else if (dueWithin(found.learning, ahead)) {
+      result.card = found.learning;
+    } else {
+      result.waitUntil = states[found.learning].dueAt;
+    }
+  }
+  return result;
+}
+
+DeckCounts StudyQueue::counts(const uint16_t deck, const uint32_t now) { return survey(deck, now).counts; }
 
 StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating rating) const {
   if (!state.answered) {
@@ -248,6 +256,7 @@ bool StudyQueue::answer(const uint32_t card, const Rating rating, const int64_t 
   const Answer given{states[card].cardId, nowMs, file->header().setId, takenMs, rating};
   if (!log->append(given)) return false;
   apply(states[card], rating, static_cast<uint32_t>(nowMs / 1000));
+  lastCard = card;
   last = given;
   hasLast = true;
   return true;
@@ -257,7 +266,7 @@ uint32_t StudyQueue::undo() {
   if (!hasLast) return NO_CARD;
   // Rebuild first, so that a failure anywhere leaves this queue as it was.
   StudyQueue before;
-  if (!before.build(*file, *log, true) || !log->undo(last)) return NO_CARD;
+  if (!before.build(*file, *log, &last) || !log->undo(last)) return NO_CARD;
   const uint32_t card = findCard(last.cardId);
   *this = std::move(before);
   return card;

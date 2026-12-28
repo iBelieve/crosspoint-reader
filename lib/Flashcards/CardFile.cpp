@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 namespace flashcards {
 
@@ -87,24 +88,32 @@ bool CardFile::readCards(const uint32_t first, const uint32_t count, CardRecord*
   return true;
 }
 
-bool CardFile::readText(const uint32_t offset, const uint16_t len, std::string& out) {
-  out.resize(len);
-  return readAt(textStart(head) + offset, out.data(), len);
+bool CardFile::readText(const uint32_t offset, const uint16_t len, CardText& out) {
+  out = {};
+  auto bytes = makeUniqueNoThrow<char[]>(static_cast<size_t>(len) + 1);
+  if (!bytes) {
+    LOG_ERR("CARDS", "OOM: %u-byte text", static_cast<unsigned>(len));
+    return false;
+  }
+  if (!readAt(textStart(head) + offset, bytes.get(), len)) return false;
+  out.bytes = std::move(bytes);
+  out.length = len;
+  return true;
 }
 
-bool CardFile::readDeckName(const uint16_t index, std::string& out) {
+bool CardFile::readDeckName(const uint16_t index, CardText& out) {
   return index < head.deckCount && readText(decks[index].nameOffset, decks[index].nameLen, out);
 }
 
-bool CardFile::readQuestion(const CardRecord& card, std::string& out) {
+bool CardFile::readQuestion(const CardRecord& card, CardText& out) {
   return readText(card.textOffset, card.questionLen, out);
 }
 
-bool CardFile::readAnswer(const CardRecord& card, std::string& out) {
+bool CardFile::readAnswer(const CardRecord& card, CardText& out) {
   return readText(card.textOffset + card.questionLen, card.answerLen, out);
 }
 
-bool CardFile::readHint(const CardRecord& card, std::string& out) {
+bool CardFile::readHint(const CardRecord& card, CardText& out) {
   return readText(card.textOffset + card.questionLen + card.answerLen, card.hintLen, out);
 }
 

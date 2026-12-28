@@ -57,7 +57,8 @@ bool textFits(const CardFileHeader& h, const uint32_t offset, const uint32_t len
 
 bool validateDeck(const CardFileHeader& h, const uint16_t index, const DeckRecord& deck) {
   return (deck.parent == NO_DECK || deck.parent < index) && deck.learnStepCount <= MAX_STEPS &&
-         deck.relearnStepCount <= MAX_STEPS && textFits(h, deck.nameOffset, deck.nameLen);
+         deck.relearnStepCount <= MAX_STEPS && deck.nameLen <= MAX_TEXT_BYTES &&
+         textFits(h, deck.nameOffset, deck.nameLen);
 }
 
 bool validateCard(const CardFileHeader& h, const CardRecord& card) {

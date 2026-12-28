@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <iterator>
@@ -164,6 +165,41 @@ TEST_F(AnswerLogTest, AnAnswerReportedAsNotSavedIsNotInTheLog) {
   EXPECT_FALSE(log.append(answerAt(2, 2000)));
   fake::failClose = false;
   EXPECT_EQ(cardIds(), Ids{1});
+}
+
+TEST_F(AnswerLogTest, KeepsTryingToRemoveAnUnsavedAnswer) {
+  ASSERT_TRUE(log.append(answerAt(1, 1000)));
+  fake::failClose = true;
+  fake::failTruncate = true;
+  EXPECT_FALSE(log.append(answerAt(2, 2000)));
+  fake::failClose = false;
+  AnswerList list;
+  EXPECT_FALSE(log.read(SET, list));  // cannot tell which answers count
+  EXPECT_FALSE(log.append(answerAt(2, 2500)));
+  fake::failTruncate = false;
+  ASSERT_TRUE(log.append(answerAt(2, 3000)));
+  EXPECT_EQ(cardIds(), (Ids{1, 2}));
+}
+
+TEST_F(AnswerLogTest, AnUnreadableCardIsNotAnEmptyLog) {
+  ASSERT_TRUE(log.append(answerAt(1, 1000)));
+  fake::failLookup = true;
+  AnswerList list;
+  EXPECT_FALSE(log.read(SET, list));
+  EXPECT_FALSE(log.clear(SET + 1));
+  fake::failLookup = false;
+  EXPECT_EQ(cardIds(), Ids{1});
+}
+
+TEST_F(AnswerLogTest, RepairsADamagedHeader) {
+  ASSERT_TRUE(log.append(answerAt(1, 1000)));
+  ASSERT_TRUE(log.append(answerAt(2, 2000)));
+  const fake::Bytes intact = bytes();
+  std::fill_n(bytes().begin(), sizeof(AnswerLogHeader), uint8_t{0});
+  EXPECT_EQ(cardIds(), (Ids{1, 2}));
+  ASSERT_TRUE(log.append(answerAt(3, 3000)));
+  EXPECT_TRUE(std::equal(intact.begin(), intact.end(), bytes().begin()));
+  EXPECT_EQ(cardIds(), (Ids{1, 2, 3}));
 }
 
 TEST_F(AnswerLogTest, AnswersThatMayHaveBeenSentCannotBeUndone) {

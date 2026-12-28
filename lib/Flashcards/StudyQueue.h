@@ -40,7 +40,7 @@ class StudyQueue {
   // the queue empty.
   bool load(CardFile& cards, AnswerLog& answers);
 
-  NextCard next(uint16_t deck, uint32_t now) const;
+  NextCard next(uint16_t deck, uint32_t now);
   DeckCounts counts(uint16_t deck, uint32_t now);
 
   // Saves the answer, then updates the queue. False means it was not saved.
@@ -86,14 +86,23 @@ class StudyQueue {
     bool relearning;
   };
 
-  bool build(CardFile& cards, AnswerLog& answers, bool withoutLast);
+  struct Survey {
+    DeckCounts counts;
+    uint32_t waiting = NO_CARD;        // first card in file order that may be shown today
+    uint32_t learning = NO_CARD;       // earliest due
+    uint32_t otherThanLast = NO_CARD;  // earliest due, leaving out the card just answered
+  };
+
+  // With `takenBack`, leaves out that answer; it must be the last one, and unsent.
+  bool build(CardFile& cards, AnswerLog& answers, const Answer* takenBack);
+  Survey survey(uint16_t deck, uint32_t now);
   bool readStates();
   Outcome outcomeOf(const CardState& state, Rating rating) const;
   void apply(CardState& state, Rating rating, uint32_t now);
   uint32_t findCard(int64_t cardId) const;
   uint32_t dayOf(uint32_t now) const;
   bool isIn(uint16_t deck, uint16_t root) const;
-  bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally, bool tallyIsCurrent) const;
+  bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally) const;
   void addToTally(const CardState& state, DailyTally* tally) const;
 
   static bool isNew(const CardState& state) { return state.kind == CardKind::New && !state.answered; }
@@ -102,9 +111,10 @@ class StudyQueue {
   AnswerLog* log = nullptr;
   std::unique_ptr<CardState[]> states;
   std::unique_ptr<DailyTally[]> done;     // answered on tallyDay, per deck
-  std::unique_ptr<DailyTally[]> scratch;  // for counts()
+  std::unique_ptr<DailyTally[]> scratch;  // for survey()
   uint32_t cardCount = 0;
   uint32_t tallyDay = 0;
+  uint32_t lastCard = NO_CARD;  // index of the card answered last
   Answer last;
   bool hasLast = false;
 };

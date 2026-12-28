@@ -12,11 +12,17 @@ namespace {
 
 uint32_t recordCrc(const AnswerRecord& record) { return crc32Update(0, &record, offsetof(AnswerRecord, crc32)); }
 
-bool headerIsValid(HalFile& file) {
+enum class HeaderState : uint8_t { Valid, Damaged, Unusable };
+
+HeaderState checkHeader(HalFile& file) {
   AnswerLogHeader header{};
-  return file.seekSet(0) && file.read(&header, sizeof(header)) == static_cast<int>(sizeof(header)) &&
-         memcmp(header.magic, ANSWER_LOG_MAGIC, sizeof(header.magic)) == 0 && header.version == ANSWER_LOG_VERSION &&
-         header.recordBytes == sizeof(AnswerRecord);
+  if (!file.seekSet(0) || file.read(&header, sizeof(header)) != static_cast<int>(sizeof(header))) {
+    return HeaderState::Unusable;
+  }
+  // The records have checksums of their own, so they are still good.
+  if (memcmp(header.magic, ANSWER_LOG_MAGIC, sizeof(header.magic)) != 0) return HeaderState::Damaged;
+  const bool known = header.version == ANSWER_LOG_VERSION && header.recordBytes == sizeof(AnswerRecord);
+  return known ? HeaderState::Valid : HeaderState::Unusable;
 }
 
 bool writeHeader(HalFile& file) {
@@ -35,7 +41,8 @@ uint64_t prepareForAppend(HalFile& file) {
     if ((size > 0 && !file.truncate(0)) || !writeHeader(file)) return 0;
     return sizeof(AnswerLogHeader);
   }
-  if (!headerIsValid(file)) return 0;
+  const HeaderState header = checkHeader(file);
+  if (header == HeaderState::Unusable || (header == HeaderState::Damaged && !writeHeader(file))) return 0;
   const uint64_t partial = (size - sizeof(AnswerLogHeader)) % sizeof(AnswerRecord);
   const uint64_t end = size - partial;
   if (partial > 0 && !file.truncate(end)) return 0;
@@ -43,6 +50,25 @@ uint64_t prepareForAppend(HalFile& file) {
 }
 
 }  // namespace
+
+// Creates a missing log. Asking whether it exists would not tell a missing file
+// from a card that cannot be read, and then answered cards would come back.
+HalFile AnswerLog::open() {
+  HalFile file = Storage.open(path, O_RDWR | O_CREAT);
+  if (!file) {
+    LOG_ERR("ANSWERS", "cannot open %s", path);
+    return file;
+  }
+  if (unconfirmedAt == 0) return file;
+  if (file.fileSize64() > unconfirmedAt && !file.truncate(unconfirmedAt)) {
+    LOG_ERR("ANSWERS", "could not remove an unsaved answer");
+    file.close();
+    return HalFile();
+  }
+  if (!file.close()) return HalFile();
+  unconfirmedAt = 0;
+  return Storage.open(path, O_RDWR | O_CREAT);
+}
 
 bool AnswerLog::append(const Answer& answer) { return appendRecord(answer, static_cast<uint8_t>(answer.rating)); }
 
@@ -59,11 +85,8 @@ bool AnswerLog::appendRecord(const Answer& answer, const uint8_t kind) {
   record.kind = kind;
   record.crc32 = recordCrc(record);
 
-  HalFile file = Storage.open(path, O_RDWR | O_CREAT);
-  if (!file) {
-    LOG_ERR("ANSWERS", "cannot open %s", path);
-    return false;
-  }
+  HalFile file = open();
+  if (!file) return false;
   const uint64_t offset = prepareForAppend(file);
   if (offset == 0) {
     LOG_ERR("ANSWERS", "%s is not a usable answer log", path);
@@ -78,35 +101,25 @@ bool AnswerLog::appendRecord(const Answer& answer, const uint8_t kind) {
     return false;
   }
   if (!file.close()) {
-    // The record may be on the card or not. Remove it, or answering again would
-    // count twice.
     LOG_ERR("ANSWERS", "close failed");
-    removeRecordAt(offset);
+    unconfirmedAt = offset;
+    // Now rather than on the next use, in case the reader is switched off.
+    if (HalFile again = open()) again.close();
     return false;
   }
   return true;
 }
 
-void AnswerLog::removeRecordAt(const uint64_t offset) {
-  HalFile file = Storage.open(path, O_RDWR);
-  if (!file) return;
-  if (file.fileSize64() > offset && !file.truncate(offset)) {
-    LOG_ERR("ANSWERS", "could not remove the record");
-  }
-  file.close();
-}
-
-bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
+bool AnswerLog::read(const uint32_t setId, AnswerList& out) {
   out = {};
-  if (!Storage.exists(path)) return true;
-  HalFile file;
-  if (!Storage.openFileForRead("ANSWERS", path, file)) return false;
+  HalFile file = open();
+  if (!file) return false;
   const uint64_t size = file.fileSize64();
   if (size < sizeof(AnswerLogHeader)) {
     file.close();
     return true;
   }
-  if (!headerIsValid(file)) {
+  if (checkHeader(file) == HeaderState::Unusable) {
     LOG_ERR("ANSWERS", "%s is not a usable answer log", path);
     file.close();
     return false;
@@ -166,7 +179,6 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) const {
 }
 
 bool AnswerLog::clear(const uint32_t currentSetId) {
-  if (!Storage.exists(path)) return true;
   AnswerList current;
   if (!read(currentSetId, current)) return false;
   if (current.count > 0) {

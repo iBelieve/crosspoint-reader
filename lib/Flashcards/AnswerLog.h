@@ -44,8 +44,8 @@ class AnswerLog {
   bool markSending();
 
   // Answers given on card file `setId`, oldest first, without those taken
-  // back. A missing log is empty; false means it could not be read.
-  bool read(uint32_t setId, AnswerList& out) const;
+  // back. A missing log is created; false means it could not be read.
+  bool read(uint32_t setId, AnswerList& out);
 
   // Deletes the log. Call only after the service has confirmed every answer and
   // a new card file is in place; `currentSetId` is that file's. Until then the
@@ -55,9 +55,12 @@ class AnswerLog {
 
  private:
   bool appendRecord(const Answer& answer, uint8_t kind);
-  void removeRecordAt(uint64_t offset);
+  HalFile open();
 
   const char* path;
+  // A record reported as not saved that may still be on the card, or 0. It has
+  // to go before the log is used again, or answering again would count twice.
+  uint64_t unconfirmedAt = 0;
 };
 
 }  // namespace flashcards

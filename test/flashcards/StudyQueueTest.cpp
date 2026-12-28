@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <vector>
+
 #include "StudyQueue.h"
 #include "TestCardFile.h"
 
@@ -22,7 +24,7 @@ class StudyQueueTest : public testing::Test {
     ASSERT_TRUE(queue.load(file, log));
   }
 
-  uint32_t show(const uint32_t now, const uint16_t deck = ALL_DECKS) const { return queue.next(deck, now).card; }
+  uint32_t show(const uint32_t now, const uint16_t deck = ALL_DECKS) { return queue.next(deck, now).card; }
 
   bool give(const uint32_t card, const Rating rating, const uint32_t now) {
     return queue.answer(card, rating, static_cast<int64_t>(now) * 1000, 4000);
@@ -181,7 +183,39 @@ TEST_F(StudyQueueTest, NewCardsUseUpTheReviewLimit) {
   for (int64_t id = 1; id <= 3; id++) built.addCard(id, deck, CardKind::New);
   built.addCard(4, deck, CardKind::Review);
   start();
-  expectCounts(NOON, 2, 0, 0);
+  expectCounts(NOON, 1, 0, 1);  // due reviews go first, as in Anki
+  EXPECT_EQ(show(NOON), 0u);
+  ASSERT_TRUE(give(0, Rating::Easy, NOON));
+  expectCounts(NOON, 0, 0, 1);
+  EXPECT_EQ(show(NOON), 3u);
+}
+
+TEST_F(StudyQueueTest, AnEarlierNewCardDoesNotDisplaceADueReview) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 2);
+  built.addCard(1, deck, CardKind::New, 0);
+  built.addCard(2, deck, CardKind::Review, 0);
+  built.addCard(3, deck, CardKind::Review, 1);
+  start();
+  expectCounts(NOON + DAY, 0, 0, 2);
+  EXPECT_EQ(show(NOON + DAY), 1u);
+}
+
+// The same ratings give this order in Anki.
+TEST_F(StudyQueueTest, CardsShownEarlyTakeTurns) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::New);
+  built.addCard(2, deck, CardKind::New);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  std::vector<uint32_t> shown;
+  for (uint32_t now = NOON + 5; now < NOON + 30; now += 5) {
+    shown.push_back(show(now));
+    StudyQueue again;
+    ASSERT_TRUE(again.load(file, log));
+    EXPECT_EQ(again.next(ALL_DECKS, now).card, shown.back());
+    ASSERT_TRUE(give(shown.back(), Rating::Again, now));
+  }
+  EXPECT_EQ(shown, (std::vector<uint32_t>{1, 0, 1, 0, 1}));
 }
 
 TEST_F(StudyQueueTest, AStepIntoTheNextDayIsDueFromItsStart) {
@@ -306,6 +340,17 @@ TEST_F(StudyQueueTest, CannotUndoAnswersThatMayHaveBeenSent) {
   EXPECT_EQ(queue.undo(), 1u);
   EXPECT_FALSE(queue.canUndo());
   EXPECT_EQ(show(NOON), 1u);
+}
+
+TEST_F(StudyQueueTest, CannotUndoOnceSendingHasStarted) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  ASSERT_TRUE(log.markSending());
+  const fake::Bytes before = *fake::files.at(LOG);
+  EXPECT_EQ(queue.undo(), NO_CARD);
+  EXPECT_EQ(*fake::files.at(LOG), before);
+  EXPECT_EQ(show(NOON), NO_CARD);
 }
 
 TEST_F(StudyQueueTest, LoadFailsOnUnreadableFiles) {

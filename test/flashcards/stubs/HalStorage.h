@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -20,6 +21,7 @@ inline int failReadAfter = -1;    // reads that still succeed, or -1
 inline int64_t writeBudget = -1;  // bytes that still reach the card, or -1
 inline bool failTruncate = false;
 inline bool failClose = false;
+inline bool failLookup = false;  // an unreadable directory: no file is found
 
 inline void reset() {
   files.clear();
@@ -27,6 +29,7 @@ inline void reset() {
   writeBudget = -1;
   failTruncate = false;
   failClose = false;
+  failLookup = false;
 }
 }  // namespace fake
 
@@ -38,6 +41,7 @@ class HalFile {
   explicit operator bool() const { return isOpen(); }
   bool isOpen() const { return bytes != nullptr; }
   bool close() {
+    if (!bytes) std::abort();  // the real one asserts
     bytes.reset();
     return !fake::failClose;
   }
@@ -80,9 +84,10 @@ class HalStorage {
     static HalStorage instance;
     return instance;
   }
-  bool exists(const char* path) const { return fake::files.contains(path); }
+  bool exists(const char* path) const { return !fake::failLookup && fake::files.contains(path); }
   bool remove(const char* path) { return fake::files.erase(path) != 0; }
   HalFile open(const char* path, const int flags) {
+    if (fake::failLookup) return HalFile();
     if (!exists(path) && (flags & O_CREAT)) fake::files[path] = std::make_shared<fake::Bytes>();
     HalFile file;
     if (exists(path)) file.bytes = fake::files[path];
