@@ -1613,6 +1613,10 @@ void CrossPointWebServer::handlePostSettings() {
     server->send(400, "text/plain", String(tr(STR_FLASHCARDS_SERVICE_ADDRESS)) + ": " + tr(STR_FLASHCARDS_BAD_ADDRESS));
     return;
   }
+  if (doc["flashcardsToken"].is<const char*>() && !FlashcardSyncStore::isUsableToken(doc["flashcardsToken"])) {
+    server->send(400, "text/plain", String(tr(STR_FLASHCARDS_TOKEN)) + ": " + tr(STR_FLASHCARDS_BAD_TOKEN));
+    return;
+  }
 #endif
 
   // Checked before any setting changes: the copy into a fixed buffer would silently cut a

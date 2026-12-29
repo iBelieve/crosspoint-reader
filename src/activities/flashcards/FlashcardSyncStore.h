@@ -26,8 +26,9 @@ class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
   // sent to themselves by changing the address in the web settings.
   bool setUrl(const std::string& typed);
   static bool isUsableUrl(const std::string& typed);
-  // A token that cannot be used is stored as empty.
-  void setToken(const std::string& typed);
+  // False, and nothing changes, if the token cannot be used.
+  bool setToken(const std::string& typed);
+  static bool isUsableToken(const std::string& typed);
   void setSyncOnSleep(bool enabled) { syncOnSleep = enabled; }
 
  private:

@@ -22,5 +22,5 @@ class FlashcardSyncSettingsActivity final : public UiListActivity {
   void updateRows();  // hold the RenderLock: the rows point at the stored strings
 
   std::array<freeink::ui::ListItem, 3> items;
-  bool badUrl = false;  // the last address typed was refused
+  const char* refused = nullptr;  // why the last text typed was not saved
 };

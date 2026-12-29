@@ -184,6 +184,8 @@ TEST_F(AnswerLogTest, KeepsTryingToRemoveAnUnsavedAnswer) {
   AnswerList list;
   EXPECT_FALSE(log.read(SET, list));  // cannot tell which answers count
   EXPECT_FALSE(log.append(answerAt(2, 2500)));
+  LogBytes upload;
+  EXPECT_FALSE(AnswerLog(PATH).readForUpload(upload));  // as a sync does
   fake::failTruncate = false;
   ASSERT_TRUE(log.append(answerAt(2, 3000)));
   EXPECT_EQ(cardIds(), (Ids{1, 2}));

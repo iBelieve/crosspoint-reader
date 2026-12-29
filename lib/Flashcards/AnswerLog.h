@@ -71,7 +71,8 @@ class AnswerLog {
   const char* path;
   // A record reported as not saved that may still be on the card, or 0. It has
   // to go before the log is used again, or answering again would count twice.
-  uint64_t unconfirmedAt = 0;
+  // Shared, because a sync opens the log anew; the reader has only one.
+  static inline uint64_t unconfirmedAt = 0;
 };
 
 }  // namespace flashcards

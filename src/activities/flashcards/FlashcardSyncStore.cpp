@@ -43,6 +43,14 @@ bool FlashcardSyncStore::setUrl(const std::string& typed) {
   return true;
 }
 
-void FlashcardSyncStore::setToken(const std::string& typed) { token = flashcards::normalizeToken(typed); }
+bool FlashcardSyncStore::isUsableToken(const std::string& typed) {
+  return typed.empty() || !flashcards::normalizeToken(typed).empty();
+}
+
+bool FlashcardSyncStore::setToken(const std::string& typed) {
+  if (!isUsableToken(typed)) return false;
+  token = flashcards::normalizeToken(typed);
+  return true;
+}
 
 #endif  // CROSSPOINT_FLASHCARDS
