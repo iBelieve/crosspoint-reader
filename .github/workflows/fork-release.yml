@@ -37,13 +37,14 @@ env:
   PIO_ENV: x4c-gh_release
 
 jobs:
-  release:
+  build:
     # A manual run from another branch must not become the reader's update.
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      asset: ${{ steps.version.outputs.asset }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -104,15 +105,60 @@ jobs:
           # A build without its version would be offered the same update forever.
           grep -aqF "$FULL_VERSION" "$ASSET"
 
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          ASSET: ${{ steps.version.outputs.asset }}
+      - name: Build license notices
+        run: python3 scripts/build_release_license.py --env "$PIO_ENV" --output LICENSE-release
+
+      - name: Stage release files
+        run: |
+          mkdir dist
+          cp "${{ steps.version.outputs.asset }}" dist/
+          cp LICENSE-release dist/LICENSE
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: fork-release
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only this job can write to the repository; it runs no build tools.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+      ASSET: ${{ needs.build.outputs.asset }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-release
+          path: dist
+
+      - name: Check that no newer build is published
+        # A re-run keeps its old build number and must not become latest again.
         run: |
           set -euo pipefail
+          newest="$(gh api "repos/${GH_REPO}/releases?per_page=100" \
+            --jq '[.[].tag_name | capture("-[A-Za-z]+[.](?<n>[0-9]+)$").n | tonumber] | max // 0')"
+          if (( newest >= GITHUB_RUN_NUMBER )); then
+            echo "::error::Build ${newest} is already published. Start a new run on develop instead of re-running this one."
+            exit 1
+          fi
+
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          subject="$(gh api "repos/${GH_REPO}/commits/${GITHUB_SHA}" --jq '.commit.message | split("\n")[0]')"
           # gh uploads to a draft and publishes it last, so the reader never
           # sees a release without its firmware.
-          gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$TAG" --latest \
-            --notes "X4 Classic firmware built from ${GITHUB_SHA}: $(git log -1 --format=%s)"
+          if ! gh release create "$TAG" "dist/$ASSET" dist/LICENSE --target "$GITHUB_SHA" \
+            --title "$TAG" --latest --notes "X4 Classic firmware built from ${GITHUB_SHA}: ${subject}"; then
+            # GitHub can refuse to tag a commit once a later merge changed a workflow file.
+            echo "::error::Not published. If develop has moved on, start a new run on it by hand."
+            exit 1
+          fi
