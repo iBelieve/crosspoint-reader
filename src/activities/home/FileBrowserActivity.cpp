@@ -567,7 +567,7 @@ bool FileBrowserActivity::handleButtons() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    // Short press: go up one directory, or go home if at root
+    // Short press: go up one directory, or leave if at root
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
       if (basepath != "/") {
         const std::string oldPath = basepath;
@@ -589,13 +589,13 @@ bool FileBrowserActivity::handleButtons() {
 
         requestUpdate();
       } else if (mode == Mode::PickFirmware) {
-        // Firmware picker at root: cancel back to caller instead of going home.
+        // Firmware picker at root: cancel back to caller.
         ActivityResult res;
         res.isCancelled = true;
         setResult(std::move(res));
         finish();
       } else {
-        onGoHome();
+        finish();  // back to Settings, or Home when nothing is below
       }
     }
     return true;

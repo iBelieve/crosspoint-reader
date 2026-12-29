@@ -6,8 +6,11 @@
 
 #include <algorithm>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "activities/home/FileBrowserActivity.h"
+#include "activities/plugins/PluginCatalogActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -45,15 +48,20 @@ void SettingsListActivity::loop() {
   UiListActivity::loop();
 }
 
-// Rebuilds row labels; call when entering and after a section returns (the
-// UI language may have changed).
+// Rebuilds the rows; call when entering and after a child screen returns (the
+// UI language or the Plugins setting may have changed).
 void SettingsListActivity::rebuildRows() {
-  for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) {
-    auto& item = rowItems_[i];
-    item.label = I18N.get(SETTINGS_SECTION_TITLES[i]);
-    item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
-    item.actionValue = static_cast<int16_t>(i);
-  }
+  const auto setRow = [this](const size_t row, const StrId label, const freeink::Icon& icon) {
+    auto& item = rowItems_[row];
+    item.label = I18N.get(label);
+    item.icon = fui::bitmapFromIcon(icon);
+    item.actionValue = static_cast<int16_t>(row);
+  };
+  for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) setRow(i, SETTINGS_SECTION_TITLES[i], *SECTION_ICONS[i]);
+  setRow(FILES_ROW, StrId::STR_BROWSE_FILES, icon_folder_32);
+  // Listed while enabled even with none installed: Plugin Hub installs from there.
+  setRow(PLUGINS_ROW, StrId::STR_PLUGINS, icon_blocks_32);
+  rowCount_ = SETTINGS.pluginsEnabled ? PLUGINS_ROW + 1 : PLUGINS_ROW;
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
@@ -61,7 +69,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
 
   fui::ListProps props = makeListProps();
   props.items = rowItems_.data();
-  props.count = static_cast<uint16_t>(rowItems_.size());
+  props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;
   // Rows are as tall as a label plus a small second line, giving the icons air.
   const auto& theme = screen.theme();
@@ -74,10 +82,36 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
 }
 
 void SettingsListActivity::activateIndex(const int index) {
-  // The section screen replaces this one; a lingering flash would gray an
+  // The child screen replaces this one; a lingering flash would gray an
   // unrelated element on return.
   app.clearTapFlash();
-  openSection(static_cast<SettingsSection>(index));
+  nav.selected = index;
+  switch (static_cast<size_t>(index)) {
+    case FILES_ROW:
+      openTool(makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput));
+      break;
+    case PLUGINS_ROW:
+      openTool(makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput));
+      break;
+    default:
+      openSection(static_cast<SettingsSection>(index));
+      break;
+  }
+}
+
+void SettingsListActivity::openTool(std::unique_ptr<Activity> activity) {
+  if (!activity) {
+    LOG_ERR("SETTINGS", "OOM: Browse Files or Plugins");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) { onChildClosed(); });
+}
+
+void SettingsListActivity::onChildClosed() {
+  rebuildRows();
+  // A theme change in a section must restyle this screen too.
+  resetUi();
+  requestUpdate();
 }
 
 void SettingsListActivity::openSection(const SettingsSection section) {
@@ -87,12 +121,7 @@ void SettingsListActivity::openSection(const SettingsSection section) {
     LOG_ERR("SETTINGS", "OOM: SettingsActivity");
     return;
   }
-  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-    rebuildRows();
-    // A theme change inside the section must restyle this screen too.
-    resetUi();
-    requestUpdate();
-  });
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) { onChildClosed(); });
 }
 
 void SettingsListActivity::onBackButton() { onGoHome(); }
