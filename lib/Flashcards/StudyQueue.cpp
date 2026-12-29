@@ -147,7 +147,8 @@ StudyQueue::Survey StudyQueue::survey(const uint16_t deck, const uint32_t now) {
         }
       } else if (state.dueDay <= today && withinLimits(state, deck, scratch.get(), today)) {
         addToTally(state, scratch.get());
-        (fresh ? result.counts.newCards : result.counts.reviews)++;
+        // As in Anki, a card on a step of a day or more uses the review limit but counts as learning.
+        (fresh ? result.counts.newCards : state.inSteps ? result.counts.learning : result.counts.reviews)++;
         result.waiting = std::min(result.waiting, i);
       }
     }

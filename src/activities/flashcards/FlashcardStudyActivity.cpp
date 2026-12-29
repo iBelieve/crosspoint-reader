@@ -240,6 +240,7 @@ void FlashcardStudyActivity::goOn(const bool saved) {
   if (saved) return showNext();
   RenderLock lock;
   problem = tr(STR_FLASHCARDS_NOT_SAVED);
+  seen = false;
   requestUpdate();
 }
 
