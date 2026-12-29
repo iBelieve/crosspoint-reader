@@ -1,7 +1,11 @@
+#if CROSSPOINT_FLASHCARDS
+
 #include "FlashcardSyncStore.h"
 
 #include <CardSync.h>
 #include <ObfuscationUtils.h>
+
+#include <utility>
 
 namespace {
 #ifdef SIMULATOR
@@ -24,6 +28,13 @@ bool FlashcardSyncStore::fromJson(JsonVariantConst doc) {
   return true;
 }
 
-void FlashcardSyncStore::setUrl(const std::string& typed) { url = flashcards::normalizeServiceUrl(typed, ALLOW_HTTP); }
+void FlashcardSyncStore::setUrl(const std::string& typed) {
+  std::string changed = flashcards::normalizeServiceUrl(typed, ALLOW_HTTP);
+  if (changed == url) return;
+  url = std::move(changed);
+  token.clear();
+}
 
 void FlashcardSyncStore::setToken(const std::string& typed) { token = flashcards::normalizeToken(typed); }
+
+#endif  // CROSSPOINT_FLASHCARDS

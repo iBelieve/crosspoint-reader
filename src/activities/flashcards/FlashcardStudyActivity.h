@@ -25,7 +25,8 @@ class FlashcardStudyActivity final : public Activity {
   void prepareForSleep() override;
 
  private:
-  enum class Side : uint8_t { Question, Answer, Finished };
+  // Unreadable: `problem` says why, and the card can be neither answered nor rated.
+  enum class Side : uint8_t { Question, Answer, Unreadable, Finished };
   struct Body {
     int x, y, width, height;
   };
@@ -41,8 +42,10 @@ class FlashcardStudyActivity final : public Activity {
   void goOn(bool saved);
   void undo();
   bool turnPage(int step);
+  void showProblem(const char* text);
   bool layOut(const std::string& html);
-  std::string questionHtml(bool withHint);
+  bool questionHtml(bool withHint, std::string& html);
+  void showQuestion();
   void updateCounts();
   void drawRatings();
   void finishedText(char* out, size_t size) const;
@@ -58,8 +61,7 @@ class FlashcardStudyActivity final : public Activity {
   bool hintHidden = false;  // the rest of the hint can still be asked for
   std::vector<std::unique_ptr<Page>> pages;
   size_t page = 0;
-  size_t questionPages = 0;
-  const char* problem = nullptr;
+  const char* problem = nullptr;  // shown instead of the card until the next step
   OptionPopup menu;
   uint32_t waitUntil = 0;
   unsigned long shownAt = 0;

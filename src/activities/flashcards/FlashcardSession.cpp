@@ -1,3 +1,5 @@
+#if CROSSPOINT_FLASHCARDS
+
 #include "FlashcardSession.h"
 
 #include <HalClock.h>
@@ -26,3 +28,5 @@ uint32_t FlashcardSession::now() {
   if (!halClock.utcNow(utc)) utc = time(nullptr);
   return utc < EARLIEST_VALID_TIME ? 0 : static_cast<uint32_t>(utc);
 }
+
+#endif  // CROSSPOINT_FLASHCARDS

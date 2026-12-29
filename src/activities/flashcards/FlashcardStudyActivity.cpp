@@ -1,3 +1,5 @@
+#if CROSSPOINT_FLASHCARDS
+
 #include "FlashcardStudyActivity.h"
 
 #include <FontCacheManager.h>
@@ -49,6 +51,16 @@ void appendEscaped(std::string& out, const std::string_view text) {
   }
 }
 
+bool hasText(const std::string_view html) {
+  bool inTag = false;
+  for (const char c : html) {
+    if (c == '<') inTag = true;
+    if (!inTag && c != ' ') return true;
+    if (c == '>') inTag = false;
+  }
+  return false;
+}
+
 // Days if positive, seconds if negative, as in the card file.
 void formatInterval(const int32_t interval, char* out, const size_t size) {
   if (interval == 0) {
@@ -84,12 +96,19 @@ FlashcardStudyActivity::Body FlashcardStudyActivity::body() const {
           renderer.getScreenHeight() - y - bottom};
 }
 
+void FlashcardStudyActivity::showProblem(const char* text) {
+  problem = text;
+  side = Side::Unreadable;
+  pages.clear();
+  requestUpdate();
+}
+
 bool FlashcardStudyActivity::layOut(const std::string& html) {
   const Body area = body();
   page = 0;
-  if (buildDictionaryHtmlPages(renderer, html, area.width, area.height, pages, false)) return true;
-  problem = tr(STR_DICT_LOW_MEMORY);
-  return false;
+  pages.clear();
+  // A card that is only a picture or a sound has no text here, which is no error.
+  return !hasText(html) || buildDictionaryHtmlPages(renderer, html, area.width, area.height, pages, false);
 }
 
 void FlashcardStudyActivity::updateCounts() {
@@ -110,6 +129,7 @@ void FlashcardStudyActivity::showNext() {
     return;
   }
   RenderLock lock;
+  problem = nullptr;
   side = Side::Finished;
   card = flashcards::NO_CARD;
   updateCounts();
@@ -120,65 +140,70 @@ void FlashcardStudyActivity::showNext() {
 
 void FlashcardStudyActivity::showCard(const uint32_t index) {
   RenderLock lock;
-  problem = nullptr;
   card = index;
   updateCounts();
-  side = Side::Question;
-  pages.clear();
-  if (!session.cards.readCards(index, 1, &record)) {
-    problem = tr(STR_FLASHCARDS_UNREADABLE);
-  } else {
-    // The initials are only a help for a card seen for the first time today.
-    hintHidden = !session.queue.isRepeat(index) && (record.flags & flashcards::CARD_HINT_ON_REQUEST) &&
-                 record.hintShown < record.hintLen;
-    layOut(questionHtml(true));
-  }
-  questionPages = pages.size();
+  if (!session.cards.readCards(index, 1, &record)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+  // The initials are only a help for a card seen for the first time today.
+  hintHidden = !session.queue.isRepeat(index) && (record.flags & flashcards::CARD_HINT_ON_REQUEST) &&
+               record.hintShown < record.hintLen;
   shownAt = millis();
-  requestUpdate();
+  showQuestion();
 }
 
-std::string FlashcardStudyActivity::questionHtml(const bool withHint) {
-  std::string html = "<p>";
+bool FlashcardStudyActivity::questionHtml(const bool withHint, std::string& html) {
   flashcards::CardText text;
-  if (session.cards.readQuestion(record, text)) html += text.view();
+  if (!session.cards.readQuestion(record, text)) return false;
+  html = "<p>";
+  html += text.view();
   html += "</p>";
-  if (withHint && record.hintLen > 0 && session.cards.readHint(record, text)) {
-    const bool whole =
-        !hintHidden && (session.queue.isRepeat(card) || (record.flags & flashcards::CARD_HINT_ON_REQUEST));
-    const auto shown = text.view().substr(0, whole ? record.hintLen : record.hintShown);
-    if (!shown.empty()) {
-      html += "<p>";
-      appendEscaped(html, shown);
-      html += "</p>";
-    }
+  if (!withHint || record.hintLen == 0) return true;
+  if (!session.cards.readHint(record, text)) return false;
+  const bool whole = !hintHidden && (session.queue.isRepeat(card) || (record.flags & flashcards::CARD_HINT_ON_REQUEST));
+  const auto shown = text.view().substr(0, whole ? record.hintLen : record.hintShown);
+  if (!shown.empty()) {
+    html += "<p>";
+    appendEscaped(html, shown);
+    html += "</p>";
   }
-  return html;
+  return true;
+}
+
+void FlashcardStudyActivity::showQuestion() {
+  std::string html;
+  if (!questionHtml(true, html)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+  if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
+  problem = nullptr;
+  side = Side::Question;
+  requestUpdate();
 }
 
 void FlashcardStudyActivity::showWholeHint() {
   RenderLock lock;
   hintHidden = false;
-  layOut(questionHtml(true));
-  questionPages = pages.size();
-  requestUpdate();
+  showQuestion();
 }
 
 void FlashcardStudyActivity::showAnswer() {
   RenderLock lock;
-  const bool replaces = record.flags & flashcards::CARD_ANSWER_REPLACES_QUESTION;
-  std::string html = replaces ? std::string() : questionHtml(false) + "<hr/>";
-  flashcards::CardText text;
-  if (!session.cards.readAnswer(record, text)) {
-    problem = tr(STR_FLASHCARDS_UNREADABLE);
-  } else {
-    html += "<p>";
-    html += text.view();
-    html += "</p>";
-    layOut(html);
-    // A question longer than a page: open where the answer starts.
-    if (!replaces && questionPages > 1 && !pages.empty()) page = std::min(questionPages, pages.size()) - 1;
+  std::string html;
+  size_t firstPage = 0;
+  if (!(record.flags & flashcards::CARD_ANSWER_REPLACES_QUESTION)) {
+    if (!questionHtml(false, html)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+    html += "<hr/>";
+    // After a question longer than a page, open where the answer starts.
+    if (pages.size() > 1) {
+      if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
+      if (!pages.empty()) firstPage = pages.size() - 1;
+    }
   }
+  flashcards::CardText text;
+  if (!session.cards.readAnswer(record, text)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+  html += "<p>";
+  html += text.view();
+  html += "</p>";
+  if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
+  if (firstPage < pages.size()) page = firstPage;
+  problem = nullptr;
   side = Side::Answer;
   requestUpdate();
 }
@@ -224,6 +249,7 @@ void FlashcardStudyActivity::act(const CardAction action) {
   const bool staysHere = action >= CardAction::FlagCard;
   if (!saved || !staysHere) return goOn(saved);
   RenderLock lock;
+  problem = nullptr;
   updateCounts();
   requestUpdate();
 }
@@ -254,7 +280,8 @@ void FlashcardStudyActivity::loop() {
     finish();
     return;
   }
-  if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
+  const bool showsCard = side == Side::Question || side == Side::Answer;
+  if (showsCard && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
   // The side buttons, left and right. Right shows the rest of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
@@ -276,6 +303,7 @@ void FlashcardStudyActivity::loop() {
     if (waitUntil != 0 && FlashcardSession::now() >= waitUntil) showNext();
     return;
   }
+  if (side == Side::Unreadable) return;
   if (sideLeft) turnPage(-1);
   if (sideRight || mappedInput.wasReleased(Button::Confirm)) return showAnswer();
   if (mappedInput.wasReleased(Button::Right) && hintHidden) showWholeHint();
@@ -355,3 +383,5 @@ void FlashcardStudyActivity::render(RenderLock&&) {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }
+
+#endif  // CROSSPOINT_FLASHCARDS

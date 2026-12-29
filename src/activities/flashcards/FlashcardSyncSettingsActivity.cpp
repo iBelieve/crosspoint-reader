@@ -1,3 +1,5 @@
+#if CROSSPOINT_FLASHCARDS
+
 #include "FlashcardSyncSettingsActivity.h"
 
 #include <GfxRenderer.h>
@@ -78,3 +80,5 @@ void FlashcardSyncSettingsActivity::buildScreen(UiScreen& screen) {
   syncListViewport(screen, props);
   screen.list(props);
 }
+
+#endif  // CROSSPOINT_FLASHCARDS

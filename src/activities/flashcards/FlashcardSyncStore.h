@@ -21,6 +21,8 @@ class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
   bool isSet() const { return !url.empty() && !token.empty(); }
 
   // Anything that cannot be used is stored as empty.
+  // A new address also drops the token, so that nobody on the network can have it
+  // sent to themselves by changing the address in the web settings.
   void setUrl(const std::string& typed);
   void setToken(const std::string& typed);
 
