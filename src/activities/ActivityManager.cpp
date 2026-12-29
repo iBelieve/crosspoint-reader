@@ -433,6 +433,7 @@ bool ActivityManager::goToSleep(bool fromTimeout) {
   auto* screen = sleep.get();
   replaceActivity(std::move(sleep));
   if (pendingAction == PendingAction::Replace) pendingAction = PendingAction::ReplaceForSleep;
+  mappedInput.consumeSuppressedRelease();  // or loop() would skip the sleep screen for it
   loop();  // Important: sleep screen must be rendered immediately, the caller will go to sleep right after this returns
   return currentActivity.get() == screen && !screen->drewGray16Image;
 }
