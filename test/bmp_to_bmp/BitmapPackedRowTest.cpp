@@ -83,7 +83,9 @@ class BitmapPackedRowTest : public ::testing::Test {
     std::vector<uint8_t> raw(bitmap.getRowBytes() + 16, 0xa5);
     std::vector<uint8_t> output(outputBytes + 32, 0xa5);
     for (int pass = 0; pass < 2; ++pass) {
-      if (pass) ASSERT_EQ(bitmap.rewindToData(), BmpReaderError::Ok);
+      if (pass) {
+        ASSERT_EQ(bitmap.rewindToData(), BmpReaderError::Ok);
+      }
       for (int row = 0; row < height; ++row) {
         std::fill(output.begin(), output.end(), 0xa5);
         ASSERT_EQ(bitmap.readNextRow(output.data() + 16, raw.data()), BmpReaderError::Ok);

@@ -46,7 +46,7 @@ TEST_F(ImageCacheReplayTest, IndexedPngPixelsAndCacheSurvivePaletteAndRowScratch
   FileTest::files["image.png"] = {std::begin(INDEXED_PNG), std::end(INDEXED_PNG)};
   PngToFramebufferConverter png;
   const auto level = [&](int x, int y) { return dither(SHADES[(x * WIDTH / config.maxWidth + y) % 4], x, y); };
-  for (const auto [width, fail] : {std::pair{WIDTH, 0u}, {23, 0u}, {WIDTH, 512u}, {WIDTH, 8 * 32 + 15u}}) {
+  for (const auto& [width, fail] : {std::pair{WIDTH, 0u}, {23, 0u}, {WIDTH, 512u}, {WIDTH, 8 * 32 + 15u}}) {
     SCOPED_TRACE(::testing::Message() << "width=" << width << " failBytes=" << fail);
     config.maxWidth = width;
     AllocationTest::failures = 0;
@@ -104,7 +104,7 @@ TEST_F(ImageCacheReplayTest, JpegPixelsAndCacheSurviveRowScratchOomAndCacheWrite
   FileTest::files["image.jpg"] = std::move(jpegBytes);
   JpegToFramebufferConverter jpeg;
   const auto level = [&](int x, int y) { return dither(SHADES[x / 8], x, y); };
-  for (const auto [fail, writes] : {std::pair{0u, -1}, {8 * 32 + 15u, -1}, {0u, 5}}) {
+  for (const auto& [fail, writes] : {std::pair{0u, -1}, {8 * 32 + 15u, -1}, {0u, 5}}) {
     SCOPED_TRACE(::testing::Message() << "failBytes=" << fail << " writesUntilFailure=" << writes);
     AllocationTest::failures = 0;
     AllocationTest::failBytes = fail;

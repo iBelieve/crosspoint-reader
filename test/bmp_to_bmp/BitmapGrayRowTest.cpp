@@ -209,7 +209,9 @@ TEST_F(BitmapGrayRowTest, ReadsIndexedRowsWithColoredPalettesAndTails) {
 #endif
     check(bits, 129, false, makePalette(bits, bits == 8));
 #if USE_SIMD_S3_PIE
-    if (i < 3) EXPECT_GT(IndexedModel::pixels[i], before) << bits << "bpp";
+    if (i < 3) {
+      EXPECT_GT(IndexedModel::pixels[i], before) << bits << "bpp";
+    }
 #endif
   }
 }

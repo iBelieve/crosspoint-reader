@@ -7,7 +7,7 @@ size_t pixels[3] = {};
 }
 
 namespace {
-void unpack(const uint8_t* input, uint8_t* output, size_t blocks, const uint8_t* mask, unsigned bits) {
+void unpack(const uint8_t* input, uint8_t* output, size_t blocks, [[maybe_unused]] const uint8_t* mask, unsigned bits) {
   assert(blocks > 0);
   assert(
       ((reinterpret_cast<uintptr_t>(input) | reinterpret_cast<uintptr_t>(output) | reinterpret_cast<uintptr_t>(mask)) &

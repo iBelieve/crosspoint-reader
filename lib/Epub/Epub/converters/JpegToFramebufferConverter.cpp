@@ -258,7 +258,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   // cacheOriginY then maps screen rows to the band-local buffer rows. If a flush
   // write fails, stop caching for the rest of this decode (and let finalize drop
   // the partial file) rather than writing past the band buffer.
-  DirectCacheWriter cw;
+  DirectCacheWriter cw{};
   int cacheOriginY = 0;
   if (caching) {
     if (!ctx->cache.advanceTo(dstYStart)) {

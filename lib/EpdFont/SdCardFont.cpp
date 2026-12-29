@@ -165,7 +165,7 @@ void SdCardFont::freeStyleMiniData(PerStyle& s) {
   s.miniBitmapUsed = 0;
   s.miniUnderuseRuns = 0;
   freeStyleMiniKern(s);
-  memset(&s.miniData, 0, sizeof(s.miniData));
+  s.miniData = {};
   s.epdFont.data = &s.stubData;
 }
 
@@ -993,7 +993,7 @@ bool SdCardFont::load(const char* path) {
     }
 
     // Initialize stub data
-    memset(&s.stubData, 0, sizeof(s.stubData));
+    s.stubData = {};
     s.stubData.advanceY = s.header.advanceY;
     s.stubData.ascender = s.header.ascender;
     s.stubData.descender = s.header.descender;
@@ -1408,7 +1408,7 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
   s.miniKernRightEntryCount = 0;
   s.miniKernLeftClassCount = 0;
   s.miniKernRightClassCount = 0;
-  memset(&s.miniData, 0, sizeof(s.miniData));
+  s.miniData = {};
   s.epdFont.data = &s.stubData;
 
   if (!ensureArrayCapacity(s.miniIntervals, s.miniIntervalCapacity, validCount)) {
@@ -1638,7 +1638,7 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
   s.miniMetadataOnly = metadataOnly;
   s.miniKernBuilt = kernOk;
   s.miniHysteresisPending = !metadataOnly;  // one hysteresis evaluation per rebuild
-  memset(&s.miniData, 0, sizeof(s.miniData));
+  s.miniData = {};
   s.miniData.bitmap = metadataOnly ? nullptr : s.miniBitmap;
   s.miniData.glyph = s.miniGlyphs;
   s.miniData.intervals = s.miniIntervals;

@@ -65,7 +65,7 @@ class ImageTest : public ::testing::Test {
       for (int x = 0; x < config.maxWidth; ++x) {
         const int lx = config.x + x, ly = config.y + y;
         if (lx < 0 || ly < 0 || lx >= renderer.getScreenWidth() || ly >= renderer.getScreenHeight()) continue;
-        int px, py;
+        int px = 0, py = 0;
         switch (renderer.orientation) {
           case GfxRenderer::Portrait:
             px = ly;
