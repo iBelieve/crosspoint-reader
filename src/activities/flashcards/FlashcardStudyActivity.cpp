@@ -174,6 +174,8 @@ bool FlashcardStudyActivity::questionHtml(const bool withHint, std::string& html
   const bool whole = !hintHidden && (session.queue.isRepeat(card) || (record.flags & flashcards::CARD_HINT_ON_REQUEST));
   const auto shown = text.view().substr(0, whole ? record.hintLen : record.hintShown);
   if (!shown.empty()) {
+    // The same line as on the answer side, so the answer appears where the initials were.
+    if (!(record.flags & flashcards::CARD_ANSWER_REPLACES_QUESTION)) html += "<hr/>";
     html += "<p>";
     appendEscaped(html, shown);
     html += "</p>";
