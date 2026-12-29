@@ -252,6 +252,7 @@ void FlashcardStudyActivity::openMenu() {
       CardAction::SuspendNote,
   };
   RenderLock lock;
+  seen = false;  // until the card is drawn again without the menu
   menu.show(StrId::STR_FLASHCARDS_CARD_MENU, labels, static_cast<int>(std::size(labels)), 0,
             [this, actions](const int index) { act(actions[index]); });
   requestUpdate();
