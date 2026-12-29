@@ -107,6 +107,13 @@ bool CardFile::readText(const uint32_t offset, const uint16_t len, CardText& out
   return true;
 }
 
+uint16_t CardFile::deckDepth(const uint16_t index) const {
+  uint16_t depth = 0;
+  // Parents always come first, so this ends.
+  for (uint16_t parent = decks[index].parent; parent != NO_DECK; parent = decks[parent].parent) depth++;
+  return depth;
+}
+
 bool CardFile::readDeckName(const uint16_t index, CardText& out) {
   return index < head.deckCount && readText(decks[index].nameOffset, decks[index].nameLen, out);
 }

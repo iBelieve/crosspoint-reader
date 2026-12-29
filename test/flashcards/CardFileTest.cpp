@@ -88,6 +88,20 @@ TEST_F(CardFileTest, OpensAnEmptyFile) {
   EXPECT_FALSE(file.readDeckName(0, text));
 }
 
+TEST_F(CardFileTest, CountsTheDecksAboveADeck) {
+  TestCardFile source;
+  const auto bible = source.addDeck("Bible");
+  const auto catechism = source.addDeck("Catechism", bible);
+  const auto creed = source.addDeck("Creed", catechism);
+  const auto verses = source.addDeck("Verses", bible);
+
+  ASSERT_EQ(openBytes(source.bytes()), CardFileStatus::Ok);
+  EXPECT_EQ(file.deckDepth(bible), 0);
+  EXPECT_EQ(file.deckDepth(catechism), 1);
+  EXPECT_EQ(file.deckDepth(creed), 2);
+  EXPECT_EQ(file.deckDepth(verses), 1);
+}
+
 TEST_F(CardFileTest, RejectsMissingForeignAndNewerFiles) {
   EXPECT_EQ(file.open(PATH), CardFileStatus::Missing);
   EXPECT_EQ(file.verifyChecksum(), CardFileStatus::Missing);

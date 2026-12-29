@@ -35,6 +35,8 @@ class CardFile {
   uint32_t cardCount() const { return head.cardCount; }
   // `index` must be below deckCount().
   const DeckRecord& deck(const uint16_t index) const { return decks[index]; }
+  // The number of decks above this one. `index` must be below deckCount().
+  uint16_t deckDepth(uint16_t index) const;
 
   // Reads `count` records from `first` on. False on a read error or any
   // invalid record.
