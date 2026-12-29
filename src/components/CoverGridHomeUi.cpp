@@ -10,10 +10,8 @@
 
 #include "MappedInputManager.h"
 #include "UITheme.h"
-#include "icons/blocks.h"
 #include "icons/book.h"
 #include "icons/flashcards.h"
-#include "icons/folder.h"
 #include "icons/library.h"
 #include "icons/settings2.h"
 #include "icons/transfer.h"
@@ -34,9 +32,9 @@ int rememberedThumbHeight = 0;
 CoverGridHomeUi::CoverGridHomeUi(GfxRenderer& renderer)
     : UiAppHost(renderer), coverCache(renderer), renderer(renderer) {}
 
-void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, const SlotTab slot, bool continuing) {
+void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, const bool opds, bool continuing) {
   books = &recent;
-  slotTab = slot;
+  showOpds = opds;
   hasContinueReading = continuing;
   if (!recent.empty()) coverCache.begin();
   resetUi();
@@ -298,12 +296,11 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     tabIcons[count] = icon;
     ++count;
   };
-  addTab(FolderIcon);
   addTab(LibraryIcon);
 #if CROSSPOINT_FLASHCARDS
   addTab(FlashcardsIcon);
 #endif
-  if (slotTab != SlotTab::NONE) addTab(slotTab == SlotTab::OPDS ? BookIcon : BlocksIcon);
+  if (showOpds) addTab(BookIcon);
   addTab(TransferIcon);
   addTab(Settings2Icon);
   tabs.tabs = tabItems.data();

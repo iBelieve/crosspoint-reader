@@ -2,8 +2,8 @@
 // Boot the browser simulator in headless Chromium and read a book.
 //
 // Serves a site from test/simulator/web_site.py with the COOP/COEP headers
-// threads need, presses real keys, and fails unless the page shows Home, the
-// file browser, page 1 of the sample book, then page 2 after a page turn.
+// threads need, presses real keys, and fails unless the page shows Home,
+// Settings, the file browser, page 1 of the sample book, then page 2 after a page turn.
 // Then it checks that the book resumes on page 2 after a reload (IndexedDB SD
 // card), and that sleep followed by a key press wakes the firmware through a
 // page reload.
@@ -97,12 +97,18 @@ try {
 
   let from = 0;
   await page.goto(url);
-  await waitLog(/SCREEN:.*Browse Files/);
+  await waitLog(/SCREEN:.*File Transfer/);
   await sleep(300);
   await shot('1-home');
-  await step('Enter', /SCREEN:.*books/, '2-files');
-  await step('Enter', /SCREEN:.*sample/, '3-books');
-  await step('Enter', new RegExp(`SCREEN:.*${PAGE_ONE_WORD}`), '4-page1');
+  // Up wraps to the last row: Settings on Home, then Browse Files.
+  await press('ArrowUp');
+  await sleep(500);
+  await step('Enter', /SCREEN:.*Browse Files/, '2-settings');
+  await press('ArrowUp');
+  await sleep(500);
+  await step('Enter', /SCREEN:.*books/, '3-files');
+  await step('Enter', /SCREEN:.*sample/, '4-books');
+  await step('Enter', new RegExp(`SCREEN:.*${PAGE_ONE_WORD}`), '5-page1');
   // The on-screen keys: a right-click must not press a key (its context menu
   // would swallow the release), and a click on ▼ turns the page.
   const down = page.locator('button[data-code="ArrowDown"]');
@@ -116,7 +122,7 @@ try {
   const turns = logs.slice(rightClick).filter((l) => l.startsWith('[SIM] SCREEN:'));
   if (turns.length !== 1) throw new Error(`expected one page turn, saw ${turns.length} screens: a right-click pressed a key?`);
   await sleep(300);
-  await shot('5-page2');
+  await shot('6-page2');
 
   // The SD card is saved every second; give it time, then reload.
   await sleep(2500);
@@ -124,23 +130,23 @@ try {
   await page.reload();
   await waitLog(/SCREEN:.*Simulator Smoke/, from);
   await sleep(300);
-  await shot('6-reloaded');
+  await shot('7-reloaded');
   await expectSaving();
   // Home selects the recent book: Confirm resumes it where it was left.
-  await step('Enter', new RegExp(`SCREEN:.*${PAGE_TWO_WORD}`), '7-resumed');
+  await step('Enter', new RegExp(`SCREEN:.*${PAGE_TWO_WORD}`), '8-resumed');
 
   // S sleeps; any key wakes, which reloads the page as a power-button wake.
   from = logs.length;
   await press('s');
   await waitLog(/Entering deep sleep/, from);
   await sleep(300);
-  await shot('8-sleep');
+  await shot('9-sleep');
   from = logs.length;
   await press('Enter');
   await waitLog(/Starting CrossPoint/, from);
   await waitLog(/Entering activity: (?!Boot|Sleep)/, from);
   await sleep(500);
-  await shot('9-woken');
+  await shot('10-woken');
   await expectSaving();
   if (page.url().includes('CROSSPOINT_SIM_WAKE_REASON')) {
     throw new Error(`wake reason left in the address bar: ${page.url()}`);
