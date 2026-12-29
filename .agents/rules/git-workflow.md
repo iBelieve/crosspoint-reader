@@ -58,8 +58,7 @@ commit; a pure refactor preserves behavior and goes in its own commit.
 - Before merging any PR, run a code review on its current head, unless one was
   already run on that head. See
   [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
-  `high` or `xhigh` effort. Fix real
-  findings and rerun affected checks first.
+  `high` or `xhigh` effort. Fix real findings and rerun affected checks first.
 - Do not merge unless the owner asks you to. The owner normally merges after
   testing on hardware. Upstream sync PRs are the exception; see below.
 
@@ -123,6 +122,7 @@ root.
     involves any of these:
     - a real choice about a fork feature;
     - possible loss of data or an unsafe rollback;
+    - upstream changes from a sync that was reverted;
     - on `x4c`, a change to partitions, the bootloader (including one from a
       platform bump), or code that flashes firmware or recovers a device;
     - a new workflow trigger, permission, or use of a secret, or a change to a
@@ -131,8 +131,8 @@ root.
       pushing the branch, because PR workflows run with the fork's secrets;
     - a finding you cannot fix, or a check you cannot pass without weakening it.
 - **Undoing a sync:** prefer a fix on `develop`. If you revert the merge commit,
-  git still counts its upstream commits as merged, so the next sync must first
-  revert that revert.
+  git still counts its upstream commits as merged, so the next sync PR must
+  first revert that revert.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
