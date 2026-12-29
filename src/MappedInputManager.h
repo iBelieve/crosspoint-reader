@@ -94,6 +94,8 @@ class MappedInputManager {
   // One-shot threshold event while the button is down; consumes its release.
   bool wasLongPressed(Button button, unsigned long thresholdMs) const;
   bool consumeSuppressedRelease() const;
+  // Only for a button that is down: otherwise a later press is lost.
+  void suppressNextRelease(Button button) const;
   bool isPressed(Button button) const;
   bool hasTouch() const { return gpio.hasTouch(); }
   // Ownership changed: queued touches must not activate the incoming screen.
@@ -204,7 +206,6 @@ class MappedInputManager {
   bool wasPowerConfirmClick() const;
 #endif
   void rememberTouchHeldTime() const;
-  void suppressNextRelease(Button button) const;
 
   mutable RemoteButtonInput remoteInput;
 #if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT

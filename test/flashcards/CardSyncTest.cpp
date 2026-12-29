@@ -34,6 +34,9 @@ class FakeService final : public CardService {
   int fetches = 0;
   std::function<void()> whileSending = [] {};
 
+  bool reachable = true;
+
+  bool connect() override { return reachable; }
   int sendAnswers(const uint8_t* log, const size_t bytes) override {
     received.emplace_back(log, log + bytes);
     whileSending();
@@ -115,6 +118,15 @@ TEST_F(CardSyncTest, AnswersAreMarkedBeforeTheyAreSent) {
   EXPECT_EQ(sent, 1u);
   EXPECT_EQ(service.fetches, 0);
   expectNothingLost(1);
+}
+
+TEST_F(CardSyncTest, AnswersCanBeUndoneWhileTheServiceCannotBeReached) {
+  answer(1);
+  service.reachable = false;
+  const fake::Bytes before = *fake::files.at(PATHS.answers);
+  EXPECT_EQ(syncCards(service, PATHS), SyncStatus::NoReply);
+  EXPECT_EQ(*fake::files.at(PATHS.answers), before);
+  EXPECT_TRUE(service.received.empty());
 }
 
 TEST_F(CardSyncTest, NeedsNoSyncWhileTheCardsAreFromToday) {

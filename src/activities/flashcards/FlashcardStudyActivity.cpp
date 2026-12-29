@@ -80,8 +80,11 @@ void formatInterval(const int32_t interval, char* out, const size_t size) {
 
 void FlashcardStudyActivity::onEnter() {
   Activity::onEnter();
-  flashcards::CardText name;
-  if (session.cards.readDeckName(deck, name)) deckName = name.view();
+  {
+    RenderLock lock;
+    flashcards::CardText name;
+    if (session.cards.readDeckName(deck, name)) deckName = name.view();
+  }
   showNext();
 }
 
@@ -104,6 +107,7 @@ FlashcardStudyActivity::Body FlashcardStudyActivity::body() const {
 void FlashcardStudyActivity::showProblem(const char* text) {
   problem = text;
   side = Side::Unreadable;
+  seen = false;
   pages.clear();
   requestUpdate();
 }
@@ -136,6 +140,7 @@ void FlashcardStudyActivity::showNext() {
   RenderLock lock;
   problem = nullptr;
   side = Side::Finished;
+  seen = false;
   card = flashcards::NO_CARD;
   updateCounts();
   waitUntil = next.waitUntil;
@@ -179,6 +184,7 @@ void FlashcardStudyActivity::showQuestion() {
   if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
   problem = nullptr;
   side = Side::Question;
+  seen = false;
   requestUpdate();
 }
 
@@ -210,7 +216,7 @@ void FlashcardStudyActivity::showAnswer() {
   if (firstPage < pages.size()) page = firstPage;
   problem = nullptr;
   side = Side::Answer;
-  answerSeen = false;
+  seen = false;
   requestUpdate();
 }
 
@@ -273,7 +279,8 @@ bool FlashcardStudyActivity::turnPage(const int step) {
   const int target = static_cast<int>(page) + step;
   if (target < 0 || target >= static_cast<int>(pages.size())) return false;
   page = target;
-  answerSeen = false;
+  problem = nullptr;
+  seen = false;
   requestUpdate();
   return true;
 }
@@ -294,7 +301,7 @@ void FlashcardStudyActivity::loop() {
   // The side buttons, left and right. They turn the pages of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
-  if (side == Side::Answer && !answerSeen) return;  // a quick second press must not rate the card
+  if (!seen) return;  // a quick second press must not act on what is not on the screen yet
   if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
 
   if (side == Side::Answer) {
@@ -369,6 +376,7 @@ void FlashcardStudyActivity::finishedText(char* out, const size_t size) const {
 }
 
 void FlashcardStudyActivity::render(RenderLock&&) {
+  if (side == Side::Opening) return;
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
@@ -408,7 +416,7 @@ void FlashcardStudyActivity::render(RenderLock&&) {
   if (side != Side::Finished) drawHoldHints();
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
-  if (side == Side::Answer) answerSeen = true;
+  seen = true;
 }
 
 #endif  // CROSSPOINT_FLASHCARDS

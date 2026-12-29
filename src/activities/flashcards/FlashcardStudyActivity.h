@@ -28,7 +28,8 @@ class FlashcardStudyActivity final : public Activity {
 
  private:
   // Unreadable: `problem` says why, and the card can be neither answered nor rated.
-  enum class Side : uint8_t { Question, Answer, Unreadable, Finished };
+  // Opening: no card chosen yet, nothing is drawn.
+  enum class Side : uint8_t { Opening, Question, Answer, Unreadable, Finished };
   struct Body {
     int x, y, width, height;
   };
@@ -60,14 +61,14 @@ class FlashcardStudyActivity final : public Activity {
   const uint16_t deck;
   std::string deckName;
   std::string status;  // what is left in the deck, after the card's flag and mark
-  Side side = Side::Finished;
+  Side side = Side::Opening;
   uint32_t card = flashcards::NO_CARD;
   flashcards::CardRecord record{};
   bool hintHidden = false;  // the rest of the hint can still be asked for
   std::vector<std::unique_ptr<Page>> pages;
   size_t page = 0;
-  const char* problem = nullptr;        // shown instead of the card until the next step
-  std::atomic<bool> answerSeen{false};  // set by the render task once the answer is on the screen
+  const char* problem = nullptr;  // shown instead of the card until the next step
+  std::atomic<bool> seen{false};  // set by the render task once this side or page is on the screen
   OptionPopup menu;
   uint32_t waitUntil = 0;
   unsigned long shownAt = 0;

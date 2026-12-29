@@ -28,6 +28,8 @@ class HttpCardService final : public flashcards::CardService {
     http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
   }
 
+  bool connect() override { return begin("/api/v1/answers"); }
+
   int sendAnswers(const uint8_t* log, const size_t bytes) override {
     if (!begin("/api/v1/answers")) return 0;
     http.addHeader("Content-Type", "application/octet-stream");
@@ -70,15 +72,23 @@ class HttpCardService final : public flashcards::CardService {
 // The reader cannot wake while it syncs, so a slow service must not hold it for long.
 constexpr unsigned long SLEEP_SYNC_LIMIT_MS = 45000;
 
-// Name of the deck to wake into, or "" if there is none.
+// Full name of the deck to wake into, or "" if there is none.
 std::string deckToResume() {
   flashcards::CardFile cards;
   flashcards::CardText name;
   const int32_t deck = APP_STATE.flashcardDeck;
   if (deck < 0 || cards.open(FlashcardSession::PATHS.cards) != flashcards::CardFileStatus::Ok) return {};
-  const bool found = deck < cards.deckCount() && cards.readDeckName(static_cast<uint16_t>(deck), name);
+  std::string path;
+  for (uint16_t i = deck < cards.deckCount() ? deck : flashcards::NO_DECK; i != flashcards::NO_DECK;
+       i = cards.deck(i).parent) {
+    if (!cards.readDeckName(i, name)) {
+      path.clear();
+      break;
+    }
+    path.insert(0, "::").insert(2, name.view());
+  }
   cards.close();
-  return found ? std::string(name.view()) : std::string();
+  return path;
 }
 }  // namespace
 

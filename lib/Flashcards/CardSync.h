@@ -18,6 +18,8 @@ std::string normalizeToken(std::string_view typed);
 class CardService {
  public:
   virtual ~CardService() = default;
+  // Optional before a call: false if the service cannot be reached.
+  virtual bool connect() = 0;
   virtual int sendAnswers(const uint8_t* log, size_t bytes) = 0;
   // Saves the reply body as `path`. `saved` is false if the SD card failed.
   virtual int fetchCards(const char* path, bool& saved) = 0;

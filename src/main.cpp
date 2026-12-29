@@ -1413,6 +1413,10 @@ void loop() {
     mappedInputManager.resetPowerButtonInput();
     if (gpio.isPressed(HalGPIO::BTN_POWER)) return;
     if (gpio.wasReleased(HalGPIO::BTN_POWER)) {
+      // Down let go after Power must not act on the screen, such as rate a flashcard.
+      if (gpio.isPressed(HalGPIO::BTN_DOWN)) {
+        mappedInputManager.suppressNextRelease(MappedInputManager::Button::Down);
+      }
       screenshotButtonsReleased = true;
       screenshotComboActive = false;
       return;

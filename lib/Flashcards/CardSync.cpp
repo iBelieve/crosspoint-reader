@@ -30,7 +30,17 @@ SyncStatus statusOf(const int http) {
   return http == 401 || http == 403 ? SyncStatus::WrongToken : SyncStatus::ServiceError;
 }
 
-SyncStatus sendAnswers(CardService& service, AnswerLog& log) {
+bool hasAnswers(const char* path) {
+  HalFile log;
+  if (!Storage.exists(path) || !Storage.openFileForRead("CARDS", path, log)) return false;
+  const bool hasRecords = log.fileSize64() >= sizeof(AnswerLogHeader) + sizeof(AnswerRecord);
+  log.close();
+  return hasRecords;
+}
+
+SyncStatus sendAnswers(CardService& service, AnswerLog& log, const char* path) {
+  // Before the log is marked as sent, because that ends undo.
+  if (hasAnswers(path) && !service.connect()) return SyncStatus::NoReply;
   LogBytes bytes;
   if (!log.readForUpload(bytes)) return SyncStatus::StorageError;
   if (bytes.length == 0) return SyncStatus::Ok;
@@ -94,11 +104,7 @@ std::string normalizeToken(const std::string_view typed) {
 }
 
 SyncNeed syncNeed(const SyncPaths& paths, const uint32_t now) {
-  if (HalFile log; Storage.exists(paths.answers) && Storage.openFileForRead("CARDS", paths.answers, log)) {
-    const bool hasRecords = log.fileSize64() >= sizeof(AnswerLogHeader) + sizeof(AnswerRecord);
-    log.close();
-    if (hasRecords) return SyncNeed::Answers;
-  }
+  if (hasAnswers(paths.answers)) return SyncNeed::Answers;
   CardFile cards;
   if (cards.open(paths.cards) != CardFileStatus::Ok) return SyncNeed::NewDay;
   const uint32_t firstDayStart = cards.header().firstDayStart;
@@ -108,7 +114,7 @@ SyncNeed syncNeed(const SyncPaths& paths, const uint32_t now) {
 
 SyncStatus syncCards(CardService& service, const SyncPaths& paths) {
   AnswerLog log(paths.answers);
-  if (const SyncStatus status = sendAnswers(service, log); status != SyncStatus::Ok) return status;
+  if (const SyncStatus status = sendAnswers(service, log, paths.answers); status != SyncStatus::Ok) return status;
 
   uint32_t setId = 0;
   SyncStatus status = fetchCards(service, paths.newCards, setId);
