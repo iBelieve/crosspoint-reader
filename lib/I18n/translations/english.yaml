@@ -719,6 +719,7 @@ STR_FLASHCARDS_NO_REPLY: "No secure connection to the flashcard service. Check i
 STR_FLASHCARDS_WRONG_TOKEN: "The flashcard service did not accept the token"
 STR_FLASHCARDS_SERVICE_ERROR: "The flashcard service had a problem. Your answers are kept."
 STR_FLASHCARDS_BAD_CARDS: "The new cards were damaged, so the old ones were kept"
+STR_FLASHCARDS_SD_ERROR: "The SD card could not be read or written"
 STR_FLASHCARDS_SERVICE_ADDRESS: "Service Address"
 STR_FLASHCARDS_TOKEN: "Access Token"
 STR_FLASHCARDS_BAD_ADDRESS: "Not saved: the address must start with https://"

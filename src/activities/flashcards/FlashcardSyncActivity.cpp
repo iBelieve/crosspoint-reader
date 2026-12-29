@@ -35,7 +35,7 @@ StrId messageFor(const SyncStatus status) {
     case SyncStatus::BadCards:
       return StrId::STR_FLASHCARDS_BAD_CARDS;
     case SyncStatus::StorageError:
-      return StrId::STR_FLASHCARDS_NOT_SAVED;
+      return StrId::STR_FLASHCARDS_SD_ERROR;
     case SyncStatus::OutOfMemory:
       return StrId::STR_MEMORY_ERROR;
   }

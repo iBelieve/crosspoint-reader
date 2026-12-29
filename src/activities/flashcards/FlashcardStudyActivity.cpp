@@ -209,6 +209,7 @@ void FlashcardStudyActivity::showWholeHint() {
   RenderLock lock;
   hintHidden = false;
   showQuestion();
+  page = answerPage(pages);
 }
 
 void FlashcardStudyActivity::showAnswer() {
@@ -282,8 +283,10 @@ void FlashcardStudyActivity::act(const CardAction action) {
 }
 
 void FlashcardStudyActivity::undo() {
+  if (!session.queue.canUndo()) return;
   const uint32_t previous = session.queue.undo();
-  if (previous != flashcards::NO_CARD) showCard(previous);
+  if (previous == flashcards::NO_CARD) return goOn(false);
+  showCard(previous);
 }
 
 // False if there is no page that way.
