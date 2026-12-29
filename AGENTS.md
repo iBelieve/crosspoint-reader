@@ -139,9 +139,12 @@ Rules for these checks:
   calling the PR ready.
 - Fix CI failures on your PR. Do not ask the owner to merge a red PR.
 - Before a PR is marked ready, and again before it is merged if its head
-  changed, run a code review at `xhigh` effort on the current head. In Claude
-  Code this is the built-in `code-review` skill. Other agents run an equivalent
-  independent correctness review of the whole diff. Fix real findings first.
+  changed, run a code review on the current head. Use `high` effort by default
+  (screens, docs, tooling, tests, small fixes), and `xhigh` for anything that
+  saves or syncs data, touches flashing or recovery, or merges upstream. In
+  Claude Code this is the built-in `code-review` skill. Other agents run an
+  equivalent independent correctness review of the whole diff. Fix real findings
+  first.
 
 ## Firmware handoff
 
@@ -149,9 +152,9 @@ For every change that can affect shipped firmware or its build (C/C++, build
 configuration, partitions, code-generation sources, translations, release
 scripts), complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md)
 before marking the PR ready (a draft PR may be open earlier). It covers the
-checks above, one independent review pass, the `xhigh` code review, and the
+checks above, one independent review pass, the code review, and the
 PR's test plan.
 
 Documentation, pure tests, and host-only scripts need the relevant checks, a
-self-review against the same checklists, and the `xhigh` code review, not the
+self-review against the same checklists, and the code review, not the
 full handoff, unless they change firmware output or its build.

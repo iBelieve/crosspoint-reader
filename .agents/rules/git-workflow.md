@@ -55,9 +55,10 @@ commit; a pure refactor preserves behavior and goes in its own commit.
   changed and why, checks run with results, checks that could not run and why,
   memory/flash impact, and the device test plan.
 - Watch CI on the PR and fix failures. A PR is ready only when CI is green.
-- Before merging any PR, run a code review at `xhigh` effort on its current
-  head, unless one was already run on that head (see
-  [Verification](../../AGENTS.md#verification-is-not-optional)). Fix real
+- Before merging any PR, run a code review on its current head, unless one was
+  already run on that head. See
+  [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
+  `high` or `xhigh` effort. Fix real
   findings and rerun affected checks first.
 - Do not merge unless the owner asks you to. The owner normally merges after
   testing on hardware. Upstream sync PRs are the exception; see below.
