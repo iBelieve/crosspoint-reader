@@ -62,6 +62,7 @@ class HalFile {
   size_t position() const { return file_ ? static_cast<size_t>(std::ftell(file_)) : 0; }
   size_t size() const {
     if (!file_) return 0;
+    // NOLINTNEXTLINE(clang-analyzer-unix.Stream): only a failed fread, a test-host I/O error, loses the position
     const long offset = std::ftell(file_);
     std::fseek(file_, 0, SEEK_END);
     const long end = std::ftell(file_);
