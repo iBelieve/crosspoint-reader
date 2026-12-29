@@ -326,7 +326,7 @@ constexpr SettingDef SETTINGS_TABLE[] = {
     toggle(StrId::STR_FRONTLIGHT, &S::frontlightOn, "frontlightOn", StrId::STR_FRONTLIGHT),
 
 #if CROSSPOINT_FLASHCARDS
-    // --- Flashcard sync (web-only; on the device it is under Flashcards) ---
+    // --- Flashcard sync (web-only, the device has its own screen) ---
     cardText(
         StrId::STR_FLASHCARDS_SERVICE_ADDRESS,
         {[] { return FLASHCARD_SYNC_STORE.getUrl(); }, [](const std::string& v) { FLASHCARD_SYNC_STORE.setUrl(v); }},

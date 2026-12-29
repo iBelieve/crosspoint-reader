@@ -29,7 +29,7 @@ void FlashcardSyncSettingsActivity::onEnter() {
   requestUpdate();
 }
 
-const char* FlashcardSyncSettingsActivity::headerTitle() const { return tr(STR_FLASHCARDS_SYNC_SETTINGS); }
+const char* FlashcardSyncSettingsActivity::headerTitle() const { return tr(STR_FLASHCARDS); }
 
 void FlashcardSyncSettingsActivity::updateRows() {
   const auto& url = FLASHCARD_SYNC_STORE.getUrl();

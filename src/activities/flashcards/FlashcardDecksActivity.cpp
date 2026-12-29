@@ -52,7 +52,7 @@ void FlashcardDecksActivity::loadRows() {
   rows.clear();
   items.clear();
   rows.reserve(deckCount);
-  items.reserve(deckCount + 2);
+  items.reserve(deckCount + 1);
   for (uint16_t deck = 0; deck < deckCount; ++deck) {
     Row row;
     // Indent subdecks below their parent.
@@ -75,12 +75,10 @@ void FlashcardDecksActivity::loadRows() {
     item.actionValue = static_cast<int16_t>(deck);
     items.push_back(item);
   }
-  for (const char* label : {tr(STR_FLASHCARDS_SYNC), tr(STR_FLASHCARDS_SYNC_SETTINGS)}) {
-    fui::ListItem item;
-    item.label = label;
-    item.actionValue = static_cast<int16_t>(items.size());
-    items.push_back(item);
-  }
+  fui::ListItem syncRow;
+  syncRow.label = tr(STR_FLASHCARDS_SYNC);
+  syncRow.actionValue = static_cast<int16_t>(items.size());
+  items.push_back(syncRow);
 }
 
 const char* FlashcardDecksActivity::headerTitle() const { return tr(STR_FLASHCARDS); }
@@ -91,7 +89,7 @@ void FlashcardDecksActivity::activateIndex(const int index) {
   nav.selected = index;
   if (index < deckCount()) {
     study(static_cast<uint16_t>(index));
-  } else if (index == deckCount() && FLASHCARD_SYNC_STORE.isSet()) {
+  } else if (FLASHCARD_SYNC_STORE.isSet()) {
     sync();
   } else {
     openSyncSettings();

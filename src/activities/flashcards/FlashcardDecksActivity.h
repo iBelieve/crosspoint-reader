@@ -42,5 +42,5 @@ class FlashcardDecksActivity final : public UiListActivity {
   std::unique_ptr<FlashcardSession> session;
   const char* problem = nullptr;  // why there are no decks to show
   std::vector<Row> rows;
-  std::vector<freeink::ui::ListItem> items;  // the decks, then the two sync rows
+  std::vector<freeink::ui::ListItem> items;  // the decks, then the sync row
 };

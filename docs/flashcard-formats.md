@@ -53,8 +53,8 @@ nothing between them.
 | 6 | parent | `u16` | index of the parent deck, always an earlier one, or `0xFFFF` |
 | 8 | newPerDay | `u16` | daily limit for new cards |
 | 10 | reviewsPerDay | `u16` | daily limit for reviews |
-| 12 | newFirstDay | `u16` | limit for new cards on the first day, which Anki can set apart |
-| 14 | reviewsFirstDay | `u16` | limit for reviews on the first day |
+| 12 | newFirstDay | `u16` | new cards left for the first day, less those already studied that day |
+| 14 | reviewsFirstDay | `u16` | the same for reviews |
 | 16 | learnStepCount | `u8` | at most 6 |
 | 17 | relearnStepCount | `u8` | at most 6 |
 | 18 | reserved | `u16` | |
@@ -65,7 +65,9 @@ Deck names are the last part of Anki's name: `Verses`, not `Bible::Verses`.
 
 ### Card record, 96 bytes
 
-Records are in the order the cards should be studied.
+Records are in the order the cards should be studied. They include the cards for
+every deck when it is studied on its own, so also cards that a parent deck has no
+room for; those come after the parent's own cards of that day.
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|

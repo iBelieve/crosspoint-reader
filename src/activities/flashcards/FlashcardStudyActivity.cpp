@@ -93,9 +93,10 @@ void FlashcardStudyActivity::onExit() {
 FlashcardStudyActivity::Body FlashcardStudyActivity::body() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-  // The line above the button hints holds the intervals; keep it free on both
-  // sides so the question does not move when the answer appears.
-  const int bottom = metrics.buttonHintsHeight + renderer.getLineHeight(SMALL_FONT_ID) + 2 * metrics.verticalSpacing;
+  // The two lines above the button hints hold the intervals and what holding a button does;
+  // keep them free on both sides so the question does not move when the answer appears.
+  const int bottom =
+      metrics.buttonHintsHeight + 2 * renderer.getLineHeight(SMALL_FONT_ID) + 2 * metrics.verticalSpacing;
   return {metrics.contentSidePadding, y, renderer.getScreenWidth() - 2 * metrics.contentSidePadding,
           renderer.getScreenHeight() - y - bottom};
 }
@@ -296,10 +297,13 @@ void FlashcardStudyActivity::loop() {
 
   if (side == Side::Answer) {
     if (!answerSeen) return;  // a quick second press must not rate the card
-    if (sideLeft || mappedInput.wasReleased(Button::Back)) return rate(Rating::Again);
-    if (mappedInput.wasReleased(Button::Confirm)) return rate(Rating::Hard);
-    if (sideRight || mappedInput.wasReleased(Button::Left)) return rate(Rating::Good);
-    if (mappedInput.wasReleased(Button::Right)) return rate(Rating::Easy);
+    if (sideLeft) return rate(Rating::Again);
+    if (sideRight) return rate(Rating::Good);
+    // From Again to Easy by where the buttons are, also if they are remapped.
+    const auto roles = mappedInput.frontRolesInPhysicalOrder();
+    for (size_t i = 0; i < roles.size(); ++i) {
+      if (mappedInput.wasReleased(roles[i])) return rate(static_cast<Rating>(i + 1));
+    }
     return;
   }
   if (mappedInput.wasReleased(Button::Back)) {
@@ -312,14 +316,36 @@ void FlashcardStudyActivity::loop() {
     return;
   }
   if (side == Side::Unreadable) return;
-  if (sideLeft) turnPage(-1);
-  if (sideRight || mappedInput.wasReleased(Button::Confirm)) return showAnswer();
+  if (sideLeft && turnPage(-1)) return;
+  if (sideLeft || sideRight || mappedInput.wasReleased(Button::Confirm)) return showAnswer();
   if (mappedInput.wasReleased(Button::Right) && hintHidden) showWholeHint();
 }
 
-void FlashcardStudyActivity::drawRatings() {
+void FlashcardStudyActivity::drawAboveButtons(const std::array<const char*, 4>& texts, const int line) {
   // Centers of the four button hints on a 480 px wide screen.
   static constexpr int CENTERS[] = {86, 182, 298, 394};
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - metrics.verticalSpacing / 2 -
+                line * renderer.getLineHeight(SMALL_FONT_ID);
+  for (size_t i = 0; i < texts.size(); ++i) {
+    renderer.drawText(SMALL_FONT_ID, CENTERS[i] - renderer.getTextWidth(SMALL_FONT_ID, texts[i]) / 2, y, texts[i]);
+  }
+}
+
+void FlashcardStudyActivity::drawHoldHints() {
+  const bool rating = side == Side::Answer;
+  const auto roles = mappedInput.frontRolesInPhysicalOrder();
+  std::array<const char*, 4> texts{};
+  for (size_t i = 0; i < texts.size(); ++i) {
+    texts[i] = "";
+    if (roles[i] == Button::Confirm) texts[i] = tr(STR_FLASHCARDS_HOLD_MENU);
+    // Elsewhere a short press on Back leaves too.
+    if (roles[i] == Button::Back && rating) texts[i] = tr(STR_FLASHCARDS_HOLD_EXIT);
+  }
+  drawAboveButtons(texts, rating ? 2 : 1);
+}
+
+void FlashcardStudyActivity::drawIntervals() {
   char intervals[flashcards::RATING_COUNT][16];
   const bool repeat = session.queue.isRepeat(card);
   for (size_t i = 0; i < flashcards::RATING_COUNT; ++i) {
@@ -330,15 +356,7 @@ void FlashcardStudyActivity::drawRatings() {
                record.labels[i]);
     }
   }
-  // Through mapLabels, so each interval stays above its button if they are remapped.
-  const auto shown = mappedInput.mapLabels(intervals[0], intervals[1], intervals[2], intervals[3]);
-  const char* texts[] = {shown.btn1, shown.btn2, shown.btn3, shown.btn4};
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID) -
-                metrics.verticalSpacing / 2;
-  for (size_t i = 0; i < flashcards::RATING_COUNT; ++i) {
-    renderer.drawText(SMALL_FONT_ID, CENTERS[i] - renderer.getTextWidth(SMALL_FONT_ID, texts[i]) / 2, y, texts[i]);
-  }
+  drawAboveButtons({intervals[0], intervals[1], intervals[2], intervals[3]}, 1);
 }
 
 void FlashcardStudyActivity::finishedText(char* out, const size_t size) const {
@@ -379,15 +397,15 @@ void FlashcardStudyActivity::render(RenderLock&&) {
   const char* undoLabel = session.queue.canUndo() ? tr(STR_FLASHCARDS_UNDO) : "";
   MappedInputManager::Labels labels;
   if (side == Side::Answer) {
-    drawRatings();
-    labels = mappedInput.mapLabels(tr(STR_FLASHCARDS_AGAIN), tr(STR_FLASHCARDS_HARD), tr(STR_FLASHCARDS_GOOD),
-                                   tr(STR_FLASHCARDS_EASY));
+    drawIntervals();
+    labels = {tr(STR_FLASHCARDS_AGAIN), tr(STR_FLASHCARDS_HARD), tr(STR_FLASHCARDS_GOOD), tr(STR_FLASHCARDS_EASY)};
   } else if (side == Side::Question) {
     labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_FLASHCARDS_ANSWER), undoLabel,
                                    hintHidden ? tr(STR_FLASHCARDS_INITIALS) : "");
   } else {
     labels = mappedInput.mapLabels(tr(STR_BACK), "", undoLabel, "");
   }
+  if (side != Side::Finished) drawHoldHints();
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
   if (side == Side::Answer) answerSeen = true;

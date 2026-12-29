@@ -2,6 +2,7 @@
 
 #include <Epub/Page.h>
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <string>
@@ -48,7 +49,10 @@ class FlashcardStudyActivity final : public Activity {
   bool questionHtml(bool withHint, std::string& html);
   void showQuestion();
   void updateCounts();
-  void drawRatings();
+  void drawIntervals();
+  void drawHoldHints();
+  // One text above each front button, from left to right; line 1 is the lowest.
+  void drawAboveButtons(const std::array<const char*, 4>& texts, int line);
   void finishedText(char* out, size_t size) const;
   Body body() const;
 
