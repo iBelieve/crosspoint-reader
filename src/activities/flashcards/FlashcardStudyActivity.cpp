@@ -317,7 +317,13 @@ void FlashcardStudyActivity::loop() {
   // The side buttons, left and right. They turn the pages of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
-  if (!seen) return;  // a quick second press must not act on what is not on the screen yet
+  if (!seen) {
+    // A quick second press must not act on what is not on the screen yet, nor when it ends after that.
+    for (const Button button : {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down}) {
+      if (mappedInput.isPressed(button)) mappedInput.suppressNextRelease(button);
+    }
+    return;
+  }
   if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
 
   if (side == Side::Answer) {
