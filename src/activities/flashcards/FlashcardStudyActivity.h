@@ -52,8 +52,8 @@ class FlashcardStudyActivity final : public Activity {
   void updateCounts();
   void drawIntervals();
   void drawHoldHints();
-  // One text above each front button, from left to right; line 1 is the lowest.
-  void drawAboveButtons(const std::array<const char*, 4>& texts, int line);
+  // One text above each front button, from left to right, `lift` px higher than just above it.
+  void drawAboveButtons(const std::array<const char*, 4>& texts, int font, int lift);
   void finishedText(char* out, size_t size) const;
   Body body() const;
 

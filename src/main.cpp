@@ -162,6 +162,13 @@ EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
 #endif
 
+#if CROSSPOINT_FLASHCARDS
+#include <builtinFonts/ubuntu_6_regular.h>
+
+EpdFont tinyFont(&ubuntu_6_regular);
+EpdFontFamily tinyFontFamily(6, &tinyFont);
+#endif
+
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
 RTC_NOINIT_ATTR uint32_t silentRebootTarget;
@@ -795,6 +802,9 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+#if CROSSPOINT_FLASHCARDS
+  renderer.insertFont(TINY_FONT_ID, tinyFontFamily);
+#endif
 
   sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 

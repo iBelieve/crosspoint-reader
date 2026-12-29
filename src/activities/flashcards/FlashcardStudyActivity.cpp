@@ -26,6 +26,7 @@ using flashcards::Rating;
 
 namespace {
 constexpr unsigned long HOLD_MS = 700;
+constexpr int HOLD_HINT_GAP = 6;
 
 // The clock has whole seconds; add milliseconds so two answers never share a time.
 // 0 while the time is not known.
@@ -66,6 +67,8 @@ bool hasText(const std::string_view html) {
 }
 
 // Days if positive, seconds if negative, as in the card file.
+int intervalsHeight(const GfxRenderer& renderer) { return renderer.getLineHeight(SMALL_FONT_ID) + HOLD_HINT_GAP; }
+
 void formatInterval(const int32_t interval, char* out, const size_t size) {
   if (interval == 0) {
     out[0] = '\0';
@@ -98,8 +101,8 @@ FlashcardStudyActivity::Body FlashcardStudyActivity::body() const {
   const int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
   // The two lines above the button hints hold the intervals and what holding a button does;
   // keep them free on both sides so the question does not move when the answer appears.
-  const int bottom =
-      metrics.buttonHintsHeight + 2 * renderer.getLineHeight(SMALL_FONT_ID) + 2 * metrics.verticalSpacing;
+  const int bottom = metrics.buttonHintsHeight + intervalsHeight(renderer) + renderer.getLineHeight(TINY_FONT_ID) +
+                     2 * metrics.verticalSpacing;
   return {metrics.contentSidePadding, y, renderer.getScreenWidth() - 2 * metrics.contentSidePadding,
           renderer.getScreenHeight() - y - bottom};
 }
@@ -329,14 +332,14 @@ void FlashcardStudyActivity::loop() {
   if (mappedInput.wasReleased(Button::Right) && hintHidden) showWholeHint();
 }
 
-void FlashcardStudyActivity::drawAboveButtons(const std::array<const char*, 4>& texts, const int line) {
+void FlashcardStudyActivity::drawAboveButtons(const std::array<const char*, 4>& texts, const int font, const int lift) {
   // Centers of the four button hints on a 480 px wide screen.
   static constexpr int CENTERS[] = {86, 182, 298, 394};
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - metrics.verticalSpacing / 2 -
-                line * renderer.getLineHeight(SMALL_FONT_ID);
+  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - metrics.verticalSpacing / 2 - lift -
+                renderer.getLineHeight(font);
   for (size_t i = 0; i < texts.size(); ++i) {
-    renderer.drawText(SMALL_FONT_ID, CENTERS[i] - renderer.getTextWidth(SMALL_FONT_ID, texts[i]) / 2, y, texts[i]);
+    renderer.drawText(font, CENTERS[i] - renderer.getTextWidth(font, texts[i]) / 2, y, texts[i]);
   }
 }
 
@@ -350,7 +353,7 @@ void FlashcardStudyActivity::drawHoldHints() {
     // Elsewhere a short press on Back leaves too.
     if (roles[i] == Button::Back && rating) texts[i] = tr(STR_FLASHCARDS_HOLD_EXIT);
   }
-  drawAboveButtons(texts, rating ? 2 : 1);
+  drawAboveButtons(texts, TINY_FONT_ID, rating ? intervalsHeight(renderer) : 0);
 }
 
 void FlashcardStudyActivity::drawIntervals() {
@@ -364,7 +367,7 @@ void FlashcardStudyActivity::drawIntervals() {
                record.labels[i]);
     }
   }
-  drawAboveButtons({intervals[0], intervals[1], intervals[2], intervals[3]}, 1);
+  drawAboveButtons({intervals[0], intervals[1], intervals[2], intervals[3]}, SMALL_FONT_ID, 0);
 }
 
 void FlashcardStudyActivity::finishedText(char* out, const size_t size) const {
