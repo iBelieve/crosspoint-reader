@@ -14,9 +14,9 @@ namespace {
 constexpr size_t WINDOW_SIZE = TINFL_LZ_DICT_SIZE;
 // tinfl_decompressor holds mz_uint32 arrays; 8 keeps the window aligned too.
 constexpr size_t STATE_ALIGNED = (sizeof(tinfl_decompressor) + 7) & ~size_t{7};
-void logAllocationFailure(const char* allocation, size_t bytes) {
-  const auto heap = HalMemory::getDefaultHeap();
-  const auto psram = HalMemory::getPsramHeap();
+void logAllocationFailure([[maybe_unused]] const char* allocation, [[maybe_unused]] size_t bytes) {
+  [[maybe_unused]] const auto heap = HalMemory::getDefaultHeap();
+  [[maybe_unused]] const auto psram = HalMemory::getPsramHeap();
   LOG_ERR("ZIP", "Inflate %s OOM (%zu bytes): heap %zu free/%zu max, PSRAM %zu free/%zu total", allocation, bytes,
           heap.freeBytes, heap.largestBlockBytes, psram.freeBytes, psram.totalBytes);
 }
@@ -65,7 +65,7 @@ bool InflateStream::init(const bool streaming) {
   fill = nullptr;
   fillCtx = nullptr;
   inputExhausted = false;
-  zlibWrapped = false;
+  framingFlags = 0;
   finished = false;
   oneShotStart = nullptr;
   return true;
@@ -92,6 +92,10 @@ void InflateStream::setSource(const uint8_t* src, const size_t len) {
 void InflateStream::setFill(const FillFn fn, void* ctx) {
   fill = fn;
   fillCtx = ctx;
+}
+
+void InflateStream::setZlibWrapped(const Adler32 checksum) {
+  framingFlags = TINFL_FLAG_PARSE_ZLIB_HEADER | (checksum == Adler32::Skip ? TINFL_FLAG_SKIP_ADLER32 : 0);
 }
 
 InflateStream::Status InflateStream::readAtMost(uint8_t* dest, const size_t maxLen, size_t* produced) {
@@ -123,8 +127,7 @@ InflateStream::Status InflateStream::readAtMost(uint8_t* dest, const size_t maxL
       if (inAvail == 0) inputExhausted = true;
     }
 
-    const mz_uint32 flags = (zlibWrapped ? TINFL_FLAG_PARSE_ZLIB_HEADER : 0) |
-                            (inputExhausted ? 0 : TINFL_FLAG_HAS_MORE_INPUT) |
+    const mz_uint32 flags = framingFlags | (inputExhausted ? 0 : TINFL_FLAG_HAS_MORE_INPUT) |
                             (streaming ? 0 : TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
 
     size_t inBytes = inAvail;

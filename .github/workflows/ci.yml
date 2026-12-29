@@ -138,11 +138,12 @@ jobs:
         # The owner's device, x4c (X4 Classic), builds on every run. The rest
         # build only on PRs with the all-boards label, for example before
         # sending work upstream. pr-firmware-comment.js assumes x4c always builds.
-        env: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'all-boards') && '["x4c","default","sticky","x4pro","papermono","metalio_eink4","eego_a4","picco","onepage"]' || '["x4c"]') }}
+        env: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'all-boards') && '["x4c","default","sticky","x4pro","papermono","metalio_eink4","eego_a4","picco","metalio_eink4_plus","onepage","ws397","m5paper_v11","lilygo_t5s3","papers3"]' || '["x4c"]') }}
     env:
       # Short board-specific names keep pull-request artifacts easy to identify.
       # The release workflow applies the published crosspoint-<version>-<device>.bin names.
       ASSET: ${{ matrix.env == 'default' && 'firmware.bin' || format('firmware-{0}.bin', matrix.env) }}
+      PIO_CORE_VERSION: ${{ matrix.env == 'metalio_eink4_plus' && '6.2.0' || '6.1.19' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -160,7 +161,7 @@ jobs:
 
       - name: Install PlatformIO Core
         run: |
-          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v${PIO_CORE_VERSION}.zip
           # platform-espressif32's builder/main.py imports these unconditionally; its own
           # penv bootstrap (builder/penv_setup.py) is supposed to install them automatically
           # but isn't picking them up reliably in this runner image, so pin them explicitly.
@@ -188,7 +189,7 @@ jobs:
           # core on the same version as the outer core installed above.
           # See https://github.com/pioarduino/platform-espressif32/issues/529
           pio pkg install -e ${{ matrix.env }}
-          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==${PIO_CORE_VERSION}"
           ~/.platformio/penv/bin/pio --version
 
       - name: Build ${{ matrix.env }} firmware
@@ -254,10 +255,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Test firmware comment and measurements
+      - name: Test firmware comment, measurements and i18n generator
         if: matrix.cc == 'gcc-13'
         run: |
           python3 -m unittest discover -s test -p test_firmware_stats.py
+          python3 -m unittest discover -s test -p test_i18n_build_conditions.py
           node --test test/firmware_comment.test.js
 
       - name: Test web UI plugin navigation
