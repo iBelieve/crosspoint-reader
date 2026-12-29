@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "components/UiAppHelpers.h"
@@ -31,8 +32,12 @@ static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionAc
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("NetworkModeSelection", renderer, mappedInput) {
-  // Home shows OPDS once a server exists, so the row is listed here only without one.
-  const bool opdsOnHome = OPDS_STORE.hasServers();
+  // Home shows OPDS once a server exists, so the row is listed here only without
+  // one, or when a launcher app that may not offer OPDS replaces Home.
+  bool opdsOnHome = OPDS_STORE.hasServers();
+#if CROSSPOINT_DESSEN_APPS
+  if (SETTINGS.pluginsEnabled && SETTINGS.customHomeApp[0] != '\0') opdsOnHome = false;
+#endif
   // Static for the screen's lifetime, so built once here rather than every
   // buildScreen() call.
   for (const ModeRow& row : MODE_ROWS) {

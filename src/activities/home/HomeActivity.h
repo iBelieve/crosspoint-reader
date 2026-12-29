@@ -16,7 +16,7 @@ class HomeActivity final : public Activity {
   bool recentsLoading = false;
   bool recentsLoaded = false;
   bool firstRenderDone = false;
-  // Shows the OPDS item. NetworkModeSelectionActivity lists OPDS in exactly the other case.
+  // Shows the OPDS item. NetworkModeSelectionActivity lists OPDS when Home does not.
   bool hasOpdsServers = false;
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
