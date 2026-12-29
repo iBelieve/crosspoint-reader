@@ -25,9 +25,11 @@ on:
   workflow_dispatch:
 
 # One release at a time, so an older build cannot finish last and become latest.
+# queue: max keeps every waiting run; by default a new run cancels the waiting one.
 concurrency:
   group: fork-release
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
