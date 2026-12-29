@@ -81,11 +81,37 @@ HalFile AnswerLog::open() {
   return Storage.open(path, O_RDWR | O_CREAT);
 }
 
-bool AnswerLog::append(const Answer& answer) { return appendRecord(answer, static_cast<uint8_t>(answer.rating)); }
+bool AnswerLog::append(const Answer& answer) { return appendRecord(answer, answer.kind); }
 
 bool AnswerLog::undo(const Answer& answer) { return appendRecord(answer, ANSWER_UNDO); }
 
 bool AnswerLog::markSending() { return appendRecord({}, ANSWER_SENDING); }
+
+bool AnswerLog::readForUpload(LogBytes& out) {
+  out = {};
+  HalFile file = open();
+  if (!file) return false;
+  const bool empty = file.fileSize64() < sizeof(AnswerLogHeader) + sizeof(AnswerRecord);
+  file.close();
+  if (empty) return true;
+  if (!markSending()) return false;
+
+  file = open();
+  if (!file) return false;
+  const size_t length = static_cast<size_t>(file.fileSize64());
+  out.data = makeUniqueNoThrow<uint8_t[]>(length);
+  if (!out.data) {
+    LOG_ERR("ANSWERS", "OOM: %u-byte upload", static_cast<unsigned>(length));
+  }
+  const bool ok = out.data && file.seekSet(0) && file.read(out.data.get(), length) == static_cast<int>(length);
+  file.close();
+  if (!ok) {
+    out = {};
+    return false;
+  }
+  out.length = length;
+  return true;
+}
 
 bool AnswerLog::appendRecord(const Answer& answer, const uint8_t kind) {
   AnswerRecord record{};
@@ -159,7 +185,7 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) {
     }
     for (size_t i = 0; i < batch; i++) {
       const AnswerRecord& record = chunk[i];
-      if (record.crc32 != recordCrc(record) || record.kind > ANSWER_SENDING) {
+      if (record.crc32 != recordCrc(record) || record.kind > static_cast<uint8_t>(SetAside::SuspendNote)) {
         out.damaged++;
         continue;
       }
@@ -169,8 +195,7 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) {
       }
       if (record.setId != setId) continue;
       if (record.kind != ANSWER_UNDO) {
-        out.items[out.count++] =
-            Answer{record.cardId, record.answeredAtMs, record.setId, record.takenMs, static_cast<Rating>(record.kind)};
+        out.items[out.count++] = Answer{record.cardId, record.answeredAtMs, record.setId, record.takenMs, record.kind};
         continue;
       }
       for (size_t k = out.count; k-- > out.sent;) {

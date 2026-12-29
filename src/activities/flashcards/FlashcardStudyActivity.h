@@ -8,6 +8,7 @@
 
 #include "FlashcardSession.h"
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 
 // Shows one card after another from a deck and saves an answer for each.
 class FlashcardStudyActivity final : public Activity {
@@ -21,6 +22,7 @@ class FlashcardStudyActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  void prepareForSleep() override;
 
  private:
   enum class Side : uint8_t { Question, Answer, Finished };
@@ -33,8 +35,12 @@ class FlashcardStudyActivity final : public Activity {
   void showAnswer();
   void showWholeHint();
   void rate(flashcards::Rating rating);
+  void openMenu();
+  void setAside(flashcards::SetAside how);
+  // Shows the next card, or says that the last action was not saved.
+  void goOn(bool saved);
   void undo();
-  void turnPage(int step);
+  bool turnPage(int step);
   bool layOut(const std::string& html);
   std::string questionHtml(bool withHint);
   void updateCounts();
@@ -54,6 +60,7 @@ class FlashcardStudyActivity final : public Activity {
   size_t page = 0;
   size_t questionPages = 0;
   const char* problem = nullptr;
+  OptionPopup menu;
   uint32_t waitUntil = 0;
   unsigned long shownAt = 0;
 };

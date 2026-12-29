@@ -81,7 +81,7 @@ Records are in the order the cards should be studied.
 | 24 | dueAt | `u32` | for a learning card due at a time of day, else 0 |
 | 28 | stepsLeft | `u8` | for a learning card, the learning steps it has left |
 | 29 | flags | `u8` | see below |
-| 30 | reserved | `u16` | |
+| 30 | note | `u16` | the same number for cards of one note, only within this file |
 | 32 | next | `i32[4]` | what Again, Hard, Good and Easy do: days if positive, seconds if negative, 0 if unknown |
 | 48 | labels | `char[4][12]` | the interval to show for each button, padded with zero bytes |
 
@@ -112,6 +112,7 @@ The question, the answer and the hint follow each other from `textOffset`.
   hint.
 - After an answer whose `next` is in days, the card comes back on that day if
   the reader has not synced by then.
+- A buried card comes back on the next study day, and a suspended one not at all.
 - These repeats are only an approximation of Anki. The service replays every
   answer in Anki itself.
 
@@ -139,7 +140,7 @@ is in place, because until then the log is what marks cards as answered.
 | 8 | answeredAtMs | `i64` | Unix milliseconds |
 | 16 | setId | `u32` | the card file the answer was given on |
 | 20 | takenMs | `u32` | time from question to answer |
-| 24 | kind | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo, 5 sending |
+| 24 | kind | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo, 5 sending, 6 bury card, 7 bury note, 8 suspend card, 9 suspend note |
 | 25 | reserved | 3 bytes | |
 | 28 | crc32 | `u32` | checksum of the 28 bytes before it |
 
@@ -148,6 +149,10 @@ is in place, because until then the log is what marks cards as answered.
 - **Sending** is written before each upload, with every other field but the
   checksum zero. An upload can arrive although its reply is lost, so an answer
   before this record can no longer be undone. Both sides ignore an undo of it.
+- **Bury** hides the card, or every card of its note, until the next study day.
+  **Suspend** hides it until it is unsuspended in Anki. `takenMs` is zero. They
+  are undone like an answer. Applying one twice does nothing, but if a reply was
+  lost and the card was unsuspended in Anki since, the next sync suspends it again.
 - **Damaged records**, whose checksum does not match, are skipped.
 - **A damaged header**, whose magic is wrong, does not make the records useless.
   The reader still reads them, and writes a new header before the next record.

@@ -27,6 +27,10 @@ inline constexpr uint32_t SECONDS_PER_DAY = 86400;
 enum class Rating : uint8_t { Again = 1, Hard = 2, Good = 3, Easy = 4 };
 inline constexpr size_t RATING_COUNT = 4;
 
+// Puts a card, or every card of its note, out of the way: until the next study
+// day, or until it is unsuspended in Anki.
+enum class SetAside : uint8_t { BuryCard = 6, BuryNote = 7, SuspendCard = 8, SuspendNote = 9 };
+
 enum class CardKind : uint8_t { New = 0, Learning = 1, Review = 2, Relearning = 3 };
 
 enum CardFileFlags : uint8_t {
@@ -90,7 +94,7 @@ struct CardRecord {
   uint32_t dueAt;  // set for learning cards due at a time of day, else zero
   uint8_t stepsLeft;
   uint8_t flags;
-  uint16_t reserved;
+  uint16_t note;               // the same for cards of one note
   int32_t next[RATING_COUNT];  // per rating: days if positive, seconds if negative
   char labels[RATING_COUNT][12];
 };
@@ -114,7 +118,7 @@ struct AnswerRecord {
   int64_t answeredAtMs;
   uint32_t setId;
   uint32_t takenMs;
-  uint8_t kind;  // a Rating, or ANSWER_UNDO or ANSWER_SENDING
+  uint8_t kind;  // a Rating, a SetAside, ANSWER_UNDO or ANSWER_SENDING
   uint8_t reserved[3];
   uint32_t crc32;  // of the bytes before it
 };

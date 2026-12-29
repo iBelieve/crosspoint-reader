@@ -30,8 +30,7 @@ bool StudyQueue::build(CardFile& cards, AnswerLog& answers, const Answer* takenB
     const Answer& answer = given.items[i];
     const uint32_t card = findCard(answer.cardId);
     if (card == NO_CARD) continue;
-    apply(states[card], answer.rating, static_cast<uint32_t>(answer.answeredAtMs / 1000));
-    lastCard = card;
+    apply(card, answer);
   }
   if (count > given.sent) {
     last = given.items[count - 1];
@@ -64,6 +63,7 @@ bool StudyQueue::readStates() {
       state.cardId = record.cardId;
       std::copy_n(record.next, RATING_COUNT, state.next);
       state.deck = record.deck;
+      state.note = record.note;
       state.kind = static_cast<CardKind>(record.kind);
       state.dueDay = record.day;
       state.dueAt = record.dueAt;
@@ -225,7 +225,32 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
   return Outcome{-static_cast<int32_t>(delay), step, relearning};
 }
 
-void StudyQueue::apply(CardState& state, const Rating rating, const uint32_t now) {
+void StudyQueue::apply(const uint32_t card, const Answer& answer) {
+  const auto now = static_cast<uint32_t>(answer.answeredAtMs / 1000);
+  lastCard = card;
+  if (answer.isRating()) {
+    applyRating(states[card], static_cast<Rating>(answer.kind), now);
+    return;
+  }
+  const auto how = static_cast<SetAside>(answer.kind);
+  const bool wholeNote = how == SetAside::BuryNote || how == SetAside::SuspendNote;
+  const bool bury = how == SetAside::BuryCard || how == SetAside::BuryNote;
+  const uint32_t tomorrow = dayOf(now) + 1;
+  for (uint32_t i = 0; i < cardCount; i++) {
+    CardState& state = states[i];
+    if (i != card && !(wholeNote && state.note == states[card].note)) continue;
+    if (state.phase == Phase::Done) continue;
+    if (!bury) {
+      state.phase = Phase::Done;
+      continue;
+    }
+    // Also for a card in its learning steps: it comes back when the day starts.
+    state.dueDay = state.phase == Phase::Waiting ? std::max(state.dueDay, tomorrow) : tomorrow;
+    state.phase = Phase::Waiting;
+  }
+}
+
+void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32_t now) {
   const uint32_t today = dayOf(now);
   if (tallyDay != today) {
     std::fill_n(done.get(), file->deckCount(), DailyTally{});
@@ -258,10 +283,17 @@ int32_t StudyQueue::nextInterval(const uint32_t card, const Rating rating) const
 
 bool StudyQueue::answer(const uint32_t card, const Rating rating, const int64_t nowMs, const uint32_t takenMs) {
   if (card >= cardCount) return false;
-  const Answer given{states[card].cardId, nowMs, file->header().setId, takenMs, rating};
+  return save(card, {states[card].cardId, nowMs, file->header().setId, takenMs, static_cast<uint8_t>(rating)});
+}
+
+bool StudyQueue::setAside(const uint32_t card, const SetAside how, const int64_t nowMs) {
+  if (card >= cardCount) return false;
+  return save(card, {states[card].cardId, nowMs, file->header().setId, 0, static_cast<uint8_t>(how)});
+}
+
+bool StudyQueue::save(const uint32_t card, const Answer& given) {
   if (!log->append(given)) return false;
-  apply(states[card], rating, static_cast<uint32_t>(nowMs / 1000));
-  lastCard = card;
+  apply(card, given);
   last = given;
   hasLast = true;
   return true;

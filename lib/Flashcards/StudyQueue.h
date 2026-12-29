@@ -46,6 +46,9 @@ class StudyQueue {
   // Saves the answer, then updates the queue. False means it was not saved.
   bool answer(uint32_t card, Rating rating, int64_t nowMs, uint32_t takenMs);
 
+  // Buries or suspends the card, or its whole note. Saved and undone like an answer.
+  bool setAside(uint32_t card, SetAside how, int64_t nowMs);
+
   bool canUndo() const { return hasLast; }
   // Takes back the last answer, unless it was already sent. Returns its card, or
   // NO_CARD if nothing changed.
@@ -67,6 +70,7 @@ class StudyQueue {
     uint32_t dueAt;   // Learning
     uint32_t dueDay;  // Waiting
     uint16_t deck;
+    uint16_t note;
     CardKind kind;
     Phase phase;
     uint8_t step;
@@ -98,7 +102,9 @@ class StudyQueue {
   Survey survey(uint16_t deck, uint32_t now);
   bool readStates();
   Outcome outcomeOf(const CardState& state, Rating rating) const;
-  void apply(CardState& state, Rating rating, uint32_t now);
+  void apply(uint32_t card, const Answer& answer);
+  void applyRating(CardState& state, Rating rating, uint32_t now);
+  bool save(uint32_t card, const Answer& given);
   uint32_t findCard(int64_t cardId) const;
   uint32_t dayOf(uint32_t now) const;
   bool isIn(uint16_t deck, uint16_t root) const;

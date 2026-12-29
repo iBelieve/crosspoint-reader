@@ -107,7 +107,8 @@ class ActivityManager {
   void goToBrowser();
   void goToPlugins();
 #if CROSSPOINT_FLASHCARDS
-  void goToFlashcards();
+  // `deck`: opens this deck at once, or -1.
+  void goToFlashcards(int32_t deck = -1);
 #endif
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);
   bool goToSleep(bool fromTimeout = false);

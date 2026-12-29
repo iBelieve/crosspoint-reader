@@ -395,3 +395,68 @@ TEST_F(StudyQueueTest, DeckWithoutStepsFinishesARepeat) {
   ASSERT_TRUE(give(0, Rating::Again, NOON + DAY));
   EXPECT_EQ(show(NOON + 9 * DAY), NO_CARD);
 }
+
+class SetAsideTest : public StudyQueueTest {
+ protected:
+  // Cards 0 and 1 belong to one note.
+  void SetUp() override {
+    StudyQueueTest::SetUp();
+    const uint16_t deck = built.addDeck("A");
+    for (int64_t id = 1; id <= 3; id++) built.addCard(id, deck, CardKind::Review).note = id == 3 ? 1 : 0;
+    start();
+  }
+
+  bool hide(const uint32_t card, const SetAside how, const uint32_t now = NOON) {
+    return queue.setAside(card, how, static_cast<int64_t>(now) * 1000);
+  }
+};
+
+TEST_F(SetAsideTest, BuriedCardsComeBackTheNextDay) {
+  ASSERT_TRUE(hide(0, SetAside::BuryCard));
+  EXPECT_EQ(show(NOON), 1u);
+  expectCounts(NOON, 0, 0, 2);
+  expectCounts(NOON + DAY, 0, 0, 3);
+}
+
+TEST_F(SetAsideTest, BuryingANoteHidesAllItsCards) {
+  ASSERT_TRUE(hide(1, SetAside::BuryNote));
+  EXPECT_EQ(show(NOON), 2u);
+  expectCounts(NOON, 0, 0, 1);
+  expectCounts(NOON + DAY, 0, 0, 3);
+}
+
+TEST_F(SetAsideTest, SuspendedCardsStayAway) {
+  ASSERT_TRUE(hide(0, SetAside::SuspendCard));
+  expectCounts(NOON + DAY, 0, 0, 2);
+  ASSERT_TRUE(hide(1, SetAside::SuspendNote));
+  expectCounts(NOON + DAY, 0, 0, 1);
+}
+
+TEST_F(SetAsideTest, ALearningCardCanBeBuried) {
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  expectCounts(NOON, 0, 1, 2);
+  ASSERT_TRUE(hide(0, SetAside::BuryCard, NOON + 60));
+  expectCounts(NOON + 60, 0, 0, 2);
+  expectCounts(NOON + DAY, 0, 0, 3);
+}
+
+TEST_F(SetAsideTest, SurvivesAReload) {
+  ASSERT_TRUE(hide(0, SetAside::BuryNote));
+  ASSERT_TRUE(queue.load(file, log));
+  EXPECT_EQ(show(NOON), 2u);
+}
+
+TEST_F(SetAsideTest, UndoBringsTheWholeNoteBack) {
+  ASSERT_TRUE(hide(1, SetAside::SuspendNote));
+  EXPECT_EQ(queue.undo(), 1u);
+  expectCounts(NOON, 0, 0, 3);
+  EXPECT_FALSE(queue.canUndo());
+}
+
+TEST_F(SetAsideTest, NothingChangesWhenItCannotBeSaved) {
+  fake::writeBudget = 0;
+  EXPECT_FALSE(hide(0, SetAside::SuspendCard));
+  fake::writeBudget = -1;
+  expectCounts(NOON, 0, 0, 3);
+  EXPECT_FALSE(hide(99, SetAside::BuryCard));
+}

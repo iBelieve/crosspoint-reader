@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <string_view>
 
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -17,9 +19,13 @@
 
 using Button = MappedInputManager::Button;
 using flashcards::Rating;
+using flashcards::SetAside;
 
 namespace {
-constexpr unsigned long LEAVE_HOLD_MS = 700;
+constexpr unsigned long HOLD_MS = 700;
+
+// The clock has whole seconds; add milliseconds so two answers never share a time.
+int64_t nowMs() { return static_cast<int64_t>(FlashcardSession::now()) * 1000 + millis() % 1000; }
 
 void appendEscaped(std::string& out, const std::string_view text) {
   for (const char c : text) {
@@ -172,17 +178,28 @@ void FlashcardStudyActivity::showAnswer() {
 }
 
 void FlashcardStudyActivity::rate(const Rating rating) {
-  const uint32_t now = FlashcardSession::now();
-  const uint32_t takenMs = millis() - shownAt;
-  // The clock has whole seconds; add milliseconds so two answers never share a time.
-  const int64_t nowMs = static_cast<int64_t>(now) * 1000 + millis() % 1000;
-  if (!session.queue.answer(card, rating, nowMs, takenMs)) {
-    RenderLock lock;
-    problem = tr(STR_FLASHCARDS_NOT_SAVED);
-    requestUpdate();
-    return;
-  }
-  showNext();
+  goOn(session.queue.answer(card, rating, nowMs(), millis() - shownAt));
+}
+
+void FlashcardStudyActivity::setAside(const SetAside how) { goOn(session.queue.setAside(card, how, nowMs())); }
+
+void FlashcardStudyActivity::goOn(const bool saved) {
+  if (saved) return showNext();
+  RenderLock lock;
+  problem = tr(STR_FLASHCARDS_NOT_SAVED);
+  requestUpdate();
+}
+
+void FlashcardStudyActivity::openMenu() {
+  static constexpr SetAside ACTIONS[] = {SetAside::BuryCard, SetAside::BuryNote, SetAside::SuspendCard,
+                                         SetAside::SuspendNote};
+  static constexpr StrId LABELS[] = {StrId::STR_FLASHCARDS_BURY_CARD, StrId::STR_FLASHCARDS_BURY_NOTE,
+                                     StrId::STR_FLASHCARDS_SUSPEND_CARD, StrId::STR_FLASHCARDS_SUSPEND_NOTE};
+  static_assert(std::size(ACTIONS) == std::size(LABELS));
+  RenderLock lock;
+  menu.show(StrId::STR_FLASHCARDS_SET_ASIDE, LABELS, static_cast<int>(std::size(LABELS)), 0,
+            [this](const int index) { setAside(ACTIONS[index]); });
+  requestUpdate();
 }
 
 void FlashcardStudyActivity::undo() {
@@ -190,26 +207,37 @@ void FlashcardStudyActivity::undo() {
   if (previous != flashcards::NO_CARD) showCard(previous);
 }
 
-void FlashcardStudyActivity::turnPage(const int step) {
+// False if there is no page that way.
+bool FlashcardStudyActivity::turnPage(const int step) {
   RenderLock lock;
   const int target = static_cast<int>(page) + step;
-  if (target < 0 || target >= static_cast<int>(pages.size())) return;
+  if (target < 0 || target >= static_cast<int>(pages.size())) return false;
   page = target;
   requestUpdate();
+  return true;
 }
 
+void FlashcardStudyActivity::prepareForSleep() { APP_STATE.flashcardDeck = deck; }
+
 void FlashcardStudyActivity::loop() {
-  if (mappedInput.wasLongPressed(Button::Back, LEAVE_HOLD_MS)) {
+  if (menu.isActive()) {
+    menu.handleInput(mappedInput, [this] { requestUpdate(); });
+    return;
+  }
+  if (mappedInput.wasLongPressed(Button::Back, HOLD_MS)) {
     finish();
     return;
   }
-  if (mappedInput.wasReleased(Button::Up)) turnPage(-1);
-  if (mappedInput.wasReleased(Button::Down)) turnPage(1);
+  if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
+  // The side buttons, left and right. Right shows the rest of a long text first.
+  const bool sideLeft = mappedInput.wasReleased(Button::Up);
+  const bool sideRight = mappedInput.wasReleased(Button::Down);
+  if (sideRight && turnPage(1)) return;
 
   if (side == Side::Answer) {
-    if (mappedInput.wasReleased(Button::Back)) return rate(Rating::Again);
+    if (sideLeft || mappedInput.wasReleased(Button::Back)) return rate(Rating::Again);
     if (mappedInput.wasReleased(Button::Confirm)) return rate(Rating::Hard);
-    if (mappedInput.wasReleased(Button::Left)) return rate(Rating::Good);
+    if (sideRight || mappedInput.wasReleased(Button::Left)) return rate(Rating::Good);
     if (mappedInput.wasReleased(Button::Right)) return rate(Rating::Easy);
     return;
   }
@@ -222,7 +250,8 @@ void FlashcardStudyActivity::loop() {
     if (waitUntil != 0 && FlashcardSession::now() >= waitUntil) showNext();
     return;
   }
-  if (mappedInput.wasReleased(Button::Confirm)) return showAnswer();
+  if (sideLeft) turnPage(-1);
+  if (sideRight || mappedInput.wasReleased(Button::Confirm)) return showAnswer();
   if (mappedInput.wasReleased(Button::Right) && hintHidden) showWholeHint();
 }
 
@@ -282,6 +311,8 @@ void FlashcardStudyActivity::render(RenderLock&&) {
     scope.endScanAndPrewarm();
     pages[page]->render(renderer, font, area.x, area.y);
   }
+
+  if (menu.processRender(renderer, mappedInput)) return;
 
   const char* undoLabel = session.queue.canUndo() ? tr(STR_FLASHCARDS_UNDO) : "";
   MappedInputManager::Labels labels;

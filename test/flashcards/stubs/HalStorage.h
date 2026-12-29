@@ -23,6 +23,7 @@ inline int failReadAfter = -1;    // reads that still succeed, or -1
 inline int64_t writeBudget = -1;  // bytes that still reach the card, or -1
 inline bool failTruncate = false;
 inline bool failClose = false;
+inline bool failReplace = false;
 inline bool failLookup = false;  // an unreadable directory: no file is found
 
 inline void reset() {
@@ -32,6 +33,7 @@ inline void reset() {
   writeBudget = -1;
   failTruncate = false;
   failClose = false;
+  failReplace = false;
   failLookup = false;
 }
 }  // namespace fake
@@ -89,6 +91,12 @@ class HalStorage {
   }
   bool exists(const char* path) const { return !fake::failLookup && fake::files.contains(path); }
   bool remove(const char* path) { return fake::files.erase(path) != 0; }
+  bool replaceFile(const char* from, const char* to) {
+    if (fake::failReplace || !exists(from)) return false;
+    fake::files[to] = fake::files[from];
+    fake::files.erase(from);
+    return true;
+  }
   bool ensureDirectoryExists(const char* path) {
     if (fake::failLookup) return false;
     fake::folders.insert(path);

@@ -10,12 +10,15 @@
 
 namespace flashcards {
 
+// What the user did with a card: rated it or set it aside.
 struct Answer {
   int64_t cardId = 0;
   int64_t answeredAtMs = 0;
   uint32_t setId = 0;
   uint32_t takenMs = 0;
-  Rating rating = Rating::Again;
+  uint8_t kind = 0;  // a Rating or a SetAside
+
+  bool isRating() const { return kind <= static_cast<uint8_t>(Rating::Easy); }
 };
 
 struct AnswerList {
@@ -23,6 +26,11 @@ struct AnswerList {
   size_t count = 0;
   size_t sent = 0;     // how many of them may have reached the service
   size_t damaged = 0;  // records skipped because their checksum was wrong
+};
+
+struct LogBytes {
+  std::unique_ptr<uint8_t[]> data;
+  size_t length = 0;
 };
 
 // The only copy of answers not yet sent, so it is only ever added to until a
@@ -42,6 +50,9 @@ class AnswerLog {
   // Call before each upload. An upload can arrive although its reply is lost, so
   // from here on the answers in the log cannot be undone.
   bool markSending();
+  // Calls markSending() and returns the whole log as the service expects it, or
+  // nothing when no answer was given. False means it could not be read or marked.
+  bool readForUpload(LogBytes& out);
 
   // Answers given on card file `setId`, oldest first, without those taken
   // back. A missing log is created; false means it could not be read.

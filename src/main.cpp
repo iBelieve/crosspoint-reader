@@ -56,6 +56,9 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSyncStore.h"
+#endif
 #include "components/UITheme.h"
 #include "components/icons/hiResIcons.h"
 #include "fontIds.h"
@@ -167,7 +170,8 @@ constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 2;
 constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 3;
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_JOIN_NETWORK;
+constexpr uint32_t SILENT_REBOOT_TARGET_FLASHCARDS = 4;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_FLASHCARDS;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
 
@@ -234,6 +238,10 @@ void silentRestart() { silentRestartTo(SILENT_REBOOT_TARGET_HOME, "home"); }
 void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "reader"); }
 
 void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings"); }
+
+#if CROSSPOINT_FLASHCARDS
+void silentRestartToFlashcards() { silentRestartTo(SILENT_REBOOT_TARGET_FLASHCARDS, "flashcards"); }
+#endif
 
 void silentRestartToJoinNetwork() {
   if (deepSleepInProgress) return;
@@ -668,6 +676,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   noteRunState(RunState::Asleep);
 #endif
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
+#if CROSSPOINT_FLASHCARDS
+  APP_STATE.flashcardDeck = -1;  // the study screen sets it below, in prepareForSleep()
+#endif
 
   // Light off first: plugin delivery and Sync On Sleep below can hold the device
   // awake for a long time. SETTINGS.frontlightOn keeps the preference for wake.
@@ -904,6 +915,9 @@ void setup() {
   RECENT_BOOKS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
   KOREADER_STORE.loadFromFile();
+#if CROSSPOINT_FLASHCARDS
+  FLASHCARD_SYNC_STORE.loadFromFile();
+#endif
   OPDS_STORE.loadFromFile();
   OPDS_TOKENS.loadFromFile();
   LCP_PASSPHRASES.loadFromFile();
@@ -1087,11 +1101,23 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS) {
     // Back out of the WiFi rows and the user is where they left off, not on Home.
     activityManager.goToSettings(SettingsSection::Network);
+#if CROSSPOINT_FLASHCARDS
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_FLASHCARDS) {
+    activityManager.goToFlashcards();
+#endif
   } else if (resume == BootResume::Silent) {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale
     // openEpubPath + lastSleepFromReader from a prior session.
     activityManager.goHome();
+#if CROSSPOINT_FLASHCARDS
+  } else if (APP_STATE.flashcardDeck >= 0 && !APP_STATE.lastSleepFromReader &&
+             (isSharedBackPower || !mappedInputManager.isPressed(MappedInputManager::Button::Back))) {
+    // Forgotten first, so a deck that crashes the reader is not opened again.
+    const int32_t deck = std::exchange(APP_STATE.flashcardDeck, -1);
+    APP_STATE.saveToFile();
+    activityManager.goToFlashcards(deck);
+#endif
   } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
              (!isSharedBackPower && mappedInputManager.isPressed(MappedInputManager::Button::Back)) ||
              APP_STATE.readerActivityLoadCount > 0) {

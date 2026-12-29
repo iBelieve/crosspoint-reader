@@ -1,9 +1,11 @@
 add_executable(FlashcardsTest
   CardFileTest.cpp
   AnswerLogTest.cpp
+  CardSyncTest.cpp
   StudyQueueTest.cpp
   ${REPO_ROOT}/lib/Flashcards/AnswerLog.cpp
   ${REPO_ROOT}/lib/Flashcards/CardFile.cpp
+  ${REPO_ROOT}/lib/Flashcards/CardSync.cpp
   ${REPO_ROOT}/lib/Flashcards/FlashcardFormat.cpp
   ${REPO_ROOT}/lib/Flashcards/StudyQueue.cpp
 )

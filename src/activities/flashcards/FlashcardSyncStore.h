@@ -1,0 +1,32 @@
+#pragma once
+
+#include <PersistableStore.h>
+
+#include <string>
+
+// Address and token of the service that makes the card file. The token is
+// obfuscated like the other saved credentials, and web requests cannot read the file.
+class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
+  FlashcardSyncStore() = default;
+
+  friend class PersistableStore<FlashcardSyncStore>;
+
+ public:
+  static const char* getFilePath() { return "/.crosspoint/flashcards.json"; }
+  void toJson(JsonDocument& doc) const;
+  bool fromJson(JsonVariantConst doc);
+
+  const std::string& getUrl() const { return url; }
+  const std::string& getToken() const { return token; }
+  bool isSet() const { return !url.empty() && !token.empty(); }
+
+  // Anything that cannot be used is stored as empty.
+  void setUrl(const std::string& typed);
+  void setToken(const std::string& typed);
+
+ private:
+  std::string url;
+  std::string token;
+};
+
+#define FLASHCARD_SYNC_STORE FlashcardSyncStore::getInstance()

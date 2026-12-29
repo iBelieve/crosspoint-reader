@@ -6,12 +6,11 @@
 #include <ctime>
 
 namespace {
-constexpr char CARD_FILE_PATH[] = "/flashcards/cards.bin";
 constexpr time_t EARLIEST_VALID_TIME = 1767225600;  // 2026-01-01; an unset clock starts long before
 }  // namespace
 
 flashcards::CardFileStatus FlashcardSession::open() {
-  auto status = cards.open(CARD_FILE_PATH);
+  auto status = cards.open(PATHS.cards);
   if (status == flashcards::CardFileStatus::Ok) status = cards.verifyChecksum();
   if (status == flashcards::CardFileStatus::Ok && !queue.load(cards, answers)) {
     status = flashcards::CardFileStatus::Unreadable;

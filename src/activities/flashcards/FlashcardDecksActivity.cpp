@@ -6,6 +6,9 @@
 #include <Memory.h>
 
 #include "FlashcardStudyActivity.h"
+#include "FlashcardSyncActivity.h"
+#include "FlashcardSyncSettingsActivity.h"
+#include "FlashcardSyncStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -13,6 +16,16 @@ namespace fui = freeink::ui;
 
 void FlashcardDecksActivity::onEnter() {
   UiListActivity::onEnter();
+  openCards();
+  if (resumeDeck < deckCount()) {
+    study(resumeDeck);
+  } else {
+    requestUpdate();
+  }
+}
+
+void FlashcardDecksActivity::openCards() {
+  problem = nullptr;
   session = makeUniqueNoThrow<FlashcardSession>();
   if (!session) {
     LOG_ERR("CARDS", "OOM: session");
@@ -27,18 +40,17 @@ void FlashcardDecksActivity::onEnter() {
       problem = tr(STR_FLASHCARDS_UNREADABLE);
     }
   }
-  if (!problem) loadRows();
-  requestUpdate();
+  loadRows();
 }
 
 void FlashcardDecksActivity::loadRows() {
   RenderLock lock;
   const uint32_t now = FlashcardSession::now();
-  const uint16_t deckCount = session->cards.deckCount();
+  const uint16_t deckCount = problem ? 0 : session->cards.deckCount();
   rows.clear();
   items.clear();
   rows.reserve(deckCount);
-  items.reserve(deckCount);
+  items.reserve(deckCount + 2);
   for (uint16_t deck = 0; deck < deckCount; ++deck) {
     Row row;
     // Indent subdecks below their parent.
@@ -61,6 +73,12 @@ void FlashcardDecksActivity::loadRows() {
     item.actionValue = static_cast<int16_t>(deck);
     items.push_back(item);
   }
+  for (const char* label : {tr(STR_FLASHCARDS_SYNC), tr(STR_FLASHCARDS_SYNC_SETTINGS)}) {
+    fui::ListItem item;
+    item.label = label;
+    item.actionValue = static_cast<int16_t>(items.size());
+    items.push_back(item);
+  }
 }
 
 const char* FlashcardDecksActivity::headerTitle() const { return tr(STR_FLASHCARDS); }
@@ -69,23 +87,51 @@ void FlashcardDecksActivity::activateIndex(const int index) {
   if (index < 0 || index >= listCount()) return;
   app.clearTapFlash();
   nav.selected = index;
-  auto study = makeUniqueNoThrow<FlashcardStudyActivity>(renderer, mappedInput, *session, static_cast<uint16_t>(index));
-  if (!study) {
+  if (index < deckCount()) {
+    study(static_cast<uint16_t>(index));
+  } else if (index == deckCount() && FLASHCARD_SYNC_STORE.isSet()) {
+    sync();
+  } else {
+    openSyncSettings();
+  }
+}
+
+void FlashcardDecksActivity::study(const uint16_t deck) {
+  nav.selected = deck;
+  auto screen = makeUniqueNoThrow<FlashcardStudyActivity>(renderer, mappedInput, *session, deck);
+  if (!screen) {
     LOG_ERR("CARDS", "OOM: study screen");
     return;
   }
-  startActivityForResult(std::move(study), [this](const ActivityResult&) { loadRows(); });
+  startActivityForResult(std::move(screen), [this](const ActivityResult&) { loadRows(); });
+}
+
+void FlashcardDecksActivity::sync() {
+  auto screen = makeUniqueNoThrow<FlashcardSyncActivity>(renderer, mappedInput);
+  if (!screen) {
+    LOG_ERR("CARDS", "OOM: sync screen");
+    return;
+  }
+  session.reset();  // the card file must be closed to be replaced
+  // Only returns here if no WiFi was used; otherwise the reader restarts.
+  startActivityForResult(std::move(screen), [this](const ActivityResult&) { openCards(); });
+}
+
+void FlashcardDecksActivity::openSyncSettings() {
+  auto screen = makeUniqueNoThrow<FlashcardSyncSettingsActivity>(renderer, mappedInput);
+  if (!screen) {
+    LOG_ERR("CARDS", "OOM: sync settings");
+    return;
+  }
+  startActivityForResult(std::move(screen), [](const ActivityResult&) {});
 }
 
 void FlashcardDecksActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
-  if (problem || items.empty()) {
-    screen.centeredText(problem ? problem : tr(STR_FLASHCARDS_NONE), screen.theme().bodyText);
-    return;
-  }
-  const int keyHeight = renderer.getLineHeight(SMALL_FONT_ID);
-  const fui::Rect key = screen.takeTop(static_cast<int16_t>(keyHeight), 10);
-  GUI.drawHelpText(renderer, Rect{key.x, key.y, key.width, keyHeight}, tr(STR_FLASHCARDS_COUNTS_KEY));
+  const int captionHeight = renderer.getLineHeight(SMALL_FONT_ID);
+  const fui::Rect caption = screen.takeTop(static_cast<int16_t>(captionHeight), 10);
+  GUI.drawHelpText(renderer, Rect{caption.x, caption.y, caption.width, captionHeight},
+                   problem ? problem : tr(STR_FLASHCARDS_COUNTS_KEY));
   fui::ListProps props = makeListProps();
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());

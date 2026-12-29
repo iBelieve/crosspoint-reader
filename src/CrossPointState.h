@@ -21,6 +21,10 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   uint8_t readerActivityLoadCount = 0;
   bool lastSleepFromReader = false;
   bool showBootScreen = true;
+#if CROSSPOINT_FLASHCARDS
+  // The deck being studied when the reader went to sleep, or -1.
+  int32_t flashcardDeck = -1;
+#endif
 
   static const char* getFilePath() { return "/.crosspoint/state.json"; }
   void toJson(JsonDocument& doc) const;

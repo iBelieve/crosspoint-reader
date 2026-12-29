@@ -16,7 +16,7 @@ constexpr char PATH[] = "/flashcards/answers.log";
 constexpr uint32_t SET = 77;
 
 Answer answerAt(const int64_t cardId, const int64_t ms, const Rating rating = Rating::Good, const uint32_t set = SET) {
-  return Answer{cardId, ms, set, 4000, rating};
+  return Answer{cardId, ms, set, 4000, static_cast<uint8_t>(rating)};
 }
 
 class AnswerLogTest : public testing::Test {
@@ -61,8 +61,8 @@ TEST_F(AnswerLogTest, KeepsAnswersInOrder) {
   EXPECT_EQ(list.items[0].cardId, 1);
   EXPECT_EQ(list.items[0].answeredAtMs, 1000);
   EXPECT_EQ(list.items[0].takenMs, 4000u);
-  EXPECT_EQ(list.items[0].rating, Rating::Again);
-  EXPECT_EQ(list.items[1].rating, Rating::Easy);
+  EXPECT_EQ(list.items[0].kind, 1);
+  EXPECT_EQ(list.items[1].kind, 4);
 }
 
 TEST_F(AnswerLogTest, ReadsMoreThanOneChunk) {
@@ -76,9 +76,10 @@ TEST_F(AnswerLogTest, ReadsMoreThanOneChunk) {
 
 // The service parses the same fixture in its own tests.
 TEST_F(AnswerLogTest, WritesTheBytesTheServiceExpects) {
-  ASSERT_TRUE(log.append(Answer{1'600'000'000'123, 1'700'000'100'000, 0x12345678, 4321, Rating::Good}));
-  ASSERT_TRUE(log.append(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, Rating::Again}));
-  ASSERT_TRUE(log.undo(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, Rating::Again}));
+  ASSERT_TRUE(log.append(Answer{1'600'000'000'123, 1'700'000'100'000, 0x12345678, 4321, 3}));
+  ASSERT_TRUE(log.append(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, 1}));
+  ASSERT_TRUE(log.undo(Answer{1'600'000'000'456, 1'700'000'200'000, 0x12345678, 1234, 1}));
+  ASSERT_TRUE(log.append(Answer{1'600'000'000'456, 1'700'000'300'000, 0x12345678, 0, 9}));
   ASSERT_TRUE(log.markSending());
   std::ifstream in(std::string(FLASHCARDS_FIXTURE_DIR) + "/answers.log", std::ios::binary);
   EXPECT_EQ(bytes(), fake::Bytes(std::istreambuf_iterator<char>(in), {}));

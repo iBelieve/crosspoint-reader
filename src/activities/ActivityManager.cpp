@@ -394,10 +394,12 @@ void ActivityManager::goToPlugins() {
 }
 
 #if CROSSPOINT_FLASHCARDS
-void ActivityManager::goToFlashcards() {
-  auto decks = makeUniqueNoThrow<FlashcardDecksActivity>(renderer, mappedInput);
+void ActivityManager::goToFlashcards(const int32_t deck) {
+  const uint16_t resume = deck < 0 || deck >= flashcards::MAX_DECKS ? flashcards::NO_DECK : static_cast<uint16_t>(deck);
+  auto decks = makeUniqueNoThrow<FlashcardDecksActivity>(renderer, mappedInput, resume);
   if (!decks) {
     LOG_ERR("ACT", "OOM: flashcard decks");
+    goHome();
     return;
   }
   replaceActivity(std::move(decks));
