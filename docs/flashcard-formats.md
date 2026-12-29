@@ -67,7 +67,8 @@ Deck names are the last part of Anki's name: `Verses`, not `Bible::Verses`.
 
 Records are in the order the cards should be studied. They include the cards for
 every deck when it is studied on its own, so also cards that a parent deck has no
-room for; those come after the parent's own cards of that day.
+room for; those come after all of the parent's own cards. `day` does not have to
+rise from one record to the next.
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
