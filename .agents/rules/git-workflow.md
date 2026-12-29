@@ -95,6 +95,10 @@ root.
   `touch-and-ui.md`, x4c target in `architecture.md`), `ROADMAP.md`
   (note and upstream links), and `GOVERNANCE.md` (upstream scope link). Take
   upstream's other changes in these files.
+- **Fork releases:** keep `.github/workflows/fork-release.yml`, the fork's
+  release URL in `src/network/OtaUpdater.cpp`, and the fork build numbers in
+  `src/network/OtaVersion.h`. Taking upstream's URL would make the reader
+  replace the fork with upstream's firmware.
 - **Fork jobs in `.github/workflows/ci.yml`:** keep the `clang-tidy`
   (with its `fetch-depth: 0`), `ruff`, `eslint`, `sanitizers`, and
   `simulator-smoke` jobs and their entries under the Test Status job's
