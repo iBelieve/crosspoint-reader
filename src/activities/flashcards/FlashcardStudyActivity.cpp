@@ -317,7 +317,9 @@ void FlashcardStudyActivity::loop() {
   }
   if (menu.isActive()) {
     menu.handleInput(mappedInput, [this] { requestUpdate(); });
-    if (!menu.isActive()) seen = false;  // until the card is drawn again without the menu
+    if (menu.isActive()) return;
+    RenderLock lock;  // a menu drawn just now would set it again
+    seen = false;     // until the card is drawn again without the menu
     return;
   }
   // Also for a card that cannot be shown, so that it does not block its deck.
