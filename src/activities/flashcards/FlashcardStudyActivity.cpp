@@ -6,6 +6,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <iterator>
 #include <string_view>
@@ -18,8 +19,8 @@
 #include "util/DictHtmlPages.h"
 
 using Button = MappedInputManager::Button;
+using flashcards::CardAction;
 using flashcards::Rating;
-using flashcards::SetAside;
 
 namespace {
 constexpr unsigned long HOLD_MS = 700;
@@ -92,9 +93,14 @@ bool FlashcardStudyActivity::layOut(const std::string& html) {
 }
 
 void FlashcardStudyActivity::updateCounts() {
+  char counts[32];
   const auto left = session.queue.counts(deck, FlashcardSession::now());
   snprintf(counts, sizeof(counts), tr(STR_FLASHCARDS_COUNTS), static_cast<unsigned>(left.newCards),
            static_cast<unsigned>(left.learning), static_cast<unsigned>(left.reviews));
+  status.clear();
+  if (session.queue.isFlagged(card)) status += std::string(tr(STR_FLASHCARDS_FLAGGED)) + "  ";
+  if (session.queue.isMarked(card)) status += std::string(tr(STR_FLASHCARDS_MARKED)) + "  ";
+  status += counts;
 }
 
 void FlashcardStudyActivity::showNext() {
@@ -104,9 +110,9 @@ void FlashcardStudyActivity::showNext() {
     return;
   }
   RenderLock lock;
-  updateCounts();
   side = Side::Finished;
   card = flashcards::NO_CARD;
+  updateCounts();
   waitUntil = next.waitUntil;
   pages.clear();
   requestUpdate();
@@ -114,9 +120,9 @@ void FlashcardStudyActivity::showNext() {
 
 void FlashcardStudyActivity::showCard(const uint32_t index) {
   RenderLock lock;
-  updateCounts();
   problem = nullptr;
   card = index;
+  updateCounts();
   side = Side::Question;
   pages.clear();
   if (!session.cards.readCards(index, 1, &record)) {
@@ -181,8 +187,6 @@ void FlashcardStudyActivity::rate(const Rating rating) {
   goOn(session.queue.answer(card, rating, nowMs(), millis() - shownAt));
 }
 
-void FlashcardStudyActivity::setAside(const SetAside how) { goOn(session.queue.setAside(card, how, nowMs())); }
-
 void FlashcardStudyActivity::goOn(const bool saved) {
   if (saved) return showNext();
   RenderLock lock;
@@ -191,14 +195,36 @@ void FlashcardStudyActivity::goOn(const bool saved) {
 }
 
 void FlashcardStudyActivity::openMenu() {
-  static constexpr SetAside ACTIONS[] = {SetAside::BuryCard, SetAside::BuryNote, SetAside::SuspendCard,
-                                         SetAside::SuspendNote};
-  static constexpr StrId LABELS[] = {StrId::STR_FLASHCARDS_BURY_CARD, StrId::STR_FLASHCARDS_BURY_NOTE,
-                                     StrId::STR_FLASHCARDS_SUSPEND_CARD, StrId::STR_FLASHCARDS_SUSPEND_NOTE};
-  static_assert(std::size(ACTIONS) == std::size(LABELS));
+  const bool flagged = session.queue.isFlagged(card);
+  const bool marked = session.queue.isMarked(card);
+  const StrId labels[] = {
+      flagged ? StrId::STR_FLASHCARDS_UNFLAG_CARD : StrId::STR_FLASHCARDS_FLAG_CARD,
+      marked ? StrId::STR_FLASHCARDS_UNMARK_NOTE : StrId::STR_FLASHCARDS_MARK_NOTE,
+      StrId::STR_FLASHCARDS_BURY_CARD,
+      StrId::STR_FLASHCARDS_BURY_NOTE,
+      StrId::STR_FLASHCARDS_SUSPEND_CARD,
+      StrId::STR_FLASHCARDS_SUSPEND_NOTE,
+  };
+  const std::array<CardAction, std::size(labels)> actions = {
+      flagged ? CardAction::UnflagCard : CardAction::FlagCard,
+      marked ? CardAction::UnmarkNote : CardAction::MarkNote,
+      CardAction::BuryCard,
+      CardAction::BuryNote,
+      CardAction::SuspendCard,
+      CardAction::SuspendNote,
+  };
   RenderLock lock;
-  menu.show(StrId::STR_FLASHCARDS_SET_ASIDE, LABELS, static_cast<int>(std::size(LABELS)), 0,
-            [this](const int index) { setAside(ACTIONS[index]); });
+  menu.show(StrId::STR_FLASHCARDS_CARD_MENU, labels, static_cast<int>(std::size(labels)), 0,
+            [this, actions](const int index) { act(actions[index]); });
+  requestUpdate();
+}
+
+void FlashcardStudyActivity::act(const CardAction action) {
+  const bool saved = session.queue.act(card, action, nowMs());
+  const bool staysHere = action >= CardAction::FlagCard;
+  if (!saved || !staysHere) return goOn(saved);
+  RenderLock lock;
+  updateCounts();
   requestUpdate();
 }
 
@@ -292,7 +318,7 @@ void FlashcardStudyActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 deckName.c_str(), counts);
+                 deckName.c_str(), status.c_str());
 
   const Body area = body();
   if (problem || side == Side::Finished) {

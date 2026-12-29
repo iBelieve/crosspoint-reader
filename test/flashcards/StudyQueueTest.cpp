@@ -396,7 +396,7 @@ TEST_F(StudyQueueTest, DeckWithoutStepsFinishesARepeat) {
   EXPECT_EQ(show(NOON + 9 * DAY), NO_CARD);
 }
 
-class SetAsideTest : public StudyQueueTest {
+class CardActionTest : public StudyQueueTest {
  protected:
   // Cards 0 and 1 belong to one note.
   void SetUp() override {
@@ -406,57 +406,83 @@ class SetAsideTest : public StudyQueueTest {
     start();
   }
 
-  bool hide(const uint32_t card, const SetAside how, const uint32_t now = NOON) {
-    return queue.setAside(card, how, static_cast<int64_t>(now) * 1000);
+  bool act(const uint32_t card, const CardAction how, const uint32_t now = NOON) {
+    return queue.act(card, how, static_cast<int64_t>(now) * 1000);
   }
 };
 
-TEST_F(SetAsideTest, BuriedCardsComeBackTheNextDay) {
-  ASSERT_TRUE(hide(0, SetAside::BuryCard));
+TEST_F(CardActionTest, BuriedCardsComeBackTheNextDay) {
+  ASSERT_TRUE(act(0, CardAction::BuryCard));
   EXPECT_EQ(show(NOON), 1u);
   expectCounts(NOON, 0, 0, 2);
   expectCounts(NOON + DAY, 0, 0, 3);
 }
 
-TEST_F(SetAsideTest, BuryingANoteHidesAllItsCards) {
-  ASSERT_TRUE(hide(1, SetAside::BuryNote));
+TEST_F(CardActionTest, BuryingANoteHidesAllItsCards) {
+  ASSERT_TRUE(act(1, CardAction::BuryNote));
   EXPECT_EQ(show(NOON), 2u);
   expectCounts(NOON, 0, 0, 1);
   expectCounts(NOON + DAY, 0, 0, 3);
 }
 
-TEST_F(SetAsideTest, SuspendedCardsStayAway) {
-  ASSERT_TRUE(hide(0, SetAside::SuspendCard));
+TEST_F(CardActionTest, SuspendedCardsStayAway) {
+  ASSERT_TRUE(act(0, CardAction::SuspendCard));
   expectCounts(NOON + DAY, 0, 0, 2);
-  ASSERT_TRUE(hide(1, SetAside::SuspendNote));
+  ASSERT_TRUE(act(1, CardAction::SuspendNote));
   expectCounts(NOON + DAY, 0, 0, 1);
 }
 
-TEST_F(SetAsideTest, ALearningCardCanBeBuried) {
+TEST_F(CardActionTest, ALearningCardCanBeBuried) {
   ASSERT_TRUE(give(0, Rating::Again, NOON));
   expectCounts(NOON, 0, 1, 2);
-  ASSERT_TRUE(hide(0, SetAside::BuryCard, NOON + 60));
+  ASSERT_TRUE(act(0, CardAction::BuryCard, NOON + 60));
   expectCounts(NOON + 60, 0, 0, 2);
   expectCounts(NOON + DAY, 0, 0, 3);
 }
 
-TEST_F(SetAsideTest, SurvivesAReload) {
-  ASSERT_TRUE(hide(0, SetAside::BuryNote));
+TEST_F(CardActionTest, SurvivesAReload) {
+  ASSERT_TRUE(act(0, CardAction::BuryNote));
   ASSERT_TRUE(queue.load(file, log));
   EXPECT_EQ(show(NOON), 2u);
 }
 
-TEST_F(SetAsideTest, UndoBringsTheWholeNoteBack) {
-  ASSERT_TRUE(hide(1, SetAside::SuspendNote));
+TEST_F(CardActionTest, UndoBringsTheWholeNoteBack) {
+  ASSERT_TRUE(act(1, CardAction::SuspendNote));
   EXPECT_EQ(queue.undo(), 1u);
   expectCounts(NOON, 0, 0, 3);
   EXPECT_FALSE(queue.canUndo());
 }
 
-TEST_F(SetAsideTest, NothingChangesWhenItCannotBeSaved) {
+TEST_F(CardActionTest, NothingChangesWhenItCannotBeSaved) {
   fake::writeBudget = 0;
-  EXPECT_FALSE(hide(0, SetAside::SuspendCard));
+  EXPECT_FALSE(act(0, CardAction::SuspendCard));
   fake::writeBudget = -1;
   expectCounts(NOON, 0, 0, 3);
-  EXPECT_FALSE(hide(99, SetAside::BuryCard));
+  EXPECT_FALSE(act(99, CardAction::BuryCard));
+}
+
+TEST_F(CardActionTest, FlagsOneCardAndMarksTheWholeNote) {
+  ASSERT_TRUE(act(0, CardAction::FlagCard));
+  ASSERT_TRUE(act(0, CardAction::MarkNote));
+  ASSERT_TRUE(queue.load(file, log));
+  EXPECT_TRUE(queue.isFlagged(0));
+  EXPECT_FALSE(queue.isFlagged(1));
+  EXPECT_TRUE(queue.isMarked(1));
+  EXPECT_FALSE(queue.isMarked(2));
+  EXPECT_EQ(show(NOON), 0u);  // the card stays
+  expectCounts(NOON, 0, 0, 3);
+  EXPECT_EQ(queue.undo(), 0u);
+  EXPECT_FALSE(queue.isMarked(0));
+  ASSERT_TRUE(act(0, CardAction::UnflagCard));
+  EXPECT_FALSE(queue.isFlagged(0));
+}
+
+TEST_F(CardActionTest, ReadsFlagsFromTheCardFile) {
+  built.cards[0].flags = CARD_FLAGGED;
+  built.cards[2].flags = CARD_MARKED;
+  file.close();
+  start();
+  EXPECT_TRUE(queue.isFlagged(0));
+  EXPECT_FALSE(queue.isMarked(0));
+  EXPECT_TRUE(queue.isMarked(2));
 }

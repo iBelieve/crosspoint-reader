@@ -46,8 +46,11 @@ class StudyQueue {
   // Saves the answer, then updates the queue. False means it was not saved.
   bool answer(uint32_t card, Rating rating, int64_t nowMs, uint32_t takenMs);
 
-  // Buries or suspends the card, or its whole note. Saved and undone like an answer.
-  bool setAside(uint32_t card, SetAside how, int64_t nowMs);
+  // Saved and undone like an answer.
+  bool act(uint32_t card, CardAction action, int64_t nowMs);
+
+  bool isFlagged(const uint32_t card) const { return card < cardCount && states[card].flagged; }
+  bool isMarked(const uint32_t card) const { return card < cardCount && states[card].marked; }
 
   bool canUndo() const { return hasLast; }
   // Takes back the last answer, unless it was already sent. Returns its card, or
@@ -77,6 +80,8 @@ class StudyQueue {
     bool inSteps;  // on `step` of the learning or relearning steps
     bool relearning;
     bool answered;
+    bool flagged;
+    bool marked;
   };
 
   struct DailyTally {
@@ -103,6 +108,7 @@ class StudyQueue {
   bool readStates();
   Outcome outcomeOf(const CardState& state, Rating rating) const;
   void apply(uint32_t card, const Answer& answer);
+  void applyAction(uint32_t card, CardAction action, uint32_t now);
   void applyRating(CardState& state, Rating rating, uint32_t now);
   bool save(uint32_t card, const Answer& given);
   uint32_t findCard(int64_t cardId) const;

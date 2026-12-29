@@ -10,13 +10,13 @@
 
 namespace flashcards {
 
-// What the user did with a card: rated it or set it aside.
+// What the user did with a card: rated it, or a CardAction.
 struct Answer {
   int64_t cardId = 0;
   int64_t answeredAtMs = 0;
   uint32_t setId = 0;
   uint32_t takenMs = 0;
-  uint8_t kind = 0;  // a Rating or a SetAside
+  uint8_t kind = 0;  // a Rating or a CardAction
 
   bool isRating() const { return kind <= static_cast<uint8_t>(Rating::Easy); }
 };

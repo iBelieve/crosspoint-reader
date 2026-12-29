@@ -64,6 +64,8 @@ bool StudyQueue::readStates() {
       std::copy_n(record.next, RATING_COUNT, state.next);
       state.deck = record.deck;
       state.note = record.note;
+      state.flagged = record.flags & CARD_FLAGGED;
+      state.marked = record.flags & CARD_MARKED;
       state.kind = static_cast<CardKind>(record.kind);
       state.dueDay = record.day;
       state.dueAt = record.dueAt;
@@ -227,26 +229,48 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
 
 void StudyQueue::apply(const uint32_t card, const Answer& answer) {
   const auto now = static_cast<uint32_t>(answer.answeredAtMs / 1000);
-  lastCard = card;
-  if (answer.isRating()) {
-    applyRating(states[card], static_cast<Rating>(answer.kind), now);
+  if (!answer.isRating()) {
+    applyAction(card, static_cast<CardAction>(answer.kind), now);
     return;
   }
-  const auto how = static_cast<SetAside>(answer.kind);
-  const bool wholeNote = how == SetAside::BuryNote || how == SetAside::SuspendNote;
-  const bool bury = how == SetAside::BuryCard || how == SetAside::BuryNote;
+  applyRating(states[card], static_cast<Rating>(answer.kind), now);
+  lastCard = card;
+}
+
+void StudyQueue::applyAction(const uint32_t card, const CardAction action, const uint32_t now) {
   const uint32_t tomorrow = dayOf(now) + 1;
-  for (uint32_t i = 0; i < cardCount; i++) {
-    CardState& state = states[i];
-    if (i != card && !(wholeNote && state.note == states[card].note)) continue;
-    if (state.phase == Phase::Done) continue;
-    if (!bury) {
-      state.phase = Phase::Done;
-      continue;
-    }
+  const auto bury = [tomorrow](CardState& state) {
+    if (state.phase == Phase::Done) return;
     // Also for a card in its learning steps: it comes back when the day starts.
     state.dueDay = state.phase == Phase::Waiting ? std::max(state.dueDay, tomorrow) : tomorrow;
     state.phase = Phase::Waiting;
+  };
+  const auto wholeNote = [this, card](const auto& change) {
+    for (uint32_t i = 0; i < cardCount; i++) {
+      if (states[i].note == states[card].note) change(states[i]);
+    }
+  };
+  switch (action) {
+    case CardAction::BuryCard:
+      bury(states[card]);
+      break;
+    case CardAction::BuryNote:
+      wholeNote(bury);
+      break;
+    case CardAction::SuspendCard:
+      states[card].phase = Phase::Done;
+      break;
+    case CardAction::SuspendNote:
+      wholeNote([](CardState& state) { state.phase = Phase::Done; });
+      break;
+    case CardAction::FlagCard:
+    case CardAction::UnflagCard:
+      states[card].flagged = action == CardAction::FlagCard;
+      break;
+    case CardAction::MarkNote:
+    case CardAction::UnmarkNote:
+      wholeNote([action](CardState& state) { state.marked = action == CardAction::MarkNote; });
+      break;
   }
 }
 
@@ -286,9 +310,9 @@ bool StudyQueue::answer(const uint32_t card, const Rating rating, const int64_t 
   return save(card, {states[card].cardId, nowMs, file->header().setId, takenMs, static_cast<uint8_t>(rating)});
 }
 
-bool StudyQueue::setAside(const uint32_t card, const SetAside how, const int64_t nowMs) {
+bool StudyQueue::act(const uint32_t card, const CardAction action, const int64_t nowMs) {
   if (card >= cardCount) return false;
-  return save(card, {states[card].cardId, nowMs, file->header().setId, 0, static_cast<uint8_t>(how)});
+  return save(card, {states[card].cardId, nowMs, file->header().setId, 0, static_cast<uint8_t>(action)});
 }
 
 bool StudyQueue::save(const uint32_t card, const Answer& given) {

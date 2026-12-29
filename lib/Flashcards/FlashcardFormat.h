@@ -27,9 +27,18 @@ inline constexpr uint32_t SECONDS_PER_DAY = 86400;
 enum class Rating : uint8_t { Again = 1, Hard = 2, Good = 3, Easy = 4 };
 inline constexpr size_t RATING_COUNT = 4;
 
-// Puts a card, or every card of its note, out of the way: until the next study
-// day, or until it is unsuspended in Anki.
-enum class SetAside : uint8_t { BuryCard = 6, BuryNote = 7, SuspendCard = 8, SuspendNote = 9 };
+// What can be done with a card besides rating it. Burying lasts until the next
+// study day, suspending until it is taken back in Anki.
+enum class CardAction : uint8_t {
+  BuryCard = 6,
+  BuryNote = 7,
+  SuspendCard = 8,
+  SuspendNote = 9,
+  FlagCard = 10,
+  UnflagCard = 11,
+  MarkNote = 12,
+  UnmarkNote = 13,
+};
 
 enum class CardKind : uint8_t { New = 0, Learning = 1, Review = 2, Relearning = 3 };
 
@@ -43,6 +52,10 @@ enum CardFlags : uint8_t {
   CARD_HINT_ON_REQUEST = 1 << 0,
   // The answer replaces the question instead of going below it.
   CARD_ANSWER_REPLACES_QUESTION = 1 << 1,
+  // Has a flag, of any color, in Anki.
+  CARD_FLAGGED = 1 << 2,
+  // The note has Anki's "marked" tag.
+  CARD_MARKED = 1 << 3,
 };
 
 #pragma pack(push, 1)
@@ -118,7 +131,7 @@ struct AnswerRecord {
   int64_t answeredAtMs;
   uint32_t setId;
   uint32_t takenMs;
-  uint8_t kind;  // a Rating, a SetAside, ANSWER_UNDO or ANSWER_SENDING
+  uint8_t kind;  // a Rating, a CardAction, ANSWER_UNDO or ANSWER_SENDING
   uint8_t reserved[3];
   uint32_t crc32;  // of the bytes before it
 };

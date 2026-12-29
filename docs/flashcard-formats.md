@@ -91,6 +91,8 @@ Flags:
   `hintShown` bytes may be shown before the card is answered.
 - `2`: the answer replaces the question. Without it, the answer goes below the
   question.
+- `4`: the card has a flag, of any color, in Anki.
+- `8`: the note has Anki's `marked` tag.
 
 The question, the answer and the hint follow each other from `textOffset`.
 
@@ -140,7 +142,7 @@ is in place, because until then the log is what marks cards as answered.
 | 8 | answeredAtMs | `i64` | Unix milliseconds |
 | 16 | setId | `u32` | the card file the answer was given on |
 | 20 | takenMs | `u32` | time from question to answer |
-| 24 | kind | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo, 5 sending, 6 bury card, 7 bury note, 8 suspend card, 9 suspend note |
+| 24 | kind | `u8` | 1 Again, 2 Hard, 3 Good, 4 Easy, 0 undo, 5 sending, 6 bury card, 7 bury note, 8 suspend card, 9 suspend note, 10 flag card, 11 unflag card, 12 mark note, 13 unmark note |
 | 25 | reserved | 3 bytes | |
 | 28 | crc32 | `u32` | checksum of the 28 bytes before it |
 
@@ -150,8 +152,9 @@ is in place, because until then the log is what marks cards as answered.
   checksum zero. An upload can arrive although its reply is lost, so an answer
   before this record can no longer be undone. Both sides ignore an undo of it.
 - **Bury** hides the card, or every card of its note, until the next study day.
-  **Suspend** hides it until it is unsuspended in Anki. `takenMs` is zero. They
-  are undone like an answer. Applying one twice does nothing, but if a reply was
+  **Suspend** hides it until it is unsuspended in Anki. **Flag** gives the card
+  Anki's red flag, and **mark** adds the `marked` tag to its note. For all of
+  these `takenMs` is zero. They are undone like an answer. Applying one twice does nothing, but if a reply was
   lost and the card was unsuspended in Anki since, the next sync suspends it again.
 - **Damaged records**, whose checksum does not match, are skipped.
 - **A damaged header**, whose magic is wrong, does not make the records useless.

@@ -36,7 +36,7 @@ class FlashcardStudyActivity final : public Activity {
   void showWholeHint();
   void rate(flashcards::Rating rating);
   void openMenu();
-  void setAside(flashcards::SetAside how);
+  void act(flashcards::CardAction action);
   // Shows the next card, or says that the last action was not saved.
   void goOn(bool saved);
   void undo();
@@ -51,7 +51,7 @@ class FlashcardStudyActivity final : public Activity {
   FlashcardSession& session;
   const uint16_t deck;
   std::string deckName;
-  char counts[32] = {};
+  std::string status;  // what is left in the deck, after the card's flag and mark
   Side side = Side::Finished;
   uint32_t card = flashcards::NO_CARD;
   flashcards::CardRecord record{};

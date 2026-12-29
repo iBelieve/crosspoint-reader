@@ -185,7 +185,7 @@ bool AnswerLog::read(const uint32_t setId, AnswerList& out) {
     }
     for (size_t i = 0; i < batch; i++) {
       const AnswerRecord& record = chunk[i];
-      if (record.crc32 != recordCrc(record) || record.kind > static_cast<uint8_t>(SetAside::SuspendNote)) {
+      if (record.crc32 != recordCrc(record) || record.kind > static_cast<uint8_t>(CardAction::UnmarkNote)) {
         out.damaged++;
         continue;
       }
