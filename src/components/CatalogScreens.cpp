@@ -47,11 +47,14 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
     // handler owns its action) renders the same as the resting state.
     header.leadingStyles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
   }
-  // fui::header skips a button that has no icon or no action.
-  header.trailingIcon = trailing.icon;
-  header.trailingAction = trailing.action;
-  header.trailingAdjacentIcon = adjacent.icon;
-  header.trailingAdjacentAction = adjacent.action;
+  // Where button hints are drawn, a hint names the key for the same action.
+  if (BaseTheme::buttonHintsHidden()) {
+    // fui::header skips a button that has no icon or no action.
+    header.trailingIcon = trailing.icon;
+    header.trailingAction = trailing.action;
+    header.trailingAdjacentIcon = adjacent.icon;
+    header.trailingAdjacentAction = adjacent.action;
+  }
   header.titleText = theme.titleText;
   header.titleText.align = theme.headerTitleAlign;
   header.styles = theme.popup;
@@ -106,7 +109,8 @@ void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, cons
   const int16_t gap = theme.spaceMd;
   const bool showBytes = total == 0;
   const int16_t progressH = showBytes ? lh : 16;
-  const bool withCancel = cancelAction != fui::NO_ACTION;
+  // Where button hints are drawn, the Back key's hint already says Cancel.
+  const bool withCancel = cancelAction != fui::NO_ACTION && BaseTheme::buttonHintsHidden();
   const int16_t btnH = withCancel ? theme.rowHeight : 0;
   // The item title gets two padded lines: long book titles wrap once and then
   // truncate, instead of running edge-to-edge in a single clipped line.

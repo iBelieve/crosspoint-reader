@@ -10,7 +10,9 @@ class GfxRenderer;
 // library and the details screen; the centered message blocks and the
 // download-progress screen are for the catalogs.
 
-// An icon button at the right edge of the header; not drawn without an action.
+// An icon button at the right edge of the header. Not drawn without an action,
+// or on boards that draw button hints: keys cannot select it, so each screen
+// gives them another way to the same action.
 struct CatalogHeaderButton {
   freeink::ui::BitmapRef icon{};
   freeink::ui::ActionId action = freeink::ui::NO_ACTION;
@@ -35,7 +37,8 @@ struct CatalogLine {
 void catalogCenteredBlock(UiAppHost::UiScreen& screen, std::initializer_list<CatalogLine> lines);
 
 // Centered download screen: heading, item title, download progress and, when
-// cancelAction is a real action, a Cancel button. A progress bar is shown when
-// the total is known (total > 0), otherwise a running byte count.
+// cancelAction is a real action and the board draws no button hints, a Cancel
+// button. A progress bar is shown when the total is known (total > 0),
+// otherwise a running byte count.
 void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, size_t progress, size_t total,
                            freeink::ui::ActionId cancelAction = freeink::ui::NO_ACTION);

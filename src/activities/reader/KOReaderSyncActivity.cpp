@@ -521,6 +521,9 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     screen.target().text(screen.takeTop(lineH, screen.theme().spaceSm), tr(STR_NO_REMOTE_MSG), centeredBold);
     screen.target().text(screen.takeTop(lineH, screen.theme().spaceMd), tr(STR_UPLOAD_PROMPT), centered);
 
+    // Where button hints are drawn, the Confirm key's hint already says Upload.
+    if (!BaseTheme::buttonHintsHidden()) return;
+
     // Single themed action row anchored to the bottom, matching the lists used
     // everywhere else (inherits the theme's row radius + selection style).
     fui::ListItem action;
