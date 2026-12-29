@@ -94,6 +94,8 @@ class MappedInputManager {
   // One-shot threshold event while the button is down; consumes its release.
   bool wasLongPressed(Button button, unsigned long thresholdMs) const;
   bool consumeSuppressedRelease() const;
+  // Only for a button that is down: otherwise a later press is lost.
+  void suppressNextRelease(Button button) const;
   bool isPressed(Button button) const;
   bool hasTouch() const { return gpio.hasTouch(); }
   // Ownership changed: queued touches must not activate the incoming screen.
@@ -171,6 +173,8 @@ class MappedInputManager {
                               const char* up, const char* down) const;
   // Raw front button indices from left to right on the device.
   static std::array<uint8_t, 4> frontButtonsInPhysicalOrder();
+  // What the front buttons are set to (Back, Confirm, Left or Right), from left to right on the device.
+  std::array<Button, 4> frontRolesInPhysicalOrder() const;
   // Returns the raw front button index that was pressed this frame (or -1 if none).
   int getPressedFrontButton() const;
 
@@ -202,7 +206,6 @@ class MappedInputManager {
   bool wasPowerConfirmClick() const;
 #endif
   void rememberTouchHeldTime() const;
-  void suppressNextRelease(Button button) const;
 
   mutable RemoteButtonInput remoteInput;
 #if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT

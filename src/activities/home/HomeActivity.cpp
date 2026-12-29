@@ -31,6 +31,9 @@
 
 int HomeActivity::getMenuItemCount() const {
   int count = 3;  // Library, File transfer, Settings
+#if CROSSPOINT_FLASHCARDS
+  ++count;
+#endif
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -357,6 +360,11 @@ void HomeActivity::loop() {
       case HomeMenuItem::LIBRARY:
         onLibraryOpen();
         break;
+#if CROSSPOINT_FLASHCARDS
+      case HomeMenuItem::FLASHCARDS:
+        activityManager.goToFlashcards();
+        break;
+#endif
       case HomeMenuItem::OPDS_BROWSER:
         onOpdsBrowserOpen();
         break;
@@ -584,6 +592,11 @@ void HomeActivity::render(RenderLock&&) {
     menuItems.insert(menuItems.begin() + 1, tr(STR_OPDS_BROWSER));
     menuIcons.insert(menuIcons.begin() + 1, Book);
   }
+
+#if CROSSPOINT_FLASHCARDS
+  menuItems.insert(menuItems.begin() + 1, tr(STR_FLASHCARDS));
+  menuIcons.insert(menuIcons.begin() + 1, Flashcards);
+#endif
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
     // Insert Continue Reading at the top if enabled in theme

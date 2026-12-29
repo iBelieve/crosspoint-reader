@@ -145,9 +145,10 @@ void RoundedRaffTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int butt
   (void)rowIcon;
   const int sidePadding = RoundedRaffMetrics::values.contentSidePadding;
   const int rowX = rect.x + sidePadding;
-  const int rowHeight = getMenuRowHeight(renderer);  // shared with HomeActivity's touch grid
   const int rowGap = kSelectableRowGap;
-  const int rowStep = rowHeight + rowGap;
+  // The normal height is shared with HomeActivity's touch grid.
+  const int rowStep = menuRowStep(renderer, rect.y, buttonCount, getMenuRowHeight(renderer) + rowGap);
+  const int rowHeight = rowStep - rowGap;
   const int pageItems = std::max(1, rect.height / rowStep);
   const int safeSelectedIndex = std::max(0, selectedIndex);
   const int pageStartIndex = (safeSelectedIndex / pageItems) * pageItems;

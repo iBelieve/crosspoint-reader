@@ -366,6 +366,13 @@
       }
 
       showWebToast('Settings saved successfully!', false);
+      if (changes.flashcardsUrl) {
+        // A new address clears the token, so show whether there still is one.
+        await loadSettings();
+        if (!findSetting('flashcardsToken').hasPassword) {
+          showWebToast('Saved. Enter the flashcards access token too.', false);
+        }
+      }
       btn.textContent = 'Save Settings';
       return true;
     } catch (e) {

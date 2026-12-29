@@ -42,6 +42,10 @@ class HomeActivity final : public Activity {
     int i = 0;
     if (item == HomeMenuItem::LIBRARY) return i;
     ++i;
+#if CROSSPOINT_FLASHCARDS
+    if (item == HomeMenuItem::FLASHCARDS) return i;
+    ++i;
+#endif
     if (showOpds && item == HomeMenuItem::OPDS_BROWSER) return i;
     if (showOpds) ++i;
     // File Transfer also opens the OPDS browser, so it returns there when Home has no OPDS item.
@@ -55,6 +59,9 @@ class HomeActivity final : public Activity {
   static HomeMenuItem indexToMenuItem(int idx, bool showOpds) {
     int i = 0;
     if (idx == i++) return HomeMenuItem::LIBRARY;
+#if CROSSPOINT_FLASHCARDS
+    if (idx == i++) return HomeMenuItem::FLASHCARDS;
+#endif
     if (showOpds && idx == i++) return HomeMenuItem::OPDS_BROWSER;
     if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
