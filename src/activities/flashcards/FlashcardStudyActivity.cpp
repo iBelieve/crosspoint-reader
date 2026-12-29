@@ -201,24 +201,25 @@ void FlashcardStudyActivity::showWholeHint() {
 
 void FlashcardStudyActivity::showAnswer() {
   RenderLock lock;
-  std::string html;
-  size_t firstPage = 0;
+  std::string above;
   if (!(record.flags & flashcards::CARD_ANSWER_REPLACES_QUESTION)) {
-    if (!questionHtml(false, html)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
-    html += "<hr/>";
-    // After a question longer than a page, open where the answer starts.
-    if (pages.size() > 1) {
-      if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-      if (!pages.empty()) firstPage = pages.size() - 1;
-    }
+    if (!questionHtml(false, above)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+    above += "<hr/>";
   }
   flashcards::CardText text;
   if (!session.cards.readAnswer(record, text)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+  std::string html = above;
   html += "<p>";
   html += text.view();
   html += "</p>";
   if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-  if (firstPage < pages.size()) page = firstPage;
+  if (pages.size() > 1 && !above.empty()) {
+    // Open where the answer starts: one word after the question lands on that page.
+    if (!layOut(above + "<p>x</p>")) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
+    const size_t firstPage = pages.empty() ? 0 : pages.size() - 1;
+    if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
+    if (firstPage < pages.size()) page = firstPage;
+  }
   problem = nullptr;
   side = Side::Answer;
   seen = false;

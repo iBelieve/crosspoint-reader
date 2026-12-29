@@ -100,8 +100,9 @@ Flags:
 The question, the answer and the hint follow each other from `textOffset`.
 
 - **Question and answer** are text with only `<b>`, `<i>` and `<sup>` tags,
-  closed and correctly nested, and `<br/>`. `&`, `<` and `>` in the text are
-  written as `&amp;`, `&lt;` and `&gt;`.
+  closed and correctly nested, and `<br/>`. The reader puts each in a `<p>`, so
+  `</p><p>` starts a new paragraph, with half a line of space above it. `&`,
+  `<` and `>` in the text are written as `&amp;`, `&lt;` and `&gt;`.
 - **The hint** is plain text without tags or escapes. A line break is `\n`.
   `hintShown` never splits a character.
 
