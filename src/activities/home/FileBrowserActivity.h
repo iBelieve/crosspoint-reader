@@ -62,7 +62,7 @@ class FileBrowserActivity final : public UiListActivity {
   bool handleCustomInput() override;
   bool handleButtons() override;
   // Header shows the current folder name (battery indicator via GUI.drawHeader);
-  // footer labels depend on path depth and picker mode.
+  // footer labels depend on the picker mode.
   void drawChrome() override;
   void drawFooter() override;
   void activateSelected();
