@@ -33,6 +33,16 @@ bool writeHeader(HalFile& file) {
   return file.seekSet(0) && file.write(&header, sizeof(header)) == sizeof(header);
 }
 
+// The folder is missing on a new SD card, and opening a file does not create it.
+bool makeFolder(const char* path) {
+  const char* const end = strrchr(path, '/');
+  char folder[64];
+  if (!end || end == path || static_cast<size_t>(end - path) >= sizeof(folder)) return false;
+  memcpy(folder, path, end - path);
+  folder[end - path] = '\0';
+  return Storage.ensureDirectoryExists(folder);
+}
+
 // Leaves `file` ready for the next record and returns its offset, or 0 on failure.
 uint64_t prepareForAppend(HalFile& file) {
   const uint64_t size = file.fileSize64();
@@ -55,6 +65,7 @@ uint64_t prepareForAppend(HalFile& file) {
 // from a card that cannot be read, and then answered cards would come back.
 HalFile AnswerLog::open() {
   HalFile file = Storage.open(path, O_RDWR | O_CREAT);
+  if (!file && makeFolder(path)) file = Storage.open(path, O_RDWR | O_CREAT);
   if (!file) {
     LOG_ERR("ANSWERS", "cannot open %s", path);
     return file;

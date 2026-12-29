@@ -119,6 +119,27 @@ TEST_F(StudyQueueTest, ContinuesALearningCardAtItsStep) {
   EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);  // it was on the last step
 }
 
+// Anki stores no steps left when FSRS goes on after the last one.
+TEST_F(StudyQueueTest, HardAfterTheLastStepRepeatsIt) {
+  CardRecord& card = built.addCard(1, built.addDeck("A"), CardKind::Learning);
+  card.dueAt = NOON;
+  card.stepsLeft = 0;
+  card.next[1] = -600;
+  start();
+  ASSERT_TRUE(give(0, Rating::Hard, NOON));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+}
+
+TEST_F(StudyQueueTest, LimitsForTodayEndWithTheFirstDay) {
+  const uint16_t deck = built.addDeck("A", NO_DECK, 1, 100);
+  built.decks[0].newFirstDay = 3;
+  for (int64_t id = 1; id <= 5; id++) built.addCard(id, deck, CardKind::New);
+  start();
+  expectCounts(NOON, 3, 0, 0);
+  expectCounts(NOON + DAY, 1, 0, 0);
+}
+
 TEST_F(StudyQueueTest, LearningCardsComeBackOnTimeOrEarlyWhenNothingElseIsLeft) {
   const uint16_t deck = built.addDeck("A");
   built.addCard(1, deck, CardKind::New);

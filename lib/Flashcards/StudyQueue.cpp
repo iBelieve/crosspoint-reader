@@ -101,15 +101,18 @@ bool StudyQueue::isIn(uint16_t deck, const uint16_t root) const {
 }
 
 // As in Anki, a deck's limits apply when studying it or a deck above it.
-bool StudyQueue::withinLimits(const CardState& state, const uint16_t root, const DailyTally* tally) const {
+bool StudyQueue::withinLimits(const CardState& state, const uint16_t root, const DailyTally* tally,
+                              const uint32_t today) const {
   const bool newIgnoresReviews = (file->header().flags & FILE_NEW_IGNORES_REVIEW_LIMIT) != 0;
   for (uint16_t deck = state.deck; deck != NO_DECK; deck = file->deck(deck).parent) {
     const DeckRecord& record = file->deck(deck);
     const DailyTally& used = tally[deck];
-    if (isNew(state) && used.newCards >= record.newPerDay) return false;
+    const uint16_t newLimit = today == 0 ? record.newFirstDay : record.newPerDay;
+    const uint16_t reviewLimit = today == 0 ? record.reviewsFirstDay : record.reviewsPerDay;
+    if (isNew(state) && used.newCards >= newLimit) return false;
     if (newIgnoresReviews) {
-      if (!isNew(state) && used.reviews >= record.reviewsPerDay) return false;
-    } else if (static_cast<uint32_t>(used.newCards) + used.reviews >= record.reviewsPerDay) {
+      if (!isNew(state) && used.reviews >= reviewLimit) return false;
+    } else if (static_cast<uint32_t>(used.newCards) + used.reviews >= reviewLimit) {
       return false;
     }
     if (deck == root) break;
@@ -140,7 +143,7 @@ StudyQueue::Survey StudyQueue::survey(const uint16_t deck, const uint32_t now) {
         if (i != lastCard && (result.otherThanLast == NO_CARD || state.dueAt < states[result.otherThanLast].dueAt)) {
           result.otherThanLast = i;
         }
-      } else if (state.dueDay <= today && withinLimits(state, deck, scratch.get())) {
+      } else if (state.dueDay <= today && withinLimits(state, deck, scratch.get(), today)) {
         addToTally(state, scratch.get());
         (fresh ? result.counts.newCards : result.counts.reviews)++;
         result.waiting = std::min(result.waiting, i);
@@ -200,6 +203,8 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
       if (count > 0) delay = steps[0];
       break;
     case Rating::Hard:
+      // Anki can go on after the last step; Hard then repeats that one.
+      if (step > 0 && step >= count) step = count > 0 ? count - 1 : 0;
       // Anki's rule: the first step's Hard delay lies between the first two steps.
       if (step == 0 && count > 1) {
         delay = (static_cast<uint64_t>(steps[0]) + steps[1]) / 2;

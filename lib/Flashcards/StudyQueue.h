@@ -102,7 +102,7 @@ class StudyQueue {
   uint32_t findCard(int64_t cardId) const;
   uint32_t dayOf(uint32_t now) const;
   bool isIn(uint16_t deck, uint16_t root) const;
-  bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally) const;
+  bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally, uint32_t today) const;
   void addToTally(const CardState& state, DailyTally* tally) const;
 
   static bool isNew(const CardState& state) { return state.kind == CardKind::New && !state.answered; }

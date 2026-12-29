@@ -44,7 +44,7 @@ nothing between them.
 | 41 | flags | `u8` | 1: new cards do not count towards the review limit |
 | 42 | reserved | 22 bytes | |
 
-### Deck record, 64 bytes
+### Deck record, 68 bytes
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
@@ -53,11 +53,13 @@ nothing between them.
 | 6 | parent | `u16` | index of the parent deck, always an earlier one, or `0xFFFF` |
 | 8 | newPerDay | `u16` | daily limit for new cards |
 | 10 | reviewsPerDay | `u16` | daily limit for reviews |
-| 12 | learnStepCount | `u8` | at most 6 |
-| 13 | relearnStepCount | `u8` | at most 6 |
-| 14 | reserved | `u16` | |
-| 16 | learnSteps | `u32[6]` | seconds |
-| 40 | relearnSteps | `u32[6]` | seconds |
+| 12 | newFirstDay | `u16` | limit for new cards on the first day, which Anki can set apart |
+| 14 | reviewsFirstDay | `u16` | limit for reviews on the first day |
+| 16 | learnStepCount | `u8` | at most 6 |
+| 17 | relearnStepCount | `u8` | at most 6 |
+| 18 | reserved | `u16` | |
+| 20 | learnSteps | `u32[6]` | seconds |
+| 44 | relearnSteps | `u32[6]` | seconds |
 
 Deck names are the last part of Anki's name: `Verses`, not `Bible::Verses`.
 

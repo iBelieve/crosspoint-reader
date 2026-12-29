@@ -67,13 +67,15 @@ struct DeckRecord {
   uint16_t parent;  // always an earlier deck, or NO_DECK
   uint16_t newPerDay;
   uint16_t reviewsPerDay;
+  uint16_t newFirstDay;  // Anki can change the limits for today only
+  uint16_t reviewsFirstDay;
   uint8_t learnStepCount;
   uint8_t relearnStepCount;
   uint16_t reserved;
   uint32_t learnSteps[MAX_STEPS];  // seconds
   uint32_t relearnSteps[MAX_STEPS];
 };
-static_assert(sizeof(DeckRecord) == 64);
+static_assert(sizeof(DeckRecord) == 68);
 
 struct CardRecord {
   int64_t cardId;

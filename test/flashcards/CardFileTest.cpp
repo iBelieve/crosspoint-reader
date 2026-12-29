@@ -54,6 +54,9 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   EXPECT_EQ(text.view(), "Verses");
   EXPECT_EQ(file.deck(1).parent, 0);
   EXPECT_EQ(file.deck(1).newPerDay, 2);
+  EXPECT_EQ(file.deck(1).reviewsPerDay, 100);
+  EXPECT_EQ(file.deck(1).newFirstDay, 5);
+  EXPECT_EQ(file.deck(1).reviewsFirstDay, 150);
   EXPECT_EQ(file.deck(1).learnSteps[1], 600u);
   EXPECT_EQ(file.deck(1).relearnStepCount, 1);
 

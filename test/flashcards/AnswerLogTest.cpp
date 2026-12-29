@@ -45,6 +45,13 @@ TEST_F(AnswerLogTest, MissingLogIsEmpty) {
   EXPECT_TRUE(log.clear(SET));
 }
 
+TEST_F(AnswerLogTest, WorksOnANewSdCard) {
+  fake::folders.clear();
+  EXPECT_EQ(cardIds(), Ids{});
+  fake::folders.clear();
+  EXPECT_TRUE(log.append(answerAt(1, 1000)));
+}
+
 TEST_F(AnswerLogTest, KeepsAnswersInOrder) {
   ASSERT_TRUE(log.append(answerAt(1, 1000, Rating::Again)));
   ASSERT_TRUE(log.append(answerAt(2, 2000, Rating::Easy)));

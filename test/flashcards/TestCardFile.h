@@ -35,6 +35,8 @@ struct TestCardFile {
     deck.parent = parent;
     deck.newPerDay = newPerDay;
     deck.reviewsPerDay = reviewsPerDay;
+    deck.newFirstDay = newPerDay;
+    deck.reviewsFirstDay = reviewsPerDay;
     deck.learnStepCount = 2;
     deck.learnSteps[0] = 60;
     deck.learnSteps[1] = 600;

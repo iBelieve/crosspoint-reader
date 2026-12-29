@@ -7,6 +7,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ inline constexpr int O_CREAT = 2;
 namespace fake {
 using Bytes = std::vector<uint8_t>;
 inline std::map<std::string, std::shared_ptr<Bytes>> files;
+inline std::set<std::string> folders;
 inline int failReadAfter = -1;    // reads that still succeed, or -1
 inline int64_t writeBudget = -1;  // bytes that still reach the card, or -1
 inline bool failTruncate = false;
@@ -25,6 +27,7 @@ inline bool failLookup = false;  // an unreadable directory: no file is found
 
 inline void reset() {
   files.clear();
+  folders = {"/flashcards"};
   failReadAfter = -1;
   writeBudget = -1;
   failTruncate = false;
@@ -86,8 +89,15 @@ class HalStorage {
   }
   bool exists(const char* path) const { return !fake::failLookup && fake::files.contains(path); }
   bool remove(const char* path) { return fake::files.erase(path) != 0; }
+  bool ensureDirectoryExists(const char* path) {
+    if (fake::failLookup) return false;
+    fake::folders.insert(path);
+    return true;
+  }
   HalFile open(const char* path, const int flags) {
     if (fake::failLookup) return HalFile();
+    const std::string name(path);
+    if (!fake::folders.contains(name.substr(0, name.rfind('/')))) return HalFile();
     if (!exists(path) && (flags & O_CREAT)) fake::files[path] = std::make_shared<fake::Bytes>();
     HalFile file;
     if (exists(path)) file.bytes = fake::files[path];
