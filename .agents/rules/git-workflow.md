@@ -128,7 +128,8 @@ root.
     - a new workflow trigger, permission, or use of a secret, or a change to a
       workflow job or `.github/scripts/` file that uses a secret or write
       permission, other than adding release boards. Look for these before
-      pushing the branch, because PR workflows run with the fork's secrets;
+      pushing the branch, and if you find one, ask the owner before you push:
+      PR workflows run with the fork's secrets as soon as the PR opens;
     - a finding you cannot fix, or a check you cannot pass without weakening it.
 - **Undoing a sync:** prefer a fix on `develop`. If you revert the merge commit,
   git still counts its upstream commits as merged, so the next sync PR must
