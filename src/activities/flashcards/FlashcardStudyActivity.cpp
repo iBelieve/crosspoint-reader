@@ -265,7 +265,7 @@ void FlashcardStudyActivity::openMenu() {
       CardAction::SuspendNote,
   };
   RenderLock lock;
-  seen = false;  // until the card is drawn again without the menu
+  seen = false;
   menu.show(StrId::STR_FLASHCARDS_CARD_MENU, labels, static_cast<int>(std::size(labels)), 0,
             [this, actions](const int index) { act(actions[index]); });
   requestUpdate();
@@ -304,19 +304,10 @@ bool FlashcardStudyActivity::turnPage(const int step) {
 void FlashcardStudyActivity::prepareForSleep() { APP_STATE.flashcardDeck = deck; }
 
 void FlashcardStudyActivity::loop() {
-  if (menu.isActive()) {
-    menu.handleInput(mappedInput, [this] { requestUpdate(); });
-    return;
-  }
-  if (mappedInput.wasLongPressed(Button::Back, HOLD_MS)) {
+  if (!menu.isActive() && mappedInput.wasLongPressed(Button::Back, HOLD_MS)) {
     finish();
     return;
   }
-  // Also for a card that cannot be shown, so that it does not block its deck.
-  if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
-  // The side buttons, left and right. They turn the pages of a long text first.
-  const bool sideLeft = mappedInput.wasReleased(Button::Up);
-  const bool sideRight = mappedInput.wasReleased(Button::Down);
   if (!seen) {
     // A quick second press must not act on what is not on the screen yet, nor when it ends after that.
     for (const Button button : {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down}) {
@@ -324,6 +315,16 @@ void FlashcardStudyActivity::loop() {
     }
     return;
   }
+  if (menu.isActive()) {
+    menu.handleInput(mappedInput, [this] { requestUpdate(); });
+    if (!menu.isActive()) seen = false;  // until the card is drawn again without the menu
+    return;
+  }
+  // Also for a card that cannot be shown, so that it does not block its deck.
+  if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
+  // The side buttons, left and right. They turn the pages of a long text first.
+  const bool sideLeft = mappedInput.wasReleased(Button::Up);
+  const bool sideRight = mappedInput.wasReleased(Button::Down);
   if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
 
   if (side == Side::Answer) {
@@ -422,7 +423,10 @@ void FlashcardStudyActivity::render(RenderLock&&) {
     pages[page]->render(renderer, font, area.x, area.y);
   }
 
-  if (menu.processRender(renderer, mappedInput)) return;
+  if (menu.processRender(renderer, mappedInput)) {
+    seen = true;
+    return;
+  }
 
   const char* undoLabel = session.queue.canUndo() ? tr(STR_FLASHCARDS_UNDO) : "";
   MappedInputManager::Labels labels;
