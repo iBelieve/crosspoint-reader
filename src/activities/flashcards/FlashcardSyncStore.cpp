@@ -30,11 +30,17 @@ bool FlashcardSyncStore::fromJson(JsonVariantConst doc) {
   return true;
 }
 
-void FlashcardSyncStore::setUrl(const std::string& typed) {
+bool FlashcardSyncStore::isUsableUrl(const std::string& typed) {
+  return typed.empty() || !flashcards::normalizeServiceUrl(typed, ALLOW_HTTP).empty();
+}
+
+bool FlashcardSyncStore::setUrl(const std::string& typed) {
+  if (!isUsableUrl(typed)) return false;
   std::string changed = flashcards::normalizeServiceUrl(typed, ALLOW_HTTP);
-  if (changed == url) return;
+  if (changed == url) return true;
   url = std::move(changed);
   token.clear();
+  return true;
 }
 
 void FlashcardSyncStore::setToken(const std::string& typed) { token = flashcards::normalizeToken(typed); }

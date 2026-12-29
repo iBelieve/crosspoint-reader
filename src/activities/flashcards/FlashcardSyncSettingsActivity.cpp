@@ -71,8 +71,9 @@ void FlashcardSyncSettingsActivity::activateIndex(const int index) {
     const auto& text = std::get<KeyboardResult>(result.data).text;
     {
       RenderLock lock;  // the rows show the stored strings
+      badUrl = false;
       if (isUrl) {
-        FLASHCARD_SYNC_STORE.setUrl(text);
+        badUrl = !FLASHCARD_SYNC_STORE.setUrl(text);
       } else {
         FLASHCARD_SYNC_STORE.setToken(text);
       }
@@ -86,7 +87,8 @@ void FlashcardSyncSettingsActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
   const int helpHeight = renderer.getLineHeight(SMALL_FONT_ID);
   const fui::Rect help = screen.takeBottom(static_cast<int16_t>(helpHeight), 10);
-  GUI.drawHelpText(renderer, Rect{help.x, help.y, help.width, helpHeight}, tr(STR_FLASHCARDS_WEB_HINT));
+  GUI.drawHelpText(renderer, Rect{help.x, help.y, help.width, helpHeight},
+                   badUrl ? tr(STR_FLASHCARDS_BAD_ADDRESS) : tr(STR_FLASHCARDS_WEB_HINT));
   fui::ListProps props = makeListProps();
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());

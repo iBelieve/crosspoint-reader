@@ -21,10 +21,12 @@ class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
   bool getSyncOnSleep() const { return syncOnSleep; }
   bool isSet() const { return !url.empty() && !token.empty(); }
 
-  // Anything that cannot be used is stored as empty.
+  // Empty turns sync off. False, and nothing changes, if the address cannot be used.
   // A new address also drops the token, so that nobody on the network can have it
   // sent to themselves by changing the address in the web settings.
-  void setUrl(const std::string& typed);
+  bool setUrl(const std::string& typed);
+  static bool isUsableUrl(const std::string& typed);
+  // A token that cannot be used is stored as empty.
   void setToken(const std::string& typed);
   void setSyncOnSleep(bool enabled) { syncOnSleep = enabled; }
 

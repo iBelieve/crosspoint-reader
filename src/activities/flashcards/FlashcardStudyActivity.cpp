@@ -273,6 +273,7 @@ bool FlashcardStudyActivity::turnPage(const int step) {
   const int target = static_cast<int>(page) + step;
   if (target < 0 || target >= static_cast<int>(pages.size())) return false;
   page = target;
+  answerSeen = false;
   requestUpdate();
   return true;
 }
@@ -290,13 +291,13 @@ void FlashcardStudyActivity::loop() {
   }
   // Also for a card that cannot be shown, so that it does not block its deck.
   if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
-  // The side buttons, left and right. Right shows the rest of a long text first.
+  // The side buttons, left and right. They turn the pages of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
-  if (sideRight && turnPage(1)) return;
+  if (side == Side::Answer && !answerSeen) return;  // a quick second press must not rate the card
+  if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
 
   if (side == Side::Answer) {
-    if (!answerSeen) return;  // a quick second press must not rate the card
     if (sideLeft) return rate(Rating::Again);
     if (sideRight) return rate(Rating::Good);
     // From Again to Easy by where the buttons are, also if they are remapped.
@@ -316,7 +317,6 @@ void FlashcardStudyActivity::loop() {
     return;
   }
   if (side == Side::Unreadable) return;
-  if (sideLeft && turnPage(-1)) return;
   if (sideLeft || sideRight || mappedInput.wasReleased(Button::Confirm)) return showAnswer();
   if (mappedInput.wasReleased(Button::Right) && hintHidden) showWholeHint();
 }

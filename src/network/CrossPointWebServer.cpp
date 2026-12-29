@@ -50,6 +50,9 @@
 #include "WifiCredentialStore.h"
 #include "WifiPowerSaveGuard.h"
 #include "activities/RenderLock.h"
+#if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSyncStore.h"
+#endif
 #include "html/FilesPageHtml.generated.h"
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
@@ -1604,6 +1607,13 @@ void CrossPointWebServer::handlePostSettings() {
   std::vector<DictionaryEntry> dictionaries;
   DictionaryRegistry::discover(dictionaries);
   const auto& settings = getSettingsList(&sdFontSystem.registry(), &dictionaries);
+
+#if CROSSPOINT_FLASHCARDS
+  if (doc["flashcardsUrl"].is<const char*>() && !FlashcardSyncStore::isUsableUrl(doc["flashcardsUrl"])) {
+    server->send(400, "text/plain", String(tr(STR_FLASHCARDS_SERVICE_ADDRESS)) + ": " + tr(STR_FLASHCARDS_BAD_ADDRESS));
+    return;
+  }
+#endif
 
   // Checked before any setting changes: the copy into a fixed buffer would silently cut a
   // long value, or one with an embedded NUL.
