@@ -3,80 +3,24 @@
 #include "FlashcardSyncActivity.h"
 
 #include <GfxRenderer.h>
-#include <HalClock.h>
-#include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <SecureHttpClient.h>
 #include <WiFi.h>
 
-#include <functional>
 #include <utility>
 
-#include "FlashcardSession.h"
-#include "FlashcardSyncStore.h"
-#include "IsrgRoots.h"
+#include "FlashcardSync.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "network/WifiPowerSaveGuard.h"
 
 using flashcards::SyncStatus;
 
 namespace {
 constexpr unsigned long BUTTON_READ_MS = 20;
-constexpr uint32_t CONNECT_TIMEOUT_MS = 15000;
-// The service syncs with Anki and replays the answers before it replies.
-constexpr uint32_t REPLY_TIMEOUT_MS = 120000;
-
-class HttpCardService final : public flashcards::CardService {
- public:
-  explicit HttpCardService(std::function<bool()> cancelled) : cancelled(std::move(cancelled)) {
-    http.setCACert(ISRG_ROOTS);
-    http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
-  }
-
-  int sendAnswers(const uint8_t* log, const size_t bytes) override {
-    if (!begin("/api/v1/answers")) return 0;
-    http.addHeader("Content-Type", "application/octet-stream");
-    return complete(http.sendRequest("POST", log, bytes, [](const uint8_t*, size_t) { return true; }, cancelled));
-  }
-
-  int fetchCards(const char* path, bool& saved) override {
-    HalFile file;
-    saved = Storage.ensureDirectoryExists("/flashcards") && Storage.openFileForWrite("CARDS", path, file);
-    if (!saved) return 0;
-    int status = 0;
-    if (begin("/api/v1/cards")) {
-      status = complete(http.GET(
-          [&](const uint8_t* data, const size_t len) {
-            // The body of an error reply is not a card file.
-            if (http.getStatus() == 200) saved = file.write(data, len) == len;
-            return saved;
-          },
-          cancelled));
-    }
-    if (!file.close()) saved = false;
-    return status;
-  }
-
- private:
-  bool begin(const char* call) {
-    if (!http.begin(FLASHCARD_SYNC_STORE.getUrl() + call)) return false;
-    http.setTimeout(CONNECT_TIMEOUT_MS);
-    if (!http.connect(cancelled)) return false;
-    http.setTimeout(REPLY_TIMEOUT_MS);
-    http.addHeader("Authorization", "Bearer " + FLASHCARD_SYNC_STORE.getToken());
-    return true;
-  }
-  int complete(const int status) { return status > 0 && http.responseComplete() ? status : 0; }
-
-  std::function<bool()> cancelled;
-  freeink::SecureHttpClient http;
-};
 
 StrId messageFor(const SyncStatus status) {
   switch (status) {
@@ -129,20 +73,16 @@ void FlashcardSyncActivity::onExit() {
 }
 
 void FlashcardSyncActivity::sync() {
-  WifiPowerSaveGuard fullSpeed;
-  // Answers carry the time from this clock, and certificates are checked against it.
-  if (!halClock.syncFromNTP()) LOG_ERR("CARDS", "Clock not set from the network");
   // The calls block, so the button has to be read from inside them.
   bool cancelled = false;
   unsigned long readAt = millis();
-  HttpCardService service([this, &cancelled, &readAt] {
+  status = flashcardSync::run([this, &cancelled, &readAt] {
     if (cancelled || millis() - readAt < BUTTON_READ_MS) return cancelled;
     readAt = millis();
     mappedInput.update();
     cancelled = mappedInput.isPressed(MappedInputManager::Button::Back);
     return cancelled;
   });
-  status = flashcards::syncCards(service, FlashcardSession::PATHS);
 }
 
 void FlashcardSyncActivity::loop() {

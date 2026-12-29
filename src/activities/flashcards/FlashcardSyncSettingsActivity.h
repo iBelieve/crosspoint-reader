@@ -4,8 +4,8 @@
 
 #include "activities/UiListActivity.h"
 
-// Where to sync flashcards. The web settings page has the same two settings,
-// which is the easier way to enter the token.
+// Where to sync flashcards. The web settings page also has the address and
+// the token, and is the easier way to enter them.
 class FlashcardSyncSettingsActivity final : public UiListActivity {
  public:
   FlashcardSyncSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -21,5 +21,5 @@ class FlashcardSyncSettingsActivity final : public UiListActivity {
 
   void updateRows();  // hold the RenderLock: the rows point at the stored strings
 
-  std::array<freeink::ui::ListItem, 2> items;
+  std::array<freeink::ui::ListItem, 3> items;
 };

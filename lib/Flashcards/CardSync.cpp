@@ -93,6 +93,19 @@ std::string normalizeToken(const std::string_view typed) {
   return isPrintable(token) ? std::string(token) : std::string();
 }
 
+SyncNeed syncNeed(const SyncPaths& paths, const uint32_t now) {
+  if (HalFile log; Storage.exists(paths.answers) && Storage.openFileForRead("CARDS", paths.answers, log)) {
+    const bool hasRecords = log.fileSize64() >= sizeof(AnswerLogHeader) + sizeof(AnswerRecord);
+    log.close();
+    if (hasRecords) return SyncNeed::Answers;
+  }
+  CardFile cards;
+  if (cards.open(paths.cards) != CardFileStatus::Ok) return SyncNeed::NewDay;
+  const uint32_t firstDayStart = cards.header().firstDayStart;
+  cards.close();
+  return now >= firstDayStart && now - firstDayStart >= SECONDS_PER_DAY ? SyncNeed::NewDay : SyncNeed::None;
+}
+
 SyncStatus syncCards(CardService& service, const SyncPaths& paths) {
   AnswerLog log(paths.answers);
   if (const SyncStatus status = sendAnswers(service, log); status != SyncStatus::Ok) return status;

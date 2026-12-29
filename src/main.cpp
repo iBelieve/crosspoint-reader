@@ -57,6 +57,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSync.h"
 #include "activities/flashcards/FlashcardSyncStore.h"
 #endif
 #include "components/UITheme.h"
@@ -450,7 +451,7 @@ static std::vector<WifiCredential> pickSleepNetworks() {
 // for not connecting is logged, because sleep itself never reports a failure.
 static bool joinWifiForSleep(const bool showPopup) {
   if (WiFi.status() == WL_CONNECTED) return true;
-  // Plugin delivery and book sync both call this; a failed join is not repeated in the same sleep.
+  // Plugin delivery and the syncs all call this; a failed join is not repeated in the same sleep.
   if (sleepJoinFailed) return false;
   sleepJoinFailed = true;
   // A failed reading is not a low battery: only a known low level skips the join.
@@ -578,6 +579,18 @@ static void syncBookOnSleep(const bool allowNetwork) {
 #endif
   syncEngine::syncOnSleep();
 }
+
+#if CROSSPOINT_FLASHCARDS
+// Runs after the sleep screen is up and the flashcard screens have closed.
+static void syncFlashcardsOnSleep(const bool allowNetwork) {
+  if (!allowNetwork) return;
+  const auto need = flashcardSync::sleepNeed();
+  if (need == flashcards::SyncNeed::None) return;
+  // The cards last for days, so refreshing them is not worth a connection of its own.
+  if (need == flashcards::SyncNeed::NewDay && WiFi.status() != WL_CONNECTED) return;
+  if (joinWifiForSleep(false)) flashcardSync::runOnSleep();
+}
+#endif
 
 #if FREEINK_DEVICE_PICCO
 // Charge strip along the bottom of the retained sleep screen.
@@ -715,6 +728,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   }
 
   syncBookOnSleep(bluetoothStopped);
+#if CROSSPOINT_FLASHCARDS
+  syncFlashcardsOnSleep(bluetoothStopped);
+#endif
 
   // Tear down WiFi so the modem power domain isn't held alive across deep sleep.
   // Wake from deep sleep is effectively a chip reset, so no state needs to survive.

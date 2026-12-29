@@ -18,6 +18,7 @@ class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
 
   const std::string& getUrl() const { return url; }
   const std::string& getToken() const { return token; }
+  bool getSyncOnSleep() const { return syncOnSleep; }
   bool isSet() const { return !url.empty() && !token.empty(); }
 
   // Anything that cannot be used is stored as empty.
@@ -25,10 +26,12 @@ class FlashcardSyncStore : public PersistableStore<FlashcardSyncStore> {
   // sent to themselves by changing the address in the web settings.
   void setUrl(const std::string& typed);
   void setToken(const std::string& typed);
+  void setSyncOnSleep(bool enabled) { syncOnSleep = enabled; }
 
  private:
   std::string url;
   std::string token;
+  bool syncOnSleep = true;
 };
 
 #define FLASHCARD_SYNC_STORE FlashcardSyncStore::getInstance()

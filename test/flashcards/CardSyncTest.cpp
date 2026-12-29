@@ -117,6 +117,29 @@ TEST_F(CardSyncTest, AnswersAreMarkedBeforeTheyAreSent) {
   expectNothingLost(1);
 }
 
+TEST_F(CardSyncTest, NeedsNoSyncWhileTheCardsAreFromToday) {
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0 + SECONDS_PER_DAY - 1), SyncNeed::None);
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0 + SECONDS_PER_DAY), SyncNeed::NewDay);
+  EXPECT_EQ(syncNeed(PATHS, 0), SyncNeed::None);
+  EXPECT_FALSE(fake::files.contains(PATHS.answers));
+}
+
+TEST_F(CardSyncTest, NeedsCardsWhenThereAreNone) {
+  fake::files.erase(PATHS.cards);
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0), SyncNeed::NewDay);
+}
+
+TEST_F(CardSyncTest, NeedsToSendAnswersUntilTheyArrived) {
+  answer(1);
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0), SyncNeed::Answers);
+  service.answersStatus = 0;
+  EXPECT_EQ(syncCards(service, PATHS), SyncStatus::NoReply);
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0), SyncNeed::Answers);
+  service.answersStatus = 200;
+  EXPECT_EQ(syncCards(service, PATHS), SyncStatus::Ok);
+  EXPECT_EQ(syncNeed(PATHS, TestCardFile::DAY0), SyncNeed::None);
+}
+
 TEST_F(CardSyncTest, ReportsWhyTheServiceRefused) {
   answer(1);
   for (const auto& [http, expected] : {std::pair{401, SyncStatus::WrongToken},

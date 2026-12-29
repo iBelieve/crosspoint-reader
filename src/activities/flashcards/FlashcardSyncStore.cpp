@@ -17,12 +17,14 @@ constexpr bool ALLOW_HTTP = false;
 
 void FlashcardSyncStore::toJson(JsonDocument& doc) const {
   doc["url"] = url;
+  doc["syncOnSleep"] = syncOnSleep;
   doc["password_obf"] = obfuscation::obfuscateToBase64(token);
 }
 
 bool FlashcardSyncStore::fromJson(JsonVariantConst doc) {
   bool needsResave = false;
   setUrl(doc["url"] | "");
+  syncOnSleep = doc["syncOnSleep"] | true;
   setToken(extractPassword(doc, needsResave));
   if (needsResave) requestResave();
   return true;

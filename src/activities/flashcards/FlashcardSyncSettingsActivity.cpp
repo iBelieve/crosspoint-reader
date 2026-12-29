@@ -16,6 +16,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr int ROW_URL = 0;
+constexpr int ROW_ON_SLEEP = 2;
 constexpr size_t MAX_LENGTH = 128;
 }  // namespace
 
@@ -36,6 +37,8 @@ void FlashcardSyncSettingsActivity::updateRows() {
   items[0].subtitle = url.empty() ? tr(STR_NOT_SET) : url.c_str();
   items[1].label = tr(STR_FLASHCARDS_TOKEN);
   items[1].subtitle = FLASHCARD_SYNC_STORE.getToken().empty() ? tr(STR_NOT_SET) : "******";
+  items[ROW_ON_SLEEP].label = tr(STR_SYNC_ON_SLEEP);
+  GUI.setCheckboxRow(items[ROW_ON_SLEEP], FLASHCARD_SYNC_STORE.getSyncOnSleep());
   for (size_t i = 0; i < items.size(); ++i) items[i].actionValue = static_cast<int16_t>(i);
 }
 
@@ -43,6 +46,16 @@ void FlashcardSyncSettingsActivity::activateIndex(const int index) {
   if (index < 0 || index >= listCount()) return;
   app.clearTapFlash();
   nav.selected = index;
+  if (index == ROW_ON_SLEEP) {
+    {
+      RenderLock lock;
+      FLASHCARD_SYNC_STORE.setSyncOnSleep(!FLASHCARD_SYNC_STORE.getSyncOnSleep());
+      updateRows();
+    }
+    if (!FLASHCARD_SYNC_STORE.saveToFile()) LOG_ERR("CARDS", "Sync settings not saved");
+    requestUpdate();
+    return;
+  }
   const bool isUrl = index == ROW_URL;
   std::string current = isUrl ? FLASHCARD_SYNC_STORE.getUrl() : FLASHCARD_SYNC_STORE.getToken();
   if (isUrl && current.empty()) current = "https://";
