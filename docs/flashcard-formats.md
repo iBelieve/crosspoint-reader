@@ -62,6 +62,8 @@ nothing between them.
 | 44 | relearnSteps | `u32[6]` | seconds |
 
 Deck names are the last part of Anki's name: `Verses`, not `Bible::Verses`.
+The reader lists only the top two levels of decks; cards of deeper ones are
+studied from the second level.
 
 ### Card record, 96 bytes
 

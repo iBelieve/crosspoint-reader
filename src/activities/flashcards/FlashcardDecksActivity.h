@@ -7,11 +7,12 @@
 #include "FlashcardSession.h"
 #include "activities/UiListActivity.h"
 
-// The decks on the card file, each with what is left to study today, and the
-// way to sync them.
+// The top two levels of decks on the card file, each with what is left to study
+// today, and the way to sync them. Cards of deeper decks are studied from the
+// second level.
 class FlashcardDecksActivity final : public UiListActivity {
  public:
-  // Opens `resumeDeck` at once if there is such a deck.
+  // Opens `resumeDeck`, a place in the card file, at once if the list has it.
   FlashcardDecksActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                          const uint16_t resumeDeck = flashcards::NO_DECK)
       : UiListActivity("Flashcards", renderer, mappedInput), resumeDeck(resumeDeck) {}
@@ -22,6 +23,7 @@ class FlashcardDecksActivity final : public UiListActivity {
   struct Row {
     std::string name;
     std::string counts;
+    uint16_t deck;  // its place in the card file
   };
 
   int listCount() const override { return static_cast<int>(items.size()); }
@@ -33,7 +35,7 @@ class FlashcardDecksActivity final : public UiListActivity {
   int deckCount() const { return static_cast<int>(rows.size()); }
   void openCards();
   void loadRows();
-  void study(uint16_t deck);
+  void study(int row);
   void sync();
   void openSyncSettings();
 

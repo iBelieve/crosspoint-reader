@@ -7,6 +7,8 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
+
 #include "FlashcardStudyActivity.h"
 #include "FlashcardSyncActivity.h"
 #include "FlashcardSyncSettingsActivity.h"
@@ -16,11 +18,17 @@
 
 namespace fui = freeink::ui;
 
+namespace {
+constexpr uint16_t LISTED_LEVELS = 2;
+}
+
 void FlashcardDecksActivity::onEnter() {
   UiListActivity::onEnter();
   openCards();
-  if (resumeDeck < deckCount()) {
-    study(resumeDeck);
+  const auto resumeRow =
+      std::find_if(rows.begin(), rows.end(), [this](const Row& row) { return row.deck == resumeDeck; });
+  if (resumeRow != rows.end()) {
+    study(static_cast<int>(resumeRow - rows.begin()));
   } else {
     requestUpdate();
   }
@@ -54,12 +62,11 @@ void FlashcardDecksActivity::loadRows() {
   rows.reserve(deckCount);
   items.reserve(deckCount + 1);
   for (uint16_t deck = 0; deck < deckCount; ++deck) {
+    const uint16_t depth = session->cards.deckDepth(deck);
+    if (depth >= LISTED_LEVELS) continue;
     Row row;
-    // Indent subdecks below their parent.
-    for (uint16_t parent = session->cards.deck(deck).parent; parent != flashcards::NO_DECK;
-         parent = session->cards.deck(parent).parent) {
-      row.name += "    ";
-    }
+    row.deck = deck;
+    if (depth > 0) row.name = "    ";  // indent subdecks below their parent
     flashcards::CardText name;
     if (session->cards.readDeckName(deck, name)) row.name += name.view();
     const auto counts = session->queue.counts(deck, now);
@@ -72,7 +79,7 @@ void FlashcardDecksActivity::loadRows() {
     fui::ListItem item;
     item.label = rows.back().name.c_str();
     item.value = rows.back().counts.c_str();
-    item.actionValue = static_cast<int16_t>(deck);
+    item.actionValue = static_cast<int16_t>(items.size());
     items.push_back(item);
   }
   fui::ListItem syncRow;
@@ -88,7 +95,7 @@ void FlashcardDecksActivity::activateIndex(const int index) {
   app.clearTapFlash();
   nav.selected = index;
   if (index < deckCount()) {
-    study(static_cast<uint16_t>(index));
+    study(index);
   } else if (FLASHCARD_SYNC_STORE.isSet()) {
     sync();
   } else {
@@ -96,9 +103,9 @@ void FlashcardDecksActivity::activateIndex(const int index) {
   }
 }
 
-void FlashcardDecksActivity::study(const uint16_t deck) {
-  nav.selected = deck;
-  auto screen = makeUniqueNoThrow<FlashcardStudyActivity>(renderer, mappedInput, *session, deck);
+void FlashcardDecksActivity::study(const int row) {
+  nav.selected = row;
+  auto screen = makeUniqueNoThrow<FlashcardStudyActivity>(renderer, mappedInput, *session, rows[row].deck);
   if (!screen) {
     LOG_ERR("CARDS", "OOM: study screen");
     return;
