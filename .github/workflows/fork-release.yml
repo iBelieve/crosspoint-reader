@@ -1,0 +1,117 @@
+name: Fork release
+
+# Builds the X4 Classic firmware from develop and publishes it as the latest
+# GitHub release, which Check for Updates on the reader installs over Wi-Fi.
+# Versions look like 2.1.0-ibelieve.42+05c6cf8: upstream's version, this
+# workflow's run number, and the commit. The reader compares run numbers
+# (src/network/OtaVersion.h), and GitHub restarts them at 1 if this file is
+# renamed, so a renamed workflow must add an offset.
+# release.yml, upstream's workflow for all boards, does not run for these:
+# releases created with GITHUB_TOKEN start no other workflow.
+
+on:
+  push:
+    branches: [develop]
+    # Changes that cannot alter the firmware publish nothing.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'test/**'
+      - '.agents/**'
+      - '.claude/**'
+      - '.github/**'
+      - '!.github/workflows/fork-release.yml'
+  workflow_dispatch:
+
+# One release at a time, so an older build cannot finish last and become latest.
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PIO_CORE_VERSION: '6.1.19'
+  PIO_ENV: x4c-gh_release
+
+jobs:
+  release:
+    # A manual run from another branch must not become the reader's update.
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core
+        # Same packages as the build job in ci.yml.
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v${PIO_CORE_VERSION}.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Pin pioarduino core inside the platform penv
+        # See the same step in ci.yml.
+        run: |
+          set -euo pipefail
+          pio pkg install -e "$PIO_ENV"
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==${PIO_CORE_VERSION}"
+
+      - name: Set the version
+        id: version
+        run: |
+          set -euo pipefail
+          base="$(sed -n 's/^version = //p' platformio.ini | head -n1)"
+          [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="${base}-ibelieve.${GITHUB_RUN_NUMBER}"
+          full="${tag}+${GITHUB_SHA::7}"
+          sed -i "s/^version = ${base}\$/version = ${full}/" platformio.ini
+          grep -Fx "version = ${full}" platformio.ini
+          {
+            echo "tag=$tag"
+            echo "full=$full"
+            # The reader looks for exactly this name (src/network/OtaUpdater.cpp).
+            echo "asset=crosspoint-${tag}-x4c.bin"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build firmware
+        env:
+          FULL_VERSION: ${{ steps.version.outputs.full }}
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          pio run -e "$PIO_ENV"
+          cp ".pio/build/${PIO_ENV}/firmware.bin" "$ASSET"
+          # A build without its version would be offered the same update forever.
+          grep -aqF "$FULL_VERSION" "$ASSET"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          # gh uploads to a draft and publishes it last, so the reader never
+          # sees a release without its firmware.
+          gh release create "$TAG" "$ASSET" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$TAG" --latest \
+            --notes "X4 Classic firmware built from ${GITHUB_SHA}: $(git log -1 --format=%s)"

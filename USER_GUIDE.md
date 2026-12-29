@@ -392,7 +392,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 - **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
 
-- **Check for updates**: Check for Crosspoint firmware updates over Wi-Fi. Firmware can also be updated without a USB connection by placing a `firmware.bin` file on the SD card. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
+- **Check for updates**: Check this fork's [releases](https://github.com/iBelieve/crosspoint-reader/releases) for a newer build over Wi-Fi. Releases carry X4 Classic firmware only. Firmware can also be updated without a USB connection by placing a `firmware.bin` file on the SD card. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds a **Plugins** row at the end of **Settings**, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
