@@ -1,0 +1,59 @@
+#pragma once
+
+#include <Epub/Page.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "FlashcardSession.h"
+#include "activities/Activity.h"
+
+// Shows one card after another from a deck and saves an answer for each.
+class FlashcardStudyActivity final : public Activity {
+ public:
+  // `session` must outlive this screen.
+  FlashcardStudyActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, FlashcardSession& session,
+                         const uint16_t deck)
+      : Activity("FlashcardStudy", renderer, mappedInput), session(session), deck(deck) {}
+
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+
+ private:
+  enum class Side : uint8_t { Question, Answer, Finished };
+  struct Body {
+    int x, y, width, height;
+  };
+
+  void showNext();
+  void showCard(uint32_t card);
+  void showAnswer();
+  void showWholeHint();
+  void rate(flashcards::Rating rating);
+  void undo();
+  void turnPage(int step);
+  bool layOut(const std::string& html);
+  std::string questionHtml(bool withHint);
+  void updateCounts();
+  void drawRatings();
+  void finishedText(char* out, size_t size) const;
+  Body body() const;
+
+  FlashcardSession& session;
+  const uint16_t deck;
+  std::string deckName;
+  char counts[32] = {};
+  Side side = Side::Finished;
+  uint32_t card = flashcards::NO_CARD;
+  flashcards::CardRecord record{};
+  bool hintHidden = false;  // the rest of the hint can still be asked for
+  std::vector<std::unique_ptr<Page>> pages;
+  size_t page = 0;
+  size_t questionPages = 0;
+  const char* problem = nullptr;
+  uint32_t waitUntil = 0;
+  unsigned long shownAt = 0;
+};

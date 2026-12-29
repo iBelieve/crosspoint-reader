@@ -19,6 +19,7 @@
 #include "components/icons/book.h"
 #include "components/icons/bookmark.h"
 #include "components/icons/cover.h"
+#include "components/icons/flashcards.h"
 #include "components/icons/folder.h"
 #include "components/icons/hotspot.h"
 #include "components/icons/library.h"
@@ -60,6 +61,10 @@ const uint8_t* iconForName(UIIcon icon) {
       return BookmarkIcon;
     case UIIcon::Blocks:
       return BlocksIcon;
+#if CROSSPOINT_FLASHCARDS
+    case UIIcon::Flashcards:
+      return FlashcardsIcon;
+#endif
     default:
       return nullptr;
   }

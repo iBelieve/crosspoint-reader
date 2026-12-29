@@ -41,6 +41,9 @@
 #include "util/PluginLocations.h"
 #endif
 #include "util/FullScreenMessageActivity.h"
+#if CROSSPOINT_FLASHCARDS
+#include "flashcards/FlashcardDecksActivity.h"
+#endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -390,6 +393,17 @@ void ActivityManager::goToPlugins() {
   replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
 }
 
+#if CROSSPOINT_FLASHCARDS
+void ActivityManager::goToFlashcards() {
+  auto decks = makeUniqueNoThrow<FlashcardDecksActivity>(renderer, mappedInput);
+  if (!decks) {
+    LOG_ERR("ACT", "OOM: flashcard decks");
+    return;
+  }
+  replaceActivity(std::move(decks));
+}
+#endif
+
 bool ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {
     goToFileBrowser("/");
@@ -436,6 +450,10 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::LIBRARY;
     } else if (activityName == "PluginCatalog") {
       initialMenuItem = HomeMenuItem::PLUGINS;
+#if CROSSPOINT_FLASHCARDS
+    } else if (activityName == "Flashcards") {
+      initialMenuItem = HomeMenuItem::FLASHCARDS;
+#endif
     } else if (activityName == "OpdsBookBrowser") {
       initialMenuItem = HomeMenuItem::OPDS_BROWSER;
     } else if (activityName == "CrossPointWebServer") {
