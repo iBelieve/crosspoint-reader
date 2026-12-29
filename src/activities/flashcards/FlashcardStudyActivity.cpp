@@ -67,6 +67,18 @@ bool hasText(const std::string_view html) {
 }
 
 // Days if positive, seconds if negative, as in the card file.
+// The page where the text below the line starts; it can be the page after the line.
+size_t answerPage(const std::vector<std::unique_ptr<Page>>& pages) {
+  for (size_t i = 0; i < pages.size(); ++i) {
+    const auto& elements = pages[i]->elements;
+    const auto rule = std::find_if(elements.begin(), elements.end(),
+                                   [](const auto& element) { return element->getTag() == TAG_PageHorizontalRule; });
+    if (rule == elements.end()) continue;
+    return rule + 1 == elements.end() && i + 1 < pages.size() ? i + 1 : i;
+  }
+  return 0;
+}
+
 int intervalsHeight(const GfxRenderer& renderer) { return renderer.getLineHeight(SMALL_FONT_ID) + HOLD_HINT_GAP; }
 
 void formatInterval(const int32_t interval, char* out, const size_t size) {
@@ -201,25 +213,18 @@ void FlashcardStudyActivity::showWholeHint() {
 
 void FlashcardStudyActivity::showAnswer() {
   RenderLock lock;
-  std::string above;
+  std::string html;
   if (!(record.flags & flashcards::CARD_ANSWER_REPLACES_QUESTION)) {
-    if (!questionHtml(false, above)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
-    above += "<hr/>";
+    if (!questionHtml(false, html)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
+    html += "<hr/>";
   }
   flashcards::CardText text;
   if (!session.cards.readAnswer(record, text)) return showProblem(tr(STR_FLASHCARDS_UNREADABLE));
-  std::string html = above;
   html += "<p>";
   html += text.view();
   html += "</p>";
   if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-  if (pages.size() > 1 && !above.empty()) {
-    // Open where the answer starts: one word after the question lands on that page.
-    if (!layOut(above + "<p>x</p>")) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-    const size_t firstPage = pages.empty() ? 0 : pages.size() - 1;
-    if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-    if (firstPage < pages.size()) page = firstPage;
-  }
+  page = answerPage(pages);
   problem = nullptr;
   side = Side::Answer;
   seen = false;
