@@ -162,6 +162,17 @@ TEST_F(StudyQueueTest, SaysWhenToComeBack) {
   EXPECT_EQ(next.waitUntil, NOON + 600);
 }
 
+TEST_F(StudyQueueTest, TheWaitEndsWhenTheCardMayBeShownEarly) {
+  built.header.learnAheadSecs = 200;
+  built.addCard(1, built.addDeck("A"), CardKind::New);
+  start();
+  ASSERT_TRUE(give(0, Rating::Good, NOON));
+  const uint32_t wait = queue.next(ALL_DECKS, NOON + 1).waitUntil;
+  EXPECT_EQ(wait, NOON + 400);
+  EXPECT_EQ(show(wait - 1), NO_CARD);
+  EXPECT_EQ(show(wait), 0u);
+}
+
 TEST_F(StudyQueueTest, CardReturnsOnItsNextDayWithoutASync) {
   built.addCard(1, built.addDeck("A"), CardKind::Review);
   start();

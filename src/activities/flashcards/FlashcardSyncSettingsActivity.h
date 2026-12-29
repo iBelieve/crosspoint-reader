@@ -19,7 +19,7 @@ class FlashcardSyncSettingsActivity final : public UiListActivity {
   void activateIndex(int index) override;
   const char* headerTitle() const override;
 
-  void updateRows();
+  void updateRows();  // hold the RenderLock: the rows point at the stored strings
 
   std::array<freeink::ui::ListItem, 2> items;
 };

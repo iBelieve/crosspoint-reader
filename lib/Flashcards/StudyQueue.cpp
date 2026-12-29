@@ -173,7 +173,8 @@ NextCard StudyQueue::next(const uint16_t deck, const uint32_t now) {
     } else if (dueWithin(found.learning, ahead)) {
       result.card = found.learning;
     } else {
-      result.waitUntil = states[found.learning].dueAt;
+      const uint32_t due = states[found.learning].dueAt;
+      result.waitUntil = due - std::min(due, ahead);
     }
   }
   return result;

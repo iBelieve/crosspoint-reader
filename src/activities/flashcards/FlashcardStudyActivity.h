@@ -2,6 +2,7 @@
 
 #include <Epub/Page.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
@@ -61,7 +62,8 @@ class FlashcardStudyActivity final : public Activity {
   bool hintHidden = false;  // the rest of the hint can still be asked for
   std::vector<std::unique_ptr<Page>> pages;
   size_t page = 0;
-  const char* problem = nullptr;  // shown instead of the card until the next step
+  const char* problem = nullptr;        // shown instead of the card until the next step
+  std::atomic<bool> answerSeen{false};  // set by the render task once the answer is on the screen
   OptionPopup menu;
   uint32_t waitUntil = 0;
   unsigned long shownAt = 0;

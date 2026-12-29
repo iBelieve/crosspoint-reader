@@ -28,7 +28,11 @@ namespace {
 constexpr unsigned long HOLD_MS = 700;
 
 // The clock has whole seconds; add milliseconds so two answers never share a time.
-int64_t nowMs() { return static_cast<int64_t>(FlashcardSession::now()) * 1000 + millis() % 1000; }
+// 0 while the time is not known.
+int64_t nowMs() {
+  const uint32_t now = FlashcardSession::now();
+  return now == 0 ? 0 : static_cast<int64_t>(now) * 1000 + millis() % 1000;
+}
 
 void appendEscaped(std::string& out, const std::string_view text) {
   for (const char c : text) {
@@ -205,11 +209,13 @@ void FlashcardStudyActivity::showAnswer() {
   if (firstPage < pages.size()) page = firstPage;
   problem = nullptr;
   side = Side::Answer;
+  answerSeen = false;
   requestUpdate();
 }
 
 void FlashcardStudyActivity::rate(const Rating rating) {
-  goOn(session.queue.answer(card, rating, nowMs(), millis() - shownAt));
+  const int64_t at = nowMs();
+  goOn(at != 0 && session.queue.answer(card, rating, at, millis() - shownAt));
 }
 
 void FlashcardStudyActivity::goOn(const bool saved) {
@@ -245,11 +251,12 @@ void FlashcardStudyActivity::openMenu() {
 }
 
 void FlashcardStudyActivity::act(const CardAction action) {
-  const bool saved = session.queue.act(card, action, nowMs());
+  const int64_t at = nowMs();
+  const bool saved = at != 0 && session.queue.act(card, action, at);
   const bool staysHere = action >= CardAction::FlagCard;
   if (!saved || !staysHere) return goOn(saved);
   RenderLock lock;
-  problem = nullptr;
+  if (side != Side::Unreadable) problem = nullptr;
   updateCounts();
   requestUpdate();
 }
@@ -280,14 +287,15 @@ void FlashcardStudyActivity::loop() {
     finish();
     return;
   }
-  const bool showsCard = side == Side::Question || side == Side::Answer;
-  if (showsCard && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
+  // Also for a card that cannot be shown, so that it does not block its deck.
+  if (side != Side::Finished && mappedInput.wasLongPressed(Button::Confirm, HOLD_MS)) return openMenu();
   // The side buttons, left and right. Right shows the rest of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
   if (sideRight && turnPage(1)) return;
 
   if (side == Side::Answer) {
+    if (!answerSeen) return;  // a quick second press must not rate the card
     if (sideLeft || mappedInput.wasReleased(Button::Back)) return rate(Rating::Again);
     if (mappedInput.wasReleased(Button::Confirm)) return rate(Rating::Hard);
     if (sideRight || mappedInput.wasReleased(Button::Left)) return rate(Rating::Good);
@@ -382,6 +390,7 @@ void FlashcardStudyActivity::render(RenderLock&&) {
   }
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
+  if (side == Side::Answer) answerSeen = true;
 }
 
 #endif  // CROSSPOINT_FLASHCARDS

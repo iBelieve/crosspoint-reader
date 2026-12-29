@@ -25,7 +25,9 @@ flashcards::CardFileStatus FlashcardSession::open() {
 
 uint32_t FlashcardSession::now() {
   time_t utc = 0;
-  if (!halClock.utcNow(utc)) utc = time(nullptr);
+  // A clock chip that lost its power leaves the system clock at an old time, which
+  // would hide due cards and date the answers wrongly.
+  if (!halClock.utcNow(utc) && !halClock.isAvailable()) utc = time(nullptr);
   return utc < EARLIEST_VALID_TIME ? 0 : static_cast<uint32_t>(utc);
 }
 

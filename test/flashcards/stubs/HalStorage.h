@@ -91,6 +91,12 @@ class HalStorage {
   }
   bool exists(const char* path) const { return !fake::failLookup && fake::files.contains(path); }
   bool remove(const char* path) { return fake::files.erase(path) != 0; }
+  bool rename(const char* from, const char* to) {
+    if (!exists(from) || exists(to)) return false;
+    fake::files[to] = fake::files[from];
+    fake::files.erase(from);
+    return true;
+  }
   bool replaceFile(const char* from, const char* to) {
     if (fake::failReplace || !exists(from)) return false;
     fake::files[to] = fake::files[from];

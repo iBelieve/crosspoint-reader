@@ -154,8 +154,9 @@ is in place, because until then the log is what marks cards as answered.
 - **Bury** hides the card, or every card of its note, until the next study day.
   **Suspend** hides it until it is unsuspended in Anki. **Flag** gives the card
   Anki's red flag, and **mark** adds the `marked` tag to its note. For all of
-  these `takenMs` is zero. They are undone like an answer. Applying one twice does nothing, but if a reply was
-  lost and the card was unsuspended in Anki since, the next sync suspends it again.
+  these `takenMs` is zero. They are undone
+  like an answer. The service applies each once, and skips it if the card or note
+  was changed in Anki later. It cannot tell this for flags.
 - **Damaged records**, whose checksum does not match, are skipped.
 - **A damaged header**, whose magic is wrong, does not make the records useless.
   The reader still reads them, and writes a new header before the next record.

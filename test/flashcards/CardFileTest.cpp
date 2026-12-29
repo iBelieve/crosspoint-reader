@@ -199,3 +199,14 @@ TEST_F(CardFileTest, ReportsReadErrors) {
   EXPECT_FALSE(file.readCards(0, 1, &card));
   EXPECT_EQ(file.verifyChecksum(), CardFileStatus::Unreadable);
 }
+
+TEST_F(CardFileTest, TakesBackTheOldFileAfterAnInterruptedReplacement) {
+  TestCardFile built;
+  built.addDeck("A");
+  fake::files[std::string(PATH) + ".bak"] = std::make_shared<fake::Bytes>(built.bytes());
+  EXPECT_EQ(file.open(PATH), CardFileStatus::Ok);
+  EXPECT_TRUE(fake::files.contains(PATH));
+  file.close();
+  fake::reset();
+  EXPECT_EQ(file.open(PATH), CardFileStatus::Missing);
+}

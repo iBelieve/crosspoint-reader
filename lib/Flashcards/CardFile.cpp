@@ -5,13 +5,19 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <utility>
 
 namespace flashcards {
 
 CardFileStatus CardFile::open(const char* path) {
   close();
-  if (!Storage.exists(path)) return CardFileStatus::Missing;
+  if (!Storage.exists(path)) {
+    // Power was lost while a sync was replacing the file: replaceFile() had moved the old one aside.
+    const std::string old = std::string(path) + ".bak";
+    if (!Storage.exists(old.c_str()) || !Storage.rename(old.c_str(), path)) return CardFileStatus::Missing;
+    LOG_INF("CARDS", "Took back %s", old.c_str());
+  }
   if (!Storage.openFileForRead("CARDS", path, file)) return CardFileStatus::Unreadable;
   const CardFileStatus status = readHeaderAndDecks();
   if (status != CardFileStatus::Ok) {

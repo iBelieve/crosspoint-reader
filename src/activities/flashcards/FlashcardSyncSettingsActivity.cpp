@@ -21,14 +21,16 @@ constexpr size_t MAX_LENGTH = 128;
 
 void FlashcardSyncSettingsActivity::onEnter() {
   UiListActivity::onEnter();
-  updateRows();
+  {
+    RenderLock lock;
+    updateRows();
+  }
   requestUpdate();
 }
 
 const char* FlashcardSyncSettingsActivity::headerTitle() const { return tr(STR_FLASHCARDS_SYNC_SETTINGS); }
 
 void FlashcardSyncSettingsActivity::updateRows() {
-  RenderLock lock;
   const auto& url = FLASHCARD_SYNC_STORE.getUrl();
   items[0].label = tr(STR_FLASHCARDS_SERVICE_ADDRESS);
   items[0].subtitle = url.empty() ? tr(STR_NOT_SET) : url.c_str();
@@ -61,9 +63,9 @@ void FlashcardSyncSettingsActivity::activateIndex(const int index) {
       } else {
         FLASHCARD_SYNC_STORE.setToken(text);
       }
+      updateRows();
     }
     if (!FLASHCARD_SYNC_STORE.saveToFile()) LOG_ERR("CARDS", "Sync settings not saved");
-    updateRows();
   });
 }
 

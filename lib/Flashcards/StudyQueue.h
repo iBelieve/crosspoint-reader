@@ -21,7 +21,7 @@ struct DeckCounts {
 
 struct NextCard {
   uint32_t card = NO_CARD;
-  // With no card to show: when the next learning card is due, or 0 if none is.
+  // With no card to show: when the next learning card may be shown, or 0 if none is left.
   uint32_t waitUntil = 0;
 };
 
