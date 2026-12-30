@@ -9,6 +9,7 @@
 
 #include "activities/util/ConfirmationActivity.h"
 #include "components/CatalogScreens.h"
+#include "components/UITheme.h"
 #include "util/PluginLocations.h"
 
 namespace {
@@ -162,4 +163,12 @@ void PluginHubInstallActivity::buildScreen(UiScreen& screen) {
   if (state == State::DONE) {
     catalogCenteredBlock(screen, {{tr(STR_PLUGIN_HUB_INSTALLED), true}, {tr(STR_PLUGIN_HUB_INSTALLED_HINT)}});
   }
+}
+
+// No list here, so the base class's Select, Up and Down hints do not apply.
+void PluginHubInstallActivity::drawFooter() {
+  const char* back = state == State::DOWNLOADING ? tr(STR_CANCEL) : tr(STR_BACK);
+  const char* confirm = state == State::ERROR ? tr(STR_RETRY) : "";
+  const auto labels = mappedInput.mapLabels(back, confirm, "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
