@@ -225,7 +225,7 @@ void FlashcardStudyActivity::showAnswer() {
   html += text.view();
   html += "</p>";
   if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-  page = answerPage(pages);
+  page = firstAnswerPage = answerPage(pages);
   problem = nullptr;
   side = Side::Answer;
   seen = false;
@@ -327,7 +327,9 @@ void FlashcardStudyActivity::loop() {
   // The side buttons, left and right. They turn the pages of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
-  if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
+  // Not back to the question from the answer, where it looks like the next card.
+  const bool mayGoBack = side != Side::Answer || page > firstAnswerPage;
+  if ((sideRight && turnPage(1)) || (sideLeft && mayGoBack && turnPage(-1))) return;
 
   if (side == Side::Answer) {
     if (sideLeft) return rate(Rating::Again);

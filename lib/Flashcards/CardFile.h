@@ -41,6 +41,8 @@ class CardFile {
   // Reads `count` records from `first` on. False on a read error or any
   // invalid record.
   bool readCards(uint32_t first, uint32_t count, CardRecord* out);
+  // The same for what follows a miss; all zero if the file does not tell.
+  bool readRepeats(uint32_t first, uint32_t count, RepeatRecord* out);
 
   bool readDeckName(uint16_t index, CardText& out);
   bool readQuestion(const CardRecord& card, CardText& out);

@@ -94,6 +94,15 @@ bool CardFile::readCards(const uint32_t first, const uint32_t count, CardRecord*
   return true;
 }
 
+bool CardFile::readRepeats(const uint32_t first, const uint32_t count, RepeatRecord* out) {
+  if (first > head.cardCount || count > head.cardCount - first) return false;
+  if (head.repeatsOffset == 0) {
+    std::fill_n(out, count, RepeatRecord{});
+    return true;
+  }
+  return readAt(textStart(head) + head.repeatsOffset + first * sizeof(RepeatRecord), out, count * sizeof(RepeatRecord));
+}
+
 bool CardFile::readText(const uint32_t offset, const uint16_t len, CardText& out) {
   out = {};
   auto bytes = makeUniqueNoThrow<char[]>(static_cast<size_t>(len) + 1);

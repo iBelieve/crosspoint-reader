@@ -67,6 +67,7 @@ class FlashcardStudyActivity final : public Activity {
   bool hintHidden = false;  // the rest of the hint can still be asked for
   std::vector<std::unique_ptr<Page>> pages;
   size_t page = 0;
+  size_t firstAnswerPage = 0;
   const char* problem = nullptr;  // shown instead of the card until the next step
   std::atomic<bool> seen{false};  // set by the render task once this side or page is on the screen
   OptionPopup menu;

@@ -39,6 +39,12 @@ const char* cardFileStatusName(const CardFileStatus status) {
   return "?";
 }
 
+namespace {
+bool textFits(const CardFileHeader& h, const uint32_t offset, const uint32_t len) {
+  return offset <= h.textBytes && len <= h.textBytes - offset;
+}
+}  // namespace
+
 CardFileStatus validateHeader(const CardFileHeader& h, const uint64_t actualFileSize) {
   if (memcmp(h.magic, CARD_FILE_MAGIC, sizeof(h.magic)) != 0) return CardFileStatus::NotACardFile;
   if (h.version != CARD_FILE_VERSION) return CardFileStatus::UnsupportedVersion;
@@ -46,14 +52,11 @@ CardFileStatus validateHeader(const CardFileHeader& h, const uint64_t actualFile
   // The counts are capped above, so only textBytes can be large; add in 64 bits.
   const uint64_t expected = static_cast<uint64_t>(textStart(h)) + h.textBytes;
   if (h.fileSize != expected || actualFileSize != expected) return CardFileStatus::Damaged;
+  if (h.repeatsOffset != 0 && !textFits(h, h.repeatsOffset, h.cardCount * sizeof(RepeatRecord))) {
+    return CardFileStatus::Damaged;
+  }
   return CardFileStatus::Ok;
 }
-
-namespace {
-bool textFits(const CardFileHeader& h, const uint32_t offset, const uint32_t len) {
-  return offset <= h.textBytes && len <= h.textBytes - offset;
-}
-}  // namespace
 
 bool validateDeck(const CardFileHeader& h, const uint16_t index, const DeckRecord& deck) {
   return (deck.parent == NO_DECK || deck.parent < index) && deck.learnStepCount <= MAX_STEPS &&

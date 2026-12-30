@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <utility>
 #include <vector>
 
 #include "StudyQueue.h"
@@ -96,6 +97,32 @@ TEST_F(StudyQueueTest, NewCardFollowsTheLearningSteps) {
   ASSERT_TRUE(give(0, Rating::Good, NOON + 660));
   expectCounts(NOON + 660, 0, 0, 0);
   EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, TellsWhenARepeatComesBack) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::New);
+  built.repeats = {{{{0, 0}, {5, 8}, {2, 4}, {1, 3}}}, {{{6, 9}, {0, 0}, {0, 0}, {0, 0}}}};
+  start();
+  const auto days = [this](const Rating rating) { return queue.nextInterval(0, rating); };
+  uint32_t now = NOON;
+  for (const auto& expected : {std::pair{5, 8}, {2, 4}, {1, 3}, {1, 3}}) {
+    ASSERT_TRUE(give(0, Rating::Again, now += 600));
+    EXPECT_EQ(days(Rating::Again), -600);
+    EXPECT_EQ(days(Rating::Good), expected.first);
+    EXPECT_EQ(days(Rating::Easy), expected.second);
+  }
+  ASSERT_TRUE(give(0, Rating::Easy, now += 600));
+  EXPECT_NE(show(now), 0u);
+  EXPECT_NE(show(now + 2 * DAY), 0u);
+  EXPECT_EQ(show(now + 3 * DAY), 0u);
+  EXPECT_EQ(days(Rating::Good), 0);
+
+  // A new card after Good is on its last step.
+  ASSERT_TRUE(give(1, Rating::Good, now));
+  EXPECT_EQ(queue.nextInterval(1, Rating::Good), 6);
+  EXPECT_EQ(queue.nextInterval(1, Rating::Easy), 9);
 }
 
 TEST_F(StudyQueueTest, LapsedReviewFollowsTheRelearningSteps) {

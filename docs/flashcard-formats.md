@@ -42,7 +42,9 @@ nothing between them.
 | 36 | textBytes | `u32` | size of the text section |
 | 40 | dayCount | `u8` | study days the file covers |
 | 41 | flags | `u8` | 1: new cards do not count towards the review limit |
-| 42 | reserved | 22 bytes | |
+| 42 | reserved | `u16` | |
+| 44 | repeatsOffset | `u32` | where the repeat records start in the text section, or 0 if there are none |
+| 48 | reserved | 16 bytes | |
 
 ### Deck record, 68 bytes
 
@@ -108,6 +110,19 @@ The question, the answer and the hint follow each other from `textOffset`.
 - **The hint** is plain text without tags or escapes. A line break is `\n`.
   `hintShown` never splits a character.
 
+### Repeat record, 16 bytes
+
+At `repeatsOffset` in the text section is one record for each card, in the same
+order. It says in how many days the card returns once it leaves its learning
+steps by Good or by Easy, which the steps alone do not tell.
+
+| Offset | Field | Type | Meaning |
+|---|---|---|---|
+| 0 | days | `u16[4][2]` | for 0, 1, 2 and 3 or more times Again on the reader: days after Good, days after Easy; 0 if unknown |
+
+They hold for a card on its last step that got no Hard and is not repeated on a
+later day; otherwise Anki's own result can differ a little.
+
 ### How the reader uses it
 
 - A card may be shown from its `day` on. Each deck's daily limits then apply, in
@@ -119,7 +134,8 @@ The question, the answer and the hint follow each other from `textOffset`.
   From then on the reader follows the deck's learning steps, and shows the whole
   hint.
 - After an answer whose `next` is in days, the card comes back on that day if
-  the reader has not synced by then.
+  the reader has not synced by then. The same goes for a repeat that leaves the
+  steps, by its repeat record.
 - A buried card comes back on the next study day, and a suspended one not at all.
 - These repeats are only an approximation of Anki. The service replays every
   answer in Anki itself.

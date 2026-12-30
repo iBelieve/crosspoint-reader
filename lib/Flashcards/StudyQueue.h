@@ -70,6 +70,7 @@ class StudyQueue {
   struct CardState {
     int64_t cardId;
     int32_t next[RATING_COUNT];
+    RepeatRecord repeats;
     uint32_t dueAt;   // Learning
     uint32_t dueDay;  // Waiting
     uint16_t deck;
@@ -77,7 +78,8 @@ class StudyQueue {
     CardKind kind;
     Phase phase;
     uint8_t step;
-    bool inSteps;  // on `step` of the learning or relearning steps
+    uint8_t misses;  // times Again here, up to the last the card file knows
+    bool inSteps;    // on `step` of the learning or relearning steps
     bool relearning;
     bool answered;
     bool flagged;

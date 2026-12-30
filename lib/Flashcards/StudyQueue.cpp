@@ -44,24 +44,26 @@ bool StudyQueue::readStates() {
   const uint32_t total = file->cardCount();
   const uint16_t decks = file->deckCount();
   const auto chunk = makeUniqueNoThrow<CardRecord[]>(CHUNK_CARDS);
+  const auto repeats = makeUniqueNoThrow<RepeatRecord[]>(CHUNK_CARDS);
   states = makeUniqueNoThrow<CardState[]>(total);
   done = makeUniqueNoThrow<DailyTally[]>(decks);
   scratch = makeUniqueNoThrow<DailyTally[]>(decks);
-  if (!chunk || !states || !done || !scratch) {
+  if (!chunk || !repeats || !states || !done || !scratch) {
     LOG_ERR("STUDY", "OOM: %u bytes",
-            static_cast<unsigned>(CHUNK_CARDS * sizeof(CardRecord) + total * sizeof(CardState) +
-                                  2 * decks * sizeof(DailyTally)));
+            static_cast<unsigned>(CHUNK_CARDS * (sizeof(CardRecord) + sizeof(RepeatRecord)) +
+                                  total * sizeof(CardState) + 2 * decks * sizeof(DailyTally)));
     return false;
   }
 
   for (uint32_t first = 0; first < total; first += CHUNK_CARDS) {
     const uint32_t batch = std::min(CHUNK_CARDS, total - first);
-    if (!file->readCards(first, batch, chunk.get())) return false;
+    if (!file->readCards(first, batch, chunk.get()) || !file->readRepeats(first, batch, repeats.get())) return false;
     for (uint32_t i = 0; i < batch; i++) {
       const CardRecord& record = chunk[i];
       CardState& state = states[first + i];
       state.cardId = record.cardId;
       std::copy_n(record.next, RATING_COUNT, state.next);
+      state.repeats = repeats[i];
       state.deck = record.deck;
       state.note = record.note;
       state.flagged = record.flags & CARD_FLAGGED;
@@ -220,10 +222,11 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
       break;
     case Rating::Good:
       step++;
-      if (step < count) delay = steps[step];
+      if (step >= count) return Outcome{state.repeats.days[state.misses].good, 0, false};
+      delay = steps[step];
       break;
     case Rating::Easy:
-      break;
+      return Outcome{state.repeats.days[state.misses].easy, 0, false};
   }
   if (delay == 0 || delay > INT32_MAX) return UNKNOWN;
   return Outcome{-static_cast<int32_t>(delay), step, relearning};
@@ -286,6 +289,7 @@ void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32
   if (state.phase == Phase::Waiting) addToTally(state, done.get());
 
   const Outcome outcome = outcomeOf(state, rating);
+  if (rating == Rating::Again && state.misses + 1U < REPEAT_MISSES) state.misses++;
   state.inSteps = outcome.interval < 0;
   state.step = outcome.step;
   state.relearning = outcome.relearning;
@@ -293,6 +297,7 @@ void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32
   if (outcome.interval == 0) {
     state.phase = Phase::Done;
   } else if (outcome.interval > 0) {
+    state.repeats = {};  // they are for repeats before this
     state.phase = Phase::Waiting;
     state.dueDay = today + static_cast<uint32_t>(outcome.interval);
   } else {

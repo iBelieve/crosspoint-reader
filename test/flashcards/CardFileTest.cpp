@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -58,6 +59,13 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   EXPECT_EQ(file.deck(1).newFirstDay, 5);
   EXPECT_EQ(file.deck(1).reviewsFirstDay, 150);
   EXPECT_EQ(file.deck(1).learnSteps[1], 600u);
+
+  RepeatRecord repeats[2];
+  ASSERT_TRUE(file.readRepeats(0, 2, repeats));
+  EXPECT_EQ(repeats[0].days[0].good, 17);
+  EXPECT_EQ(repeats[0].days[1].easy, 4);
+  EXPECT_EQ(repeats[0].days[3].good, 1);
+  EXPECT_EQ(repeats[1].days[0].good, 0);
   EXPECT_EQ(file.deck(1).relearnStepCount, 1);
 
   CardRecord cards[2]{};
@@ -154,6 +162,17 @@ TEST_F(CardFileTest, RejectsCountsThatWouldOverflow) {
   bytes = built.bytes();
   // textStart + textBytes wraps to the real size in 32 bits.
   std::memcpy(bytes.data() + offsetof(CardFileHeader, textBytes), &huge, sizeof(huge));
+  EXPECT_EQ(openBytes(bytes), CardFileStatus::Damaged);
+}
+
+TEST_F(CardFileTest, RejectsRepeatRecordsPastTheEnd) {
+  TestCardFile source;
+  source.addCard(1, source.addDeck("A"), CardKind::New);
+  source.repeats.resize(1);
+  auto bytes = source.bytes();
+  ASSERT_EQ(openBytes(bytes), CardFileStatus::Ok);
+  source.header.repeatsOffset++;
+  std::memcpy(bytes.data(), &source.header, sizeof(source.header));
   EXPECT_EQ(openBytes(bytes), CardFileStatus::Damaged);
 }
 
