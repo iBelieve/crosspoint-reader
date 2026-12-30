@@ -57,6 +57,15 @@ enum CardFlags : uint8_t {
   CARD_FLAGGED = 1 << 2,
   // The note has Anki's "marked" tag.
   CARD_MARKED = 1 << 3,
+  // Again makes it a leech, and Anki suspends it.
+  CARD_SUSPENDED_BY_AGAIN = 1 << 4,
+};
+
+// Which other cards of a note Anki hides for the day once one is answered.
+enum DeckFlags : uint16_t {
+  DECK_BURIES_NEW = 1 << 0,
+  DECK_BURIES_REVIEWS = 1 << 1,
+  DECK_BURIES_INTERDAY_LEARNING = 1 << 2,
 };
 
 #pragma pack(push, 1)
@@ -91,7 +100,7 @@ struct DeckRecord {
   uint16_t reviewsFirstDay;
   uint8_t learnStepCount;
   uint8_t relearnStepCount;
-  uint16_t reserved;
+  uint16_t flags;
   uint32_t learnSteps[MAX_STEPS];  // seconds
   uint32_t relearnSteps[MAX_STEPS];
 };

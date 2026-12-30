@@ -84,6 +84,9 @@ class StudyQueue {
     bool answered;
     bool flagged;
     bool marked;
+    bool suspendedByAgain;
+    uint8_t buries;  // DeckFlags of the kinds it hid on answeredDay
+    uint32_t answeredDay;
   };
 
   struct DailyTally {
@@ -119,6 +122,10 @@ class StudyQueue {
   bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally, uint32_t today) const;
   void addToTally(const CardState& state, DailyTally* tally) const;
 
+  // The card's kind as a DeckFlags bit, and which kinds of its note answering it hides.
+  static uint8_t buryKind(const CardState& state);
+  uint8_t buriedBy(const CardState& state) const;
+
   static bool isNew(const CardState& state) { return state.kind == CardKind::New && !state.answered; }
 
   CardFile* file = nullptr;
@@ -126,7 +133,9 @@ class StudyQueue {
   std::unique_ptr<CardState[]> states;
   std::unique_ptr<DailyTally[]> done;     // answered on tallyDay, per deck
   std::unique_ptr<DailyTally[]> scratch;  // for survey()
+  std::unique_ptr<uint8_t[]> buried;      // for survey(): DeckFlags of the hidden kinds, per note
   uint32_t cardCount = 0;
+  uint32_t noteCount = 0;
   uint32_t tallyDay = 0;
   uint32_t lastCard = NO_CARD;  // index of the card answered last
   Answer last;

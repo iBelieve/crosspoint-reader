@@ -125,6 +125,59 @@ TEST_F(StudyQueueTest, TellsWhenARepeatComesBack) {
   EXPECT_EQ(queue.nextInterval(1, Rating::Easy), 9);
 }
 
+TEST_F(StudyQueueTest, CardsOfANoteDoNotMeetWithoutASync) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review, 1);
+  start();
+  expectCounts(NOON + DAY, 0, 0, 1);
+  EXPECT_EQ(show(NOON + DAY), 0u);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + DAY));
+  expectCounts(NOON + DAY, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 2 * DAY), 1u);
+}
+
+TEST_F(StudyQueueTest, OnlyTheKindsThatTheDeckBuriesAreHidden) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::New);
+  built.addCard(2, deck, CardKind::Review);
+  start();
+  expectCounts(NOON, 1, 0, 1);
+  for (const uint16_t flags : {DECK_BURIES_REVIEWS, DECK_BURIES_NEW}) {
+    fake::reset();
+    built.decks[deck].flags = flags;
+    start();
+    // The review comes first, so the new card never hides it.
+    expectCounts(NOON, flags == DECK_BURIES_NEW ? 0 : 1, 0, 1);
+    ASSERT_TRUE(give(0, Rating::Easy, NOON));
+    expectCounts(NOON, 0, 0, 1);
+  }
+}
+
+TEST_F(StudyQueueTest, ACardInItsStepsHidesTheOthers) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  auto& learning = built.addCard(2, deck, CardKind::Learning);
+  learning.dueAt = NOON + 600;
+  learning.stepsLeft = 1;
+  start();
+  expectCounts(NOON, 0, 1, 0);
+}
+
+TEST_F(StudyQueueTest, ALeechThatAnkiSuspendsDoesNotComeBack) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review).flags = CARD_SUSPENDED_BY_AGAIN;
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  expectCounts(NOON, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
+  EXPECT_EQ(queue.undo(), 0u);
+  ASSERT_TRUE(give(0, Rating::Hard, NOON));
+  EXPECT_EQ(show(NOON + 3 * DAY), 0u);
+}
+
 TEST_F(StudyQueueTest, LapsedReviewFollowsTheRelearningSteps) {
   built.addCard(1, built.addDeck("A"), CardKind::Review);
   start();

@@ -59,6 +59,8 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   EXPECT_EQ(file.deck(1).newFirstDay, 5);
   EXPECT_EQ(file.deck(1).reviewsFirstDay, 150);
   EXPECT_EQ(file.deck(1).learnSteps[1], 600u);
+  EXPECT_EQ(file.deck(0).flags, 0);
+  EXPECT_EQ(file.deck(1).flags, DECK_BURIES_REVIEWS);
 
   RepeatRecord repeats[2];
   ASSERT_TRUE(file.readRepeats(0, 2, repeats));
@@ -74,7 +76,7 @@ TEST_F(CardFileTest, ReadsAFileWrittenByTheService) {
   EXPECT_EQ(cards[0].deck, 1);
   EXPECT_EQ(cards[0].day, 3);
   EXPECT_EQ(cards[0].kind, static_cast<uint8_t>(CardKind::Review));
-  EXPECT_EQ(cards[0].flags, CARD_HINT_ON_REQUEST);
+  EXPECT_EQ(cards[0].flags, CARD_HINT_ON_REQUEST | CARD_SUSPENDED_BY_AGAIN);
   EXPECT_EQ(cards[0].next[0], -600);
   EXPECT_EQ(cards[0].next[3], 31);
   EXPECT_STREQ(cards[0].labels[3], "1mo");
