@@ -200,10 +200,13 @@ void DetailsActivity::buildScreen(UiScreen& screen) {
     button.radius = theme.controlRadius;
     button.minTouchSize = theme.minTouchSize;
   };
-  props.primary.label = asPtr(spec.actionLabel);
+  // Where button hints are drawn, they already offer both actions; the
+  // description gets the space instead.
+  const bool onScreenButtons = BaseTheme::buttonHintsHidden();
+  props.primary.label = onScreenButtons ? asPtr(spec.actionLabel) : nullptr;
   props.primary.action = ACTION_PRIMARY;
   styleButton(props.primary);
-  if (!spec.description.empty()) {
+  if (onScreenButtons && !spec.description.empty()) {
     props.more.label = tr(STR_DETAILS);
     props.more.action = ACTION_MORE;
     styleButton(props.more);
