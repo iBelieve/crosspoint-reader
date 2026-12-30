@@ -46,6 +46,9 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
     // and a tap flash on the paint-only button (never cleared, since no
     // handler owns its action) renders the same as the resting state.
     header.leadingStyles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
+  }
+  // Where button hints are drawn, a hint names the key for the same action.
+  if (BaseTheme::buttonHintsHidden()) {
     // fui::header skips a button that has no icon or no action.
     header.trailingIcon = trailing.icon;
     header.trailingAction = trailing.action;
