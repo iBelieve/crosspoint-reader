@@ -320,7 +320,7 @@ void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32
   state.buries |= buriedBy(state);
   state.answeredDay = today;
 
-  const bool suspended = rating == Rating::Again && !state.answered && state.suspendedByAgain;
+  const bool suspended = rating == Rating::Again && state.suspendedByAgain;
   const Outcome outcome = suspended ? Outcome{0, 0, false} : outcomeOf(state, rating);
   if (rating == Rating::Again && state.misses + 1U < REPEAT_MISSES) state.misses++;
   state.inSteps = outcome.interval < 0;

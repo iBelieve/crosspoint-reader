@@ -138,6 +138,19 @@ TEST_F(StudyQueueTest, CardsOfANoteDoNotMeetWithoutASync) {
   EXPECT_EQ(show(NOON + 2 * DAY), 1u);
 }
 
+TEST_F(StudyQueueTest, AMissLeftOverFromYesterdayHidesTheOtherSide) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review, 1);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  expectCounts(NOON + DAY, 0, 1, 0);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + DAY));
+  EXPECT_EQ(show(NOON + DAY), NO_CARD);
+  EXPECT_EQ(show(NOON + 2 * DAY), 1u);
+}
+
 TEST_F(StudyQueueTest, OnlyTheKindsThatTheDeckBuriesAreHidden) {
   const uint16_t deck = built.addDeck("A");
   built.addCard(1, deck, CardKind::New);
@@ -176,6 +189,8 @@ TEST_F(StudyQueueTest, ALeechThatAnkiSuspendsDoesNotComeBack) {
   EXPECT_EQ(queue.undo(), 0u);
   ASSERT_TRUE(give(0, Rating::Hard, NOON));
   EXPECT_EQ(show(NOON + 3 * DAY), 0u);
+  ASSERT_TRUE(give(0, Rating::Again, NOON + 3 * DAY));
+  EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
 }
 
 TEST_F(StudyQueueTest, LapsedReviewFollowsTheRelearningSteps) {

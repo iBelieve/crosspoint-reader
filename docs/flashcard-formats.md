@@ -141,7 +141,7 @@ own result can differ a little.
 - With the deck's bury flags, the reader hides the other cards of a note for the
   day, as Anki does. The service already puts them on different days, but they
   can meet if the reader does not sync.
-- A card with flag `16` does not come back after Again as its first answer.
+- A card with flag `16` does not come back after Again.
 - A buried card comes back on the next study day, and a suspended one not at all.
 - These repeats are only an approximation of Anki. The service replays every
   answer in Anki itself.
