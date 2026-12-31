@@ -679,6 +679,12 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       section->currentPage = endPage;
       currentPageVisibleOffset = section->getVisibleTextOffsetForPage(endPage);
     }
+#if CROSSPOINT_BIBLE
+    if (bibleState && endPage != pageNumber) {
+      RenderLock lock;
+      noteBibleMove(false);
+    }
+#endif
     if (clipping.action == ClippingResult::Action::Bookmark) {
       addBookmark();
       requestUpdate();
