@@ -108,8 +108,8 @@ class ConvertError(Exception):
 
 # --- Output model -----------------------------------------------------------
 # A run is a list of items: an int is a verse number, (text, italic) is text.
-# A block is (kind, lines), where kind is "p", "lines", "note", "h2", "h3" or
-# "h4" and each line is (indented, run).
+# A block is (kind, lines), where kind is "p", "poetry", "list", "note", "h2",
+# "h3" or "h4" and each line is (indented, run).
 
 
 def plain(run):
@@ -178,13 +178,16 @@ class Chapter:
         if normalize(run):
             self.blocks.append((kind, [(False, list(run))]))
 
-    def add_line(self, run, indented=False):
+    def add_line(self, run, indented=False, kind="poetry"):
         """Append a poetry or list line to the open run of lines."""
         if not normalize(run):
             return
         if not self.open_lines:
-            self.blocks.append(("lines", []))
+            self.blocks.append((kind, []))
             self.open_lines = True
+        elif kind == "list":
+            # The BSB mixes a few poetry-styled lines into lists; keep the list whole.
+            self.blocks[-1] = ("list", self.blocks[-1][1])
         self.blocks[-1][1].append((indented, list(run)))
 
     def end_lines(self):
@@ -199,9 +202,11 @@ class Chapter:
     def html(self):
         out = []
         for kind, lines in self.blocks:
-            if kind == "lines":
+            if kind in ("poetry", "list"):
                 body = "<br/>\n".join((INDENT if indented else "") + render_run(run) for indented, run in lines)
-                out.append(f"<p>{body}</p>")
+                # The firmware finds poetry by this exact markup.
+                start = '<p class="poetry">' if kind == "poetry" else "<p>"
+                out.append(f"{start}{body}</p>")
             elif kind == "note":
                 out.append(f"<p>{render_run(lines[0][1], all_italic=True)}</p>")
             else:
@@ -303,7 +308,7 @@ def parse_usx(data, code):
             else:
                 pending += item[0]
         if style in USX_LINES:
-            chapter.add_line(run, USX_LINES[style])
+            chapter.add_line(run, USX_LINES[style], "list" if style.startswith("li") else "poetry")
         else:
             chapter.add(USX_BLOCKS[style], run)
     return chapters
@@ -569,7 +574,7 @@ def verse_texts(chapters):
     for c, chapter in enumerate(chapters, 1):
         key = None
         for kind, lines in chapter.blocks:
-            if kind not in ("p", "lines"):
+            if kind not in ("p", "poetry"):
                 continue
             for _, run in lines:
                 for item in run:

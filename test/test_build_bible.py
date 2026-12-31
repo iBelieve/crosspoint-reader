@@ -41,6 +41,7 @@ def para(style, body):
     return f'<para style="{style}">{body}</para>'
 
 
+POETRY = '<p class="poetry">'
 NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
 
 PSA_USX = usx(
@@ -141,13 +142,13 @@ class BsbTest(unittest.TestCase):
             self.psa[0].html(),
             "<h2>BOOK I</h2>\n<h3>A Sample Heading</h3>\n"
             f"<p>{v(1)}<i>A song of testing.</i></p>\n"
-            f"<p>First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
+            f"{POETRY}First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
             f"{v(2)}Third line,<br/>\n{indent}{v(3)}indented verse.</p>\n"
-            f"<p>{v(4)}New stanza.</p>",
+            f"{POETRY}{v(4)}New stanza.</p>",
         )
 
     def test_hebrew_dropped(self):
-        self.assertEqual(self.psa[1].html(), f"<h4>ALEPH</h4>\n<p>{v(1)}Another song.</p>")
+        self.assertEqual(self.psa[1].html(), f"<h4>ALEPH</h4>\n{POETRY}{v(1)}Another song.</p>")
 
     def test_prose_and_lists(self):
         self.assertEqual(
@@ -159,6 +160,22 @@ class BsbTest(unittest.TestCase):
             f"<p>{v(4)}one item<br/>\n{'&#160;' * 3}sub item</p>\n"
             f"<p>{v(5)}Total: two.</p>",
         )
+
+    def test_poetry_marked_apart_from_prose(self):
+        body = (
+            para("p", verse(1) + "He sang:") + para("q1", "One line,") + para("qr", "Selah") + para("p", "Then left.")
+        )
+        html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
+        self.assertEqual(
+            html, f"<p>{v(1)}He sang:</p>\n{POETRY}One line,<br/>\n{'&#160;' * 3}Selah</p>\n<p>Then left.</p>"
+        )
+
+    def test_list_with_poetry_lines_unmarked(self):
+        for first, second in (("li1", "qr"), ("q1", "li1")):
+            body = para(first, verse(1) + "Item.") + para(second, "Amen.") + '<para style="b"/>' + para("q1", "Song.")
+            html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
+            self.assertTrue(html.startswith(f"<p>{v(1)}Item.<br/>\n"), html)
+            self.assertTrue(html.endswith(f"Amen.</p>\n{POETRY}Song.</p>"), html)
 
     def test_ellipsis_kept(self):
         self.assertEqual(bb.tidy_bsb("numbered . . . 40"), "numbered . . . 40")
@@ -305,7 +322,7 @@ class KjvTest(unittest.TestCase):
         self.assertIn(
             f"<p>{v(1)}And the reader was <i>well</i> pleased.</p>\n"
             f"<p>Then came LORD. {v(2)}He said,</p>\n"
-            "<p><i>go now</i><br/>\nhome.</p>",
+            f"{POETRY}<i>go now</i><br/>\nhome.</p>",
             html,
         )
         self.assertNotIn("FOOTNOTE", html)
@@ -329,7 +346,7 @@ class KjvTest(unittest.TestCase):
         self.assertEqual(len(self.warnings), 1)
         self.warnings.clear()
         layout = "\\c 1\n\\q1\n\\v 1 alpha x\n\\q1 y delta epsilon.\n\\v 2 Next.\n"
-        self.assertEqual(self.convert(text, layout), [f"<p>{v(1)}alpha beta gamma delta epsilon. {v(2)}Next.</p>"])
+        self.assertEqual(self.convert(text, layout), [f"{POETRY}{v(1)}alpha beta gamma delta epsilon. {v(2)}Next.</p>"])
         self.assertEqual(len(self.warnings), 1)
 
     def test_break_inside_italics(self):
@@ -346,9 +363,16 @@ class KjvTest(unittest.TestCase):
         self.assertEqual(
             self.convert(text, layout),
             [
-                f"<p>{v(1)}He sang:</p>\n<p>one two,<br/>\nthree four.<br/>\n{v(2)}Five six.</p>\n"
-                f"<p>{v(3)}Seven.</p>\n<p>{v(4)}Done.</p>"
+                f"<p>{v(1)}He sang:</p>\n{POETRY}one two,<br/>\nthree four.<br/>\n{v(2)}Five six.</p>\n"
+                f"{POETRY}{v(3)}Seven.</p>\n<p>{v(4)}Done.</p>"
             ],
+        )
+
+    def test_poetry_continues_into_next_chapter(self):
+        text = "\\c 1\n\\p\n\\v 1 One.\n\\c 2\n\\p\n\\v 1 Two. He left.\n"
+        layout = "\\c 1\n\\q1\n\\v 1 One.\n\\c 2\n\\q1\n\\v 1 Two.\n\\m He left.\n"
+        self.assertEqual(
+            self.convert(text, layout), [f"{POETRY}{v(1)}One.</p>", f"{POETRY}{v(1)}Two.</p>\n<p>He left.</p>"]
         )
 
     def test_new_block_despite_nb(self):
@@ -369,8 +393,8 @@ class KjvTest(unittest.TestCase):
         self.assertEqual(
             self.convert(text, layout, "PSA"),
             [
-                f"<p><i>A Psalm of David.</i></p>\n<p>{v(1)}One.</p>",
-                f"<h4>ALEPH.</h4>\n<p>{v(1)}Two.</p>\n<h4>BETH.</h4>\n<p>{v(2)}Three.</p>\n"
+                f"<p><i>A Psalm of David.</i></p>\n{POETRY}{v(1)}One.</p>",
+                f"<h4>ALEPH.</h4>\n{POETRY}{v(1)}Two.</p>\n<h4>BETH.</h4>\n{POETRY}{v(2)}Three.</p>\n"
                 "<p><i>Written from Rome.</i></p>",
             ],
         )
