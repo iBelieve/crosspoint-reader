@@ -123,7 +123,8 @@ steps by Good or by Easy, which the steps alone do not tell.
 
 They are worked out as if the misses came first, followed only by Good up to the
 last step. After other answers, or if Anki moves the card to a quieter day, its
-own result can differ a little.
+own result can differ a little. They do not hold for a repeat on a later study day
+than the answer before it; the reader then shows no days.
 
 ### How the reader uses it
 

@@ -382,9 +382,11 @@ void FlashcardStudyActivity::drawHoldHints() {
 void FlashcardStudyActivity::drawIntervals() {
   char intervals[flashcards::RATING_COUNT][16];
   const bool repeat = session.queue.isRepeat(card);
+  const uint32_t now = FlashcardSession::now();
   for (size_t i = 0; i < flashcards::RATING_COUNT; ++i) {
     if (repeat) {
-      formatInterval(session.queue.nextInterval(card, static_cast<Rating>(i + 1)), intervals[i], sizeof(intervals[i]));
+      formatInterval(session.queue.nextInterval(card, static_cast<Rating>(i + 1), now), intervals[i],
+                     sizeof(intervals[i]));
     } else {
       snprintf(intervals[i], sizeof(intervals[i]), "%.*s", static_cast<int>(sizeof(record.labels[i])),
                record.labels[i]);

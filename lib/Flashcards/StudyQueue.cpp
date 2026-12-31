@@ -213,7 +213,7 @@ NextCard StudyQueue::next(const uint16_t deck, const uint32_t now) {
 
 DeckCounts StudyQueue::counts(const uint16_t deck, const uint32_t now) { return survey(deck, now).counts; }
 
-StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating rating) const {
+StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating rating, const uint32_t today) const {
   if (!state.answered) {
     uint8_t step = state.step;
     if (rating == Rating::Again) step = 0;
@@ -224,6 +224,8 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
   // Outside the steps, a card back after some days is a review: only Again repeats it.
   constexpr Outcome UNKNOWN{0, 0, false};
   if (!state.inSteps && rating != Rating::Again) return UNKNOWN;
+  // The service worked the days out for answers on one day; Anki gives others once a night has passed.
+  const RepeatRecord repeats = state.answeredDay == today ? state.repeats : RepeatRecord{};
   const DeckRecord& deck = file->deck(state.deck);
   const bool relearning = state.relearning || !state.inSteps;
   const uint32_t* steps = relearning ? deck.relearnSteps : deck.learnSteps;
@@ -250,11 +252,11 @@ StudyQueue::Outcome StudyQueue::outcomeOf(const CardState& state, const Rating r
       break;
     case Rating::Good:
       step++;
-      if (step >= count) return Outcome{state.repeats.days[state.misses].good, 0, false};
+      if (step >= count) return Outcome{repeats.days[state.misses].good, 0, false};
       delay = steps[step];
       break;
     case Rating::Easy:
-      return Outcome{state.repeats.days[state.misses].easy, 0, false};
+      return Outcome{repeats.days[state.misses].easy, 0, false};
   }
   if (delay == 0 || delay > INT32_MAX) return UNKNOWN;
   return Outcome{-static_cast<int32_t>(delay), step, relearning};
@@ -316,12 +318,12 @@ void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32
   // Repeats on the same day do not count towards the daily limits.
   if (state.phase == Phase::Waiting) addToTally(state, done.get());
 
+  const bool suspended = rating == Rating::Again && state.suspendedByAgain;
+  const Outcome outcome = suspended ? Outcome{0, 0, false} : outcomeOf(state, rating, today);
+  if (state.answered && state.answeredDay != today) state.repeats = {};
   if (state.answeredDay != today) state.buries = 0;
   state.buries |= buriedBy(state);
   state.answeredDay = today;
-
-  const bool suspended = rating == Rating::Again && state.suspendedByAgain;
-  const Outcome outcome = suspended ? Outcome{0, 0, false} : outcomeOf(state, rating);
   if (rating == Rating::Again && state.misses + 1U < REPEAT_MISSES) state.misses++;
   state.inSteps = outcome.interval < 0;
   state.step = outcome.step;
@@ -341,8 +343,8 @@ void StudyQueue::applyRating(CardState& state, const Rating rating, const uint32
   }
 }
 
-int32_t StudyQueue::nextInterval(const uint32_t card, const Rating rating) const {
-  return card < cardCount ? outcomeOf(states[card], rating).interval : 0;
+int32_t StudyQueue::nextInterval(const uint32_t card, const Rating rating, const uint32_t now) const {
+  return card < cardCount ? outcomeOf(states[card], rating, dayOf(now)).interval : 0;
 }
 
 bool StudyQueue::answer(const uint32_t card, const Rating rating, const int64_t nowMs, const uint32_t takenMs) {

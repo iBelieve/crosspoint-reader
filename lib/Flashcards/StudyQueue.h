@@ -59,7 +59,7 @@ class StudyQueue {
 
   // What `rating` would do now: days if positive, seconds if negative, or 0
   // when only the service can tell.
-  int32_t nextInterval(uint32_t card, Rating rating) const;
+  int32_t nextInterval(uint32_t card, Rating rating, uint32_t now) const;
   // True once the card was answered here: its stored interval labels and hint
   // settings are out of date, and the whole hint should be shown.
   bool isRepeat(const uint32_t card) const { return card < cardCount && states[card].answered; }
@@ -111,7 +111,7 @@ class StudyQueue {
   bool build(CardFile& cards, AnswerLog& answers, const Answer* takenBack);
   Survey survey(uint16_t deck, uint32_t now);
   bool readStates();
-  Outcome outcomeOf(const CardState& state, Rating rating) const;
+  Outcome outcomeOf(const CardState& state, Rating rating, uint32_t today) const;
   void apply(uint32_t card, const Answer& answer);
   void applyAction(uint32_t card, CardAction action, uint32_t now);
   void applyRating(CardState& state, Rating rating, uint32_t now);
