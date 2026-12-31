@@ -78,11 +78,12 @@ BOOKS = [
     for code, name in (entry.split(" ", 1) for entry in entries.split("|"))
 ]
 
+# A later EHV build uses the EPUB title "EHV Bible".
 VERSIONS = {
     "bsb": {
         "id": "BSB",
         "title": "Berean Standard Bible",
-        "book_title": "The Holy Bible, Berean Standard Bible",
+        "book_title": "BSB Bible",
         "creator": "Berean Bible Translation Committee",
         # First printed in 2016; the copyright page of bereanbible.com/bsb.pdf lists it.
         "published": "2016",
@@ -95,7 +96,7 @@ VERSIONS = {
     "kjv": {
         "id": "KJV",
         "title": "King James Version",
-        "book_title": "The Holy Bible, King James Version",
+        "book_title": "KJV Bible",
         "creator": "Translators of the 1611 King James Version; eBible.org",
         "published": "1611",
         "notice": "King James Version, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph "
