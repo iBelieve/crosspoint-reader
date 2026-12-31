@@ -332,7 +332,7 @@ TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
   }
 }
 
-TEST_F(BibleVerseParser, WrappedPoetryLinesHangPastBothLineIndents) {
+TEST_F(BibleVerseParser, WrappedPoetryLinesKeepTheirIndent) {
   const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
   write("<p class=\"poetry\">" + line + "<br/>&#160;&#160;&#160;" + verse(2) + line + "</p><p>" + line + " omega</p>");
   bibleLayout = true;
@@ -349,14 +349,13 @@ TEST_F(BibleVerseParser, WrappedPoetryLinesHangPastBothLineIndents) {
     SCOPED_TRACE(hide);
     const Layout out = layout(hide);
     const int margin = out.find("alpha").x;
-    const int hang = nth(out, "kilo", 1).x;
+    EXPECT_EQ(nth(out, "kilo", 1).x, margin);
 
     const Word& lineStart = hide ? nth(out, "alpha", 2) : out.find("2");
     EXPECT_GT(lineStart.x, margin);
     const Word& continued = hide ? nth(out, "kilo", 2) : nth(out, "juliet", 2);
     EXPECT_EQ(continued.y, lineStart.y + 16);
-    EXPECT_GT(continued.x, lineStart.x);
-    EXPECT_EQ(continued.x, hang);
+    EXPECT_EQ(continued.x, lineStart.x);
 
     EXPECT_EQ(nth(out, "kilo", 3).x, margin);
   }

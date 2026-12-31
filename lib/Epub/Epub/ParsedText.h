@@ -122,7 +122,6 @@ class ParsedText {
 
   std::string_view wordAt(const size_t i) const { return wordStore.view(words[i]); }
   bool storeWord(std::string_view text, WordStore::StoredWord& out);
-  static constexpr int WRAP_INDENT_SPACES = 5;
   bool isNumberGap(size_t wordIndex, const std::vector<bool>& continuesVec) const;
   uint32_t visibleOffsetBaseAt(size_t wordIndex) const;
   uint32_t visibleOffsetAt(size_t wordIndex) const;
@@ -181,7 +180,7 @@ class ParsedText {
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
   void suppressFirstLineIndent() { firstLineConsumed = true; }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
-  // Wrapped lines hang to the right of the line's own indent.
+  // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
   void setWrapIndent(const bool on) { wrapIndent = on; }
   // A no-break space after a superscript number is half as wide and never stretched.
   void setTightNumberGap(const bool on) { tightNumberGap = on; }

@@ -774,17 +774,14 @@ bool ParsedText::isNumberGap(const size_t wordIndex, const std::vector<bool>& co
          (getWordStyleAt(wordIndex - 1) & EpdFontFamily::SUP) != 0;
 }
 
-// Poetry has lines at the margin and lines one step in. Wrapped lines go past both, so that they
-// do not look like lines of their own. The leading spaces are words.
+// The width of a line's first-line indent and its leading spaces, which are words of their own.
 int ParsedText::measureWrapIndent(const GfxRenderer& renderer, const int fontId,
                                   const std::vector<uint16_t>& wordWidths) const {
   int width = resolveFirstLineIndent(true, renderer, fontId);
   for (size_t i = 0; i < words.size() && wordAt(i) == " "; ++i) {
     width += wordWidths[i];
   }
-  const int step =
-      scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * WRAP_INDENT_SPACES;
-  return std::max(width + step, 2 * step);
+  return width;
 }
 
 int ParsedText::resolveLineIndent(const bool firstLine, const GfxRenderer& renderer, const int fontId,
