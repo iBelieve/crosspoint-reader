@@ -220,6 +220,21 @@ def first_verse(screens, prefix, code, chapter):
     return int("".join(str("abcdefghij".index(ch)) for ch in found.group(1)))
 
 
+def case_scan(program, out):
+    card = Card(program, out, "scan", bibles=())
+    try:
+        # Thirty-two other EPUB names in /Bibles must not hide a Bible in /Bible.
+        for i in range(32):
+            (card.sd / "Bibles" / f"junk{i:02d}.epub").write_bytes(b"not a bible")
+        (card.sd / "Bible").mkdir()
+        make_bible(card.sd / "Bible" / "aaa.epub", "AAA", "A")
+        start = page("A", "GEN", 1)
+        screens = card.run(go_home(open_from_home(start)))
+        check(any(start in s for s in screens), "a Bible in /Bible was hidden by 32 other EPUB names")
+    finally:
+        card.close()
+
+
 def case_missing(program, out):
     card = Card(program, out, "missing", bibles=())
     try:
@@ -489,6 +504,7 @@ def case_sync(program, out):
 
 CASES = {
     "missing": case_missing,
+    "scan": case_scan,
     "fixture": case_fixture,
     "home": case_home,
     "legacy": case_legacy,

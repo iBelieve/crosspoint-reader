@@ -14,7 +14,6 @@
 
 namespace {
 constexpr size_t NAME_BUFFER_SIZE = 256;
-constexpr size_t MAX_CANDIDATES = 32;
 }  // namespace
 
 bool bibleLibrary::readIndex(const std::string& path, bible::Index& index) {
@@ -49,25 +48,23 @@ std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view ke
     LOG_ERR("BIBLE", "OOM: file name buffer");
     return versions;
   }
-  std::vector<std::string> paths;
   // The card may already have the older folder. Scan both, and keep the spelling on the card.
+  // Invalid EPUB names are not kept, so a later Bible is still found.
+  bible::Index index;
   for (const char* folderPath : {bible::FOLDER, bible::LEGACY_FOLDER}) {
-    if (paths.size() >= MAX_CANDIDATES || !Storage.exists(folderPath)) continue;
+    if (!Storage.exists(folderPath)) continue;
     auto dir = Storage.open(folderPath);
     if (!dir || !dir.isDirectory()) continue;
     const std::string folder(name.get(), dir.getName(name.get(), NAME_BUFFER_SIZE));
     dir.rewindDirectory();
-    for (auto file = dir.openNextFile(); file && paths.size() < MAX_CANDIDATES; file = dir.openNextFile()) {
+    for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
       if (file.isDirectory()) continue;
       file.getName(name.get(), NAME_BUFFER_SIZE);
-      if (bible::isVersionFileName(name.get())) paths.push_back(bible::versionPath(folder, name.get()));
+      if (!bible::isVersionFileName(name.get())) continue;
+      std::string path = bible::versionPath(folder, name.get());
+      if (readIndex(path, index)) versions.push_back({std::move(path), index.id(), index.title()});
     }
     dir.close();
-  }
-
-  bible::Index index;
-  for (auto& path : paths) {
-    if (readIndex(path, index)) versions.push_back({std::move(path), index.id(), index.title()});
   }
   bible::arrangeVersions(versions, keepPath);
   return versions;
