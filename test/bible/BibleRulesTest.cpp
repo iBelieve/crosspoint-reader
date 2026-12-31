@@ -124,11 +124,14 @@ TEST(BibleVerses, EncodesTheHeaderBit) {
   }
 }
 
-TEST(BibleVerses, MatchesOnlyPoetryParagraphs) {
-  EXPECT_TRUE(isPoetryParagraph("p", "poetry"));
-  EXPECT_FALSE(isPoetryParagraph("div", "poetry"));
-  EXPECT_FALSE(isPoetryParagraph("p", ""));
-  EXPECT_FALSE(isPoetryParagraph("p", "prose"));
+TEST(BibleVerses, MatchesOnlyPoetryAndLists) {
+  EXPECT_TRUE(isLineParagraph("p", "poetry"));
+  EXPECT_TRUE(isLineParagraph("p", "list"));
+  EXPECT_TRUE(isLineParagraph("p", "inset list"));
+  EXPECT_FALSE(isLineParagraph("p", "inset"));
+  EXPECT_FALSE(isLineParagraph("div", "poetry"));
+  EXPECT_FALSE(isLineParagraph("p", ""));
+  EXPECT_FALSE(isLineParagraph("p", "prose"));
 }
 
 TEST(BibleVerses, MatchesOnlyTheVerseWrapper) {

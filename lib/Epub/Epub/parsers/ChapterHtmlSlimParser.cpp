@@ -743,7 +743,7 @@ void ChapterHtmlSlimParser::cancelDropCapToWord() {
 void ChapterHtmlSlimParser::layoutCurrentBlock(const bool includeLastLine) {
   if (stopRequested) return;
 #if CROSSPOINT_BIBLE
-  markPoetryWrap();
+  markLineWrap();
 #endif
   const int layoutFontId = prepareBlockFont(
       *currentTextBlock, inlineSize.valid ? inlineSize.scale : currentTextBlock->getBlockStyle().fontScale);
@@ -1008,9 +1008,9 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 
 // start a new text block if needed
 #if CROSSPOINT_BIBLE
-void ChapterHtmlSlimParser::markPoetryWrap() {
+void ChapterHtmlSlimParser::markLineWrap() {
   if (!currentTextBlock) return;
-  currentTextBlock->setWrapIndent(poetryParagraph);
+  currentTextBlock->setWrapIndent(lineParagraph);
   currentTextBlock->setTightNumberGap(bibleLayout);
 }
 #endif
@@ -1069,7 +1069,7 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     layoutOom = true;  // parseStep() turns this into ParseStatus::Error
   }
 #if CROSSPOINT_BIBLE
-  markPoetryWrap();
+  markLineWrap();
 #endif
   wordsExtractedInBlock = 0;
   listItemBulletOnly = false;
@@ -2364,7 +2364,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->blockStyleStack.back().getCombinedBlockStyle(headerBlockStyle, BlockStyle::CombineAxis::Horizontal);
     self->pushBlockStyle(accumulated);
 #if CROSSPOINT_BIBLE
-    self->poetryParagraph = false;
+    self->lineParagraph = false;
 #endif
     self->startNewTextBlock(accumulated.withoutBottom());
     self->pushBlockTextStyleEntry(cssStyle);
@@ -2400,14 +2400,14 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
           self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
       // After inheritance, so the user's setting and the book's style are both covered.
       if (self->bibleLayout) {
-        self->poetryParagraph = bible::isPoetryParagraph(name, classAttr.c_str());
+        self->lineParagraph = bible::isLineParagraph(name, classAttr.c_str());
         // A Bible's stylesheet centers only titles and inscriptions, which the user's alignment must not move.
         if (cssStyle.hasTextAlign()) {
           accumulated.alignment = cssStyle.textAlign;
           accumulated.textAlignDefined = true;
         }
       }
-      if (self->poetryParagraph && accumulated.alignment == CssTextAlign::Justify) {
+      if (self->lineParagraph && accumulated.alignment == CssTextAlign::Justify) {
         accumulated.alignment = CssTextAlign::Left;
         accumulated.textAlignDefined = false;  // so a right-to-left line starts at the right
       }

@@ -82,18 +82,21 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 
 | Markup | Meaning | Look |
 | --- | --- | --- |
+| `<p class="book-top">` | Line above a book's title, such as `The Gospel According to` | 1.2 times, italic, centered |
+| `<h1 class="book">` | Title of a book that has an introduction | 1.5 times the text size, bold, centered |
 | `<h1>` | Division of the Psalter, such as `BOOK I` | 1.5 times the text size, bold, centered |
+| `<p class="intro">` | Introduction to a book | Text size, italic |
 | `<p class="range">` | Psalms in that division | 1.2 times, italic, centered |
 | `<h2 class="chapter">` | Chapter, such as `Psalm 119` | 1.2 times, bold, centered |
 | `<h3>` | Section, such as `The Creation` | Text size, bold, left |
 | `<h3 class="psalm">` | Heading of a Psalm | Text size, bold italic, centered |
-| `<h4>` | Subsection, such as `The First Day` | Text size, italic, left |
+| `<h4>` | Subsection, such as `The First Day`, or a speaker in the Song of Songs | Text size, italic, left |
 | `<h4 class="letter">` | Psalm 119 letter, such as `ALEPH` | Text size, bold, centered |
 | `<p class="note">` | Closing note, such as the one after Habakkuk 3 | Text size, italic, centered |
 | `<p class="center">` | Inscription, such as `TO AN UNKNOWN GOD.` | Text size, centered |
 
 - Every chapter has one `h2.chapter`, whose text matches its table of contents
-  entry. Only a Psalter division comes before it. A Psalm whose heading follows
+  entry. Only a book's title and introduction or a Psalter division comes before it. A Psalm whose heading follows
   has `class="chapter psalm"`, which leaves little space between the two.
 - The firmware applies a Bible's stylesheet even with Embedded Style off, because
   the tags alone would give the wrong sizes.
@@ -107,6 +110,8 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 - Verse lookup reads only the verse wrapper, so digits in a heading are not verse
   numbers. Switching versions from the first page of a chapter opens the first
   page in the other version, so the heading stays in view.
+
+Footnotes, cross references, and parallel passages are left out of every version.
 
 ## Verse numbers
 
@@ -148,6 +153,27 @@ Each paragraph of poetry is written like this:
   by five no-break spaces.
 - Prose paragraphs stay plain `<p>` and follow the usual alignment rules. An
   ordinary EPUB ignores the class.
+
+## Lists and inset paragraphs
+
+A list is written like poetry, with `class="list"`. The firmware lays it out the
+same way: left-aligned, with each wrapped line at the indent of its own start.
+
+```html
+<p class="list"><span class="v"><sup>2</sup>&#160;</span>The sons of Japheth:<br/>
+&#160;&#160;&#160;&#160;&#160;Gomer, Magog, and Madai.</p>
+```
+
+`<p class="inset">`, `inset2`, and `inset3` are ordinary paragraphs with a left
+margin, for speeches and letters. `<p class="inset list">` is an inset paragraph
+with indented lines under it, such as an answer. The firmware compares the
+`class` with exactly `poetry`, `list`, or `inset list`.
+
+## The divine name
+
+Where the source marks it, the converter writes `<span class="sc">Lord</span>`,
+which the stylesheet shows in small capitals. The BSB and KJV sources have `LORD`
+in capitals, and it stays that way.
 
 ## Psalm titles
 
