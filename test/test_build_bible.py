@@ -1,0 +1,381 @@
+"""Tests for scripts/build_bible.py, using small synthetic sources."""
+
+import contextlib
+import importlib.util
+import io
+import struct
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("build_bible", ROOT / "scripts" / "build_bible.py")
+bb = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bb)
+
+OPF = {"o": "http://www.idpf.org/2007/opf", "dc": "http://purl.org/dc/elements/1.1/"}
+XHTML = {"x": "http://www.w3.org/1999/xhtml"}
+
+
+def v(n):
+    return f'<span class="v"><sup>{n}</sup>&#160;</span>'
+
+
+def usx(code, body):
+    return f'<?xml version="1.0"?><usx version="3.0"><book code="{code}" style="id">x</book>{body}</usx>'.encode()
+
+
+def chapter(n):
+    return f'<chapter number="{n}" style="c"/>'
+
+
+def verse(n):
+    return f'<verse number="{n}" style="v"/>'
+
+
+def para(style, body):
+    return f'<para style="{style}">{body}</para>'
+
+
+NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
+
+PSA_USX = usx(
+    "PSA",
+    para("h", "Psalm")
+    + para("mt1", "Psalms")
+    + chapter(1)
+    + para("ms", "BOOK I")
+    + para("s1", "A Sample Heading")
+    + para("r", '(<ref loc="GEN 1:1">Genesis 1:1</ref>)')
+    + para("d", verse(1) + "A song of testing.")
+    + para("q1", "First line of the song,")
+    + para("q2", "second line &amp; more;")
+    + para("q1", verse(2) + "Third line,")
+    + para("q2", verse(3) + "indented verse.")
+    + '<para style="b"/>'
+    + para("q1", verse(4) + "New stanza.")
+    + '<chapter eid="PSA 1"/>'
+    + chapter(2)
+    + para("qa", "א")
+    + para("qa", "ALEPH")
+    + para("q1", verse(1) + "Another song."),
+)
+JHN_USX = usx(
+    "JHN",
+    chapter(1)
+    + para("s2", "Opening")
+    + para("p", f' {verse(1)}In the <char style="add">very</char> start{NOTE} was text. <verse eid="JHN 1:1"/>')
+    + para("p", f'{verse(2)}He said, <char style="wj">“Go <char style="add">now</char>.”</char>{verse(3)}And went')
+    + para("p", "onward.")
+    + para("li1", verse(4) + "one item")
+    + para("li2", "sub item")
+    + para("lf", verse(5) + "Total: two ."),
+)
+
+
+def usfm(code, body):
+    return f"\\id {code} Sample\n\\h Sample\n\\mt1 SAMPLE\n{body}"
+
+
+KJV_TEXT = usfm(
+    "ACT",
+    "\\c 1\n\\p\n"
+    '\\v 1 ¶ \\w And|strong="G1161"\\w* the reader was \\add well\\add* pleased. Then came \\nd \\+w LORD|strong="H3068"\\+w*\\nd*.'
+    "\\f + \\fr 1.1 \\ft FOOTNOTE\\f*\n"
+    '\\v 2 \\wj He said, \\+add  \\+w go|strong="G1"\\+w* now\\+add* home.\\wj*\n',
+)
+KJV_LAYOUT = usfm(
+    "ACT",
+    "\\c 1\n\\m\n\\v 1 And the reader was well pleased.\n\\p Then came \\sc Lord\\sc*.\n"
+    "\\v 2 He said,\n\\q1 Go now\n\\q1 Home.\n",
+)
+
+
+def zipped(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def table(*codes):
+    return [book for book in bb.BOOKS if book[1] in codes]
+
+
+def bsb_fixture():
+    """A three-chapter EPUB built by the converter from synthetic text."""
+    books = table("PSA", "JHN")
+    with mock.patch.multiple(bb, BOOKS=books, CHAPTER_COUNT=3), mock.patch.dict(bb.VERSIONS["bsb"], verses=10):
+        converted = bb.convert("bsb", zipped({"JHN.usx": JHN_USX, "PSA.usx": PSA_USX}))
+    return bb.build_epub(bb.VERSIONS["bsb"], converted, bb.load_cover("bsb"))
+
+
+def kjv_fixture():
+    with mock.patch.multiple(bb, BOOKS=table("ACT"), CHAPTER_COUNT=1), mock.patch.dict(bb.VERSIONS["kjv"], verses=2):
+        converted = bb.convert(
+            "kjv",
+            zipped({"74-ACTeng-kjv.usfm": KJV_TEXT, "41-TOBeng-kjv.usfm": "\\id TOB\n\\c 1\n\\unknown x"}),
+            zipped({"74-ACTengkjvcpb.usfm": KJV_LAYOUT}),
+        )
+    return bb.build_epub(bb.VERSIONS["kjv"], converted, bb.load_cover("kjv"))
+
+
+def read(epub, name):
+    with zipfile.ZipFile(io.BytesIO(epub)) as archive:
+        return archive.read(name).decode()
+
+
+class BsbTest(unittest.TestCase):
+    def setUp(self):
+        self.psa = bb.parse_usx(PSA_USX, "PSA")
+        self.jhn = bb.parse_usx(JHN_USX, "JHN")[0].html()
+
+    def test_poetry(self):
+        indent = "&#160;" * 3
+        self.assertEqual(
+            self.psa[0].html(),
+            "<h2>BOOK I</h2>\n<h3>A Sample Heading</h3>\n"
+            f"<p>{v(1)}<i>A song of testing.</i></p>\n"
+            f"<p>First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
+            f"{v(2)}Third line,<br/>\n{indent}{v(3)}indented verse.</p>\n"
+            f"<p>{v(4)}New stanza.</p>",
+        )
+
+    def test_hebrew_dropped(self):
+        self.assertEqual(self.psa[1].html(), f"<h4>ALEPH</h4>\n<p>{v(1)}Another song.</p>")
+
+    def test_prose_and_lists(self):
+        self.assertEqual(
+            self.jhn,
+            "<h4>Opening</h4>\n"
+            f"<p>{v(1)}In the very start was text.</p>\n"
+            f"<p>{v(2)}He said, “Go now.” {v(3)}And went</p>\n"
+            "<p>onward.</p>\n"
+            f"<p>{v(4)}one item<br/>\n{'&#160;' * 3}sub item</p>\n"
+            f"<p>{v(5)}Total: two.</p>",
+        )
+
+    def test_ellipsis_kept(self):
+        self.assertEqual(bb.tidy_bsb("numbered . . . 40"), "numbered . . . 40")
+        self.assertEqual(bb.tidy_bsb("said, ‘ I go"), "said, ‘I go")
+
+    def test_unknown_markup_fails(self):
+        for body in (para("zz", "x"), para("p", '<char style="zz">x</char>'), "<table/>"):
+            with self.assertRaises(bb.ConvertError):
+                bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")
+
+    def test_bad_structure_fails(self):
+        for data in (usx("GEN", chapter(2)), usx("EXO", chapter(1)), usx("GEN", para("p", "x")), b"<usx"):
+            with self.assertRaises(bb.ConvertError):
+                bb.parse_usx(data, "GEN")
+
+    def test_counts_checked(self):
+        with mock.patch.object(bb, "BOOKS", table("PSA")), self.assertRaisesRegex(bb.ConvertError, "expected"):
+            bb.convert("bsb", zipped({"PSA.usx": PSA_USX}))
+        with self.assertRaisesRegex(bb.ConvertError, "missing books"):
+            bb.convert("bsb", zipped({"PSA.usx": PSA_USX}))
+
+
+class EpubTest(unittest.TestCase):
+    def setUp(self):
+        self.epub = bsb_fixture()
+        self.archive = zipfile.ZipFile(io.BytesIO(self.epub))
+        self.opf = ET.fromstring(self.archive.read("content.opf"))
+
+    def test_index(self):
+        rows = read(self.epub, "META-INF/crosspoint-bible.txt").splitlines()
+        self.assertEqual(rows[:3], ["crosspoint-bible\t1", "id\tBSB", "title\tBerean Standard Bible"])
+        self.assertTrue(rows[3].startswith("notice\t"))
+        self.assertEqual(
+            rows[4:],
+            [
+                "group\tPoetry & Wisdom",
+                "book\tPSA\t2\tPsalms\tPsalm",
+                "group\tGospels & Acts",
+                "book\tJHN\t1\tJohn\tJohn",
+            ],
+        )
+
+    def test_index_limits(self):
+        books = [(table("GEN")[0], [bb.Chapter()])]
+        for change in ({"id": "X" * 13}, {"title": "x" * 65}, {"notice": "a\tb"}, {"notice": "x" * 9000}):
+            with self.assertRaises(bb.ConvertError):
+                bb.build_index({**bb.VERSIONS["bsb"], **change}, books)
+        with self.assertRaises(bb.ConvertError):
+            bb.build_index(bb.VERSIONS["bsb"], [(table("GEN")[0], [bb.Chapter()] * 201)])
+
+    def test_full_table_fits_index(self):
+        self.assertEqual(len(bb.BOOKS), 66)
+        self.assertEqual(len({book[1] for book in bb.BOOKS}), 66)
+        self.assertEqual(bb.BOOKS[29][1], "AMO")
+        bb.build_index(bb.VERSIONS["bsb"], [(book, [None] * 150) for book in bb.BOOKS])
+
+    def test_zip_layout(self):
+        infos = self.archive.infolist()
+        self.assertEqual([i.filename for i in infos[:2]], ["mimetype", "META-INF/crosspoint-bible.txt"])
+        self.assertEqual(infos[0].compress_type, zipfile.ZIP_STORED)
+        self.assertEqual(infos[-1].filename, "cover.png")
+        self.assertEqual(infos[-1].compress_type, zipfile.ZIP_STORED)
+        for info in infos:
+            self.assertEqual(info.date_time, (1980, 1, 1, 0, 0, 0))
+            if info.filename.endswith((".xhtml", ".opf", ".ncx", ".xml")):
+                ET.fromstring(self.archive.read(info))
+
+    def test_deterministic(self):
+        self.assertEqual(self.epub, bsb_fixture())
+
+    def test_spine_and_toc(self):
+        hrefs = {i.get("id"): i.get("href") for i in self.opf.iterfind(".//o:item", OPF)}
+        spine = [hrefs[i.get("idref")] for i in self.opf.iterfind(".//o:itemref", OPF)]
+        self.assertEqual(spine, ["c/PSA001.xhtml", "c/PSA002.xhtml", "c/JHN001.xhtml"])
+        nav = ET.fromstring(self.archive.read("nav.xhtml"))
+        links = [(a.get("href"), a.text) for a in nav.iterfind(".//x:a", XHTML)]
+        self.assertEqual(links, list(zip(spine, ["Psalm 1", "Psalm 2", "John 1"])))
+        self.assertEqual(self.opf.find(".//dc:identifier", OPF).text, "urn:crosspoint-bible:BSB")
+
+    def test_cover(self):
+        self.assertEqual(self.archive.read("cover.png"), (bb.COVER_DIR / "bsb.png").read_bytes())
+        item = self.opf.find(".//o:item[@id='cover']", OPF)
+        self.assertEqual(
+            item.attrib, {"id": "cover", "href": "cover.png", "media-type": "image/png", "properties": "cover-image"}
+        )
+        self.assertEqual(self.opf.find(".//o:meta[@name='cover']", OPF).get("content"), "cover")
+        self.assertIsNone(self.opf.find("o:guide", OPF))
+
+    def test_missing_cover(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(bb, "COVER_DIR", Path(empty)):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                cover = bb.load_cover("bsb")
+            self.assertIsNone(cover)
+            self.assertIn("no cover", err.getvalue())
+        epub = bb.build_epub(bb.VERSIONS["bsb"], [(table("PSA")[0], bb.parse_usx(PSA_USX, "PSA"))], cover)
+        with zipfile.ZipFile(io.BytesIO(epub)) as archive:
+            self.assertNotIn("cover.png", archive.namelist())
+        self.assertNotIn('"cover', read(epub, "content.opf"))
+
+    def test_committed_covers(self):
+        for name in bb.VERSIONS:
+            data = (bb.COVER_DIR / f"{name}.png").read_bytes()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", data[16:29])
+            self.assertEqual((width, height, depth, color, interlace), (480, 800, 8, 0, 0))
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "src.zip"
+            source.write_bytes(zipped({"PSA.usx": PSA_USX}))
+            out = Path(temp) / "out.epub"
+            args = ["--source", str(source), "-o", str(out)]
+            with mock.patch.multiple(bb, BOOKS=table("PSA"), CHAPTER_COUNT=2):
+                with mock.patch.dict(bb.VERSIONS["bsb"], verses=5), contextlib.redirect_stdout(io.StringIO()) as log:
+                    self.assertEqual(bb.main(args), 0)
+                self.assertIn("2 chapters, 5 verses", log.getvalue())
+                self.assertTrue(zipfile.is_zipfile(out))
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(bb.main(args), 1)
+
+
+class KjvTest(unittest.TestCase):
+    def setUp(self):
+        self.warnings = []
+
+    def convert(self, text, layout, code="GEN"):
+        chapters = bb.convert_kjv_book(code, usfm(code, text), usfm(code, layout), self.warnings.append)
+        return [c.html() for c in chapters]
+
+    def test_markup_and_fixture(self):
+        html = read(kjv_fixture(), "c/ACT001.xhtml")
+        self.assertIn(
+            f"<p>{v(1)}And the reader was <i>well</i> pleased.</p>\n"
+            f"<p>Then came LORD. {v(2)}He said,</p>\n"
+            "<p><i>go now</i><br/>\nhome.</p>",
+            html,
+        )
+        self.assertNotIn("FOOTNOTE", html)
+
+    def test_break_at_verse_start_ignores_source_breaks(self):
+        text = "\\c 1\n\\p\n\\v 1 One.\n\\p\n\\v 2 Two.\n\\v 3 Three.\n"
+        layout = "\\c 1\n\\p\n\\v 1 One.\n\\v 2 Two.\n\\p\n\\v 3 Three.\n"
+        self.assertEqual(self.convert(text, layout), [f"<p>{v(1)}One. {v(2)}Two.</p>\n<p>{v(3)}Three.</p>"])
+
+    def test_mid_verse_with_respelled_neighbor(self):
+        text = "\\c 1\n\\p\n\\v 1 He went out. Shew me the way.\n"
+        layout = "\\c 1\n\\p\n\\v 1 He went out.\n\\p Show me the way.\n"
+        self.assertEqual(self.convert(text, layout), [f"<p>{v(1)}He went out.</p>\n<p>Shew me the way.</p>"])
+
+    def test_fallback(self):
+        text = "\\c 1\n\\p\n\\v 1 alpha beta gamma delta epsilon.\n\\v 2 Next.\n"
+        layout = "\\c 1\n\\p\n\\v 1 alpha beta gamma x\n\\p y\n\\v 2 Next.\n"
+        self.assertEqual(
+            self.convert(text, layout), [f"<p>{v(1)}alpha beta gamma delta epsilon.</p>\n<p>{v(2)}Next.</p>"]
+        )
+        self.assertEqual(len(self.warnings), 1)
+        self.warnings.clear()
+        layout = "\\c 1\n\\q1\n\\v 1 alpha x\n\\q1 y delta epsilon.\n\\v 2 Next.\n"
+        self.assertEqual(self.convert(text, layout), [f"<p>{v(1)}alpha beta gamma delta epsilon. {v(2)}Next.</p>"])
+        self.assertEqual(len(self.warnings), 1)
+
+    def test_break_inside_italics(self):
+        text = "\\c 1\n\\p\n\\v 1 He \\add was very glad\\add* then.\n"
+        layout = "\\c 1\n\\p\n\\v 1 He was\n\\p very glad then.\n"
+        self.assertEqual(self.convert(text, layout), [f"<p>{v(1)}He <i>was</i></p>\n<p><i>very glad</i> then.</p>"])
+
+    def test_poetry(self):
+        text = "\\c 1\n\\p\n\\v 1 He sang: one two, three four.\n\\v 2 Five six.\n\\v 3 Seven.\n\\v 4 Done.\n"
+        layout = (
+            "\\c 1\n\\p\n\\v 1 He sang:\n\\q1 One two,\n\\q1 Three four.\n\\q1\n\\v 2 Five six.\n"
+            "\\b\n\\q1\n\\v 3 Seven.\n\\m\n\\v 4 Done.\n"
+        )
+        self.assertEqual(
+            self.convert(text, layout),
+            [
+                f"<p>{v(1)}He sang:</p>\n<p>one two,<br/>\nthree four.<br/>\n{v(2)}Five six.</p>\n"
+                f"<p>{v(3)}Seven.</p>\n<p>{v(4)}Done.</p>"
+            ],
+        )
+
+    def test_new_block_despite_nb(self):
+        body = "\\c 1\n\\p\n\\v 1 One\n\\c 2\n\\nb\n\\v 1 two.\n"
+        self.assertEqual(self.convert(body, body), [f"<p>{v(1)}One</p>", f"<p>{v(1)}two.</p>"])
+
+    def test_titles_labels_and_endings(self):
+        text = (
+            "\\c 1\n\\d A Psalm \\add of\\add* David.\n\\q1\n\\v 1 One.\n"
+            "\\c 2\n\\s1 \\tl  א ALEPH.\\tl*\n\\q1\n\\v 1 Two.\n\\b\n\\s1 \\tl  ב BETH.\\tl*\n\\q1\n\\v 2 Three.\n"
+            "\\s1 Written \\add from\\add* Rome.\n"
+        )
+        layout = (
+            "\\c 1\n\\d A Psalm of David.\n\\q1\n\\v 1 One.\n"
+            "\\c 2\n\\qc ALEPH.\n\\q1\n\\v 1 (א) Two.\n\\qc BETH.\n\\q1\n\\v 2 (ב) Three.\n"
+            "\\b\n\\mi ¶ Written from Rome.\n\\d The end.\n"
+        )
+        self.assertEqual(
+            self.convert(text, layout, "PSA"),
+            [
+                f"<p><i>A Psalm of David.</i></p>\n<p>{v(1)}One.</p>",
+                f"<h4>ALEPH.</h4>\n<p>{v(1)}Two.</p>\n<h4>BETH.</h4>\n<p>{v(2)}Three.</p>\n"
+                "<p><i>Written from Rome.</i></p>",
+            ],
+        )
+
+    def test_errors(self):
+        good = "\\c 1\n\\p\n\\v 1 One.\n"
+        for bad in (
+            "\\c 1\n\\zz\n\\v 1 One.\n",
+            "\\c 1\n\\p\n\\v 1 \\bd One.\\bd*\n",
+            "\\c 1\n\\p\n\\v 1 \\add One.\n",
+        ):
+            with self.assertRaises(bb.ConvertError):
+                self.convert(bad, good)
+            with self.assertRaises(bb.ConvertError):
+                self.convert(good, bad)
+        with self.assertRaisesRegex(bb.ConvertError, "differ"):
+            self.convert(good, good + "\\v 2 Two.\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

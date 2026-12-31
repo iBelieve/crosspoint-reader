@@ -262,6 +262,10 @@ jobs:
           python3 -m unittest discover -s test -p test_i18n_build_conditions.py
           node --test test/firmware_comment.test.js
 
+      - name: Test Bible converter
+        if: matrix.cc == 'gcc-13'
+        run: python3 -m unittest discover -s test -p test_build_bible.py
+
       - name: Test web UI plugin navigation
         if: matrix.cc == 'gcc-13'
         timeout-minutes: 5
