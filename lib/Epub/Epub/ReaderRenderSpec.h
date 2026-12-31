@@ -35,6 +35,14 @@ struct ReaderRenderSpec {
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
   bool bibleLayout = false;  // poetry paragraphs are never justified
+
+  void useBibleLayout() {
+    bibleLayout = true;
+    embeddedStyle = true;  // a Bible's heading tags give no sizes, so its stylesheet always applies
+    // A gap alone separates paragraphs, as in the BSB's PDF.
+    extraParagraphSpacing = true;
+    paragraphIndentSpaces = 0;
+  }
 #endif
 };
 

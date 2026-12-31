@@ -1012,8 +1012,6 @@ void ChapterHtmlSlimParser::markPoetryWrap() {
   if (!currentTextBlock) return;
   currentTextBlock->setWrapIndent(poetryParagraph);
   currentTextBlock->setTightNumberGap(bibleLayout);
-  // Poetry and Psalm titles ignore the reader's paragraph indent, including Book's Style.
-  currentTextBlock->setParagraphIndentSpaces(noFirstLineIndent ? 0 : paragraphIndentSpaces);
 }
 #endif
 
@@ -2367,7 +2365,6 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->pushBlockStyle(accumulated);
 #if CROSSPOINT_BIBLE
     self->poetryParagraph = false;
-    self->noFirstLineIndent = false;
 #endif
     self->startNewTextBlock(accumulated.withoutBottom());
     self->pushBlockTextStyleEntry(cssStyle);
@@ -2404,7 +2401,6 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       // After inheritance, so the user's setting and the book's style are both covered.
       if (self->bibleLayout) {
         self->poetryParagraph = bible::isPoetryParagraph(name, classAttr.c_str());
-        self->noFirstLineIndent = self->poetryParagraph || bible::isPsalmTitleParagraph(name, classAttr.c_str());
         // A Bible's stylesheet centers only titles and inscriptions, which the user's alignment must not move.
         if (cssStyle.hasTextAlign()) {
           accumulated.alignment = cssStyle.textAlign;

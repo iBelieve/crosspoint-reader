@@ -186,7 +186,6 @@ class ParsedText {
   }
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
   void suppressFirstLineIndent() { firstLineConsumed = true; }
-  void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
 #if CROSSPOINT_BIBLE
   // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
   void setWrapIndent(const bool on) { wrapIndent = on; }

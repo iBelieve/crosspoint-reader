@@ -99,8 +99,11 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
   the tags alone would give the wrong sizes.
 - In a Bible, `text-align` on a paragraph wins over the Paragraph Alignment
   setting, so set it only where the text must not follow that setting. A heading
-  with `font-weight: normal` is not bold. The Extra Paragraph Spacing setting adds
-  nothing below a heading, so the stylesheet sets that space.
+  with `font-weight: normal` is not bold.
+- In a Bible, a gap of half a line follows every paragraph, and nothing has a
+  first-line indent, whatever the Extra Paragraph Spacing and Paragraph
+  Indentation settings and a positive `text-indent` in the stylesheet. The firmware adds no
+  gap below a heading, so the stylesheet sets that space.
 - Verse lookup reads only the verse wrapper, so digits in a heading are not verse
   numbers. Switching versions from the first page of a chapter opens the first
   page in the other version, so the heading stays in view.
@@ -139,13 +142,12 @@ Each paragraph of poetry is written like this:
   script) wherever it would otherwise be justified. This holds for every
   alignment setting, with embedded styles on or off. Centered and right-aligned
   text keeps its alignment.
-- In a Bible, the paragraph has no first-line indent, whatever the Paragraph
-  Indentation setting. A line that wraps continues at the same indent as the
-  line it continues: at the margin for a line that starts there, and after the
-  leading no-break spaces for a line that starts with them. The converter indents
-  the second line of a couplet by five no-break spaces.
-- Prose paragraphs stay plain `<p>` and follow the usual alignment and indent
-  rules. An ordinary EPUB ignores the class.
+- A line that wraps continues at the same indent as the line it continues: at the
+  margin for a line that starts there, and after the leading no-break spaces for
+  a line that starts with them. The converter indents the second line of a couplet
+  by five no-break spaces.
+- Prose paragraphs stay plain `<p>` and follow the usual alignment rules. An
+  ordinary EPUB ignores the class.
 
 ## Psalm titles
 
@@ -155,10 +157,7 @@ A Psalm title is written like this:
 <p class="psalm-title"><span class="v"><sup>1</sup>&#160;</span><i>A Psalm of David.</i></p>
 ```
 
-- The paragraph is a `<p>` whose `class` is exactly `psalm-title`.
-- In a Bible, the paragraph has no first-line indent, whatever the Paragraph
-  Indentation setting. The stylesheet centers it.
-- An ordinary EPUB ignores the class.
+The stylesheet centers it. The firmware does not look at the class.
 
 All other markup is ordinary XHTML.
 

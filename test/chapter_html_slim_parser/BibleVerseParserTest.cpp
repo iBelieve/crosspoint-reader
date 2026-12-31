@@ -105,9 +105,14 @@ class BibleVerseParser : public ::testing::Test {
         }
       }
     };
-    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, extraSpacing, alignment, 480, height, hyphenation,
-                                 false, collect, embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
-    parser.setParagraphIndentSpaces(indent);
+    ReaderRenderSpec spec;
+    spec.extraParagraphSpacing = extraSpacing;
+    spec.paragraphIndentSpaces = indent;
+    if (bibleLayout) spec.useBibleLayout();
+    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, spec.extraParagraphSpacing, alignment, 480, height,
+                                 hyphenation, false, collect, embeddedStyle, "", "", 0, {}, nullptr,
+                                 embeddedStyle ? &css : nullptr);
+    parser.setParagraphIndentSpaces(spec.paragraphIndentSpaces);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
     EXPECT_TRUE(parser.parseAndBuildPages());
@@ -371,14 +376,9 @@ TEST_F(BibleVerseParser, OnlyTheStylesheetSpacesABiblesHeadings) {
   extraSpacing = true;
   const int plain = gap("Psalm", "Title");
   bibleLayout = true;
-  extraSpacing = false;
   const int lines = gap("Psalm", "Title");
-  const int heading = gap("Title", "one");
-  EXPECT_GT(heading, gap("one", "two"));
-  extraSpacing = true;
-  EXPECT_EQ(gap("Psalm", "Title"), lines);
   EXPECT_LT(lines, plain);
-  EXPECT_EQ(gap("Title", "one"), heading);
+  EXPECT_GT(gap("Title", "one"), gap("one", "two"));
   EXPECT_GT(gap("one", "two"), lines);
 }
 
@@ -464,24 +464,27 @@ TEST_F(BibleVerseParser, WrappedPoetryStaysAtTheMarginOutsideBibles) {
   EXPECT_TRUE(wrapped);
 }
 
-TEST_F(BibleVerseParser, PoetryAndPsalmTitlesSkipTheFirstLineIndent) {
+TEST_F(BibleVerseParser, AGapAloneSeparatesABiblesParagraphs) {
+  loadCss("p { text-indent: 2em; } h3 { text-align: left; }");
   write(
-      "<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p><p>after "
-      "line</p>");
-  bibleLayout = true;
-  const Layout out = layout(false, true, 800, 2);
-  EXPECT_GT(out.find("prose").x, out.find("stanza").x);
-  EXPECT_EQ(out.find("A").x, out.find("stanza").x);
-  EXPECT_EQ(out.find("stanza").x, 0);
-  EXPECT_EQ(out.find("after").x, out.find("prose").x);
-}
-
-TEST_F(BibleVerseParser, FirstLineIndentStaysOutsideBibles) {
-  write("<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p>");
-  const Layout out = layout(false, true, 800, 2);
-  EXPECT_EQ(out.find("stanza").x, out.find("prose").x);
-  EXPECT_EQ(out.find("A").x, out.find("prose").x);
-  EXPECT_GT(out.find("prose").x, 0);
+      "<h3>Heading</h3><p>prose<br/>line</p><p class=\"poetry\">stanza</p><p class=\"psalm-title\">title</p>"
+      "<p>after</p>");
+  for (const uint8_t indent : {uint8_t{2}, PARAGRAPH_INDENT_BOOK_STYLE}) {
+    for (const bool spacing : {false, true}) {
+      SCOPED_TRACE(testing::Message() << "indent " << int{indent} << ", spacing " << spacing);
+      extraSpacing = spacing;
+      bibleLayout = false;
+      const Layout ordinary = layout(false, true, 800, indent);
+      EXPECT_GT(ordinary.find("prose").x, 0);
+      EXPECT_GT(ordinary.find("stanza").x, 0);
+      bibleLayout = true;
+      const Layout bible = layout(false, true, 800, indent);
+      for (const Word& word : bible.words) EXPECT_EQ(word.x, 0) << word.text;
+      const int line = bible.find("line").y - bible.find("prose").y;
+      EXPECT_GT(bible.find("stanza").y - bible.find("line").y, line);
+      EXPECT_GT(bible.find("after").y - bible.find("title").y, line);
+    }
+  }
 }
 
 TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
@@ -512,15 +515,4 @@ TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
   const Layout ordinary = layout(false);
   EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::BOLD_ITALIC);
   EXPECT_EQ(ordinary.find("Title").align, CssTextAlign::Justify);
-}
-
-TEST_F(BibleVerseParser, PoetrySkipsTheBooksTextIndent) {
-  loadCss("p { text-indent: 2em; }");
-  write("<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p>");
-  bibleLayout = true;
-  alignment = static_cast<uint8_t>(CssTextAlign::Left);
-  const Layout out = layout(false, true, 800, PARAGRAPH_INDENT_BOOK_STYLE);
-  EXPECT_GT(out.find("prose").x, 0);
-  EXPECT_EQ(out.find("stanza").x, 0);
-  EXPECT_EQ(out.find("A").x, 0);
 }

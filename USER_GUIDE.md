@@ -302,11 +302,12 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Portrait 180°" - Portrait, upside down
   - "Landscape CCW" - Landscape, rotated counter-clockwise
 
-- **Extra Paragraph Spacing**: Add vertical space between paragraphs in Reading Mode when "ON".
+- **Extra Paragraph Spacing**: Add vertical space between paragraphs in Reading Mode when "ON". Bibles always have this space.
 
 - **Paragraph Indentation**: Set first-line paragraph indentation in **Text Settings → Layout** or the web settings page:
   - "Book's Style" - Follow the EPUB's CSS `text-indent` when **Embedded Style** is on, or use no indent when it is off.
   - "0"–"5" - Override non-negative first-line indentation with a fixed width in spaces ("0" keeps the first line flush). Negative hanging indents from the book's CSS are preserved when **Embedded Style** is on.
+  - Bibles ignore this setting: a gap separates their paragraphs, and no paragraph has a first-line indent.
 
 - **Dictionary**: Select the StarDict dictionary used for word lookups while reading, or "None" to disable lookups. *(Only shown when at least one dictionary folder exists under `/dictionaries/` on the SD card — see [docs/dictionary.md](docs/dictionary.md) for setup and usage.)*
 
