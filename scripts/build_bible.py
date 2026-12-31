@@ -84,7 +84,7 @@ VERSIONS = {
         "title": "Berean Standard Bible",
         "book_title": "The Holy Bible, Berean Standard Bible",
         "creator": "Berean Bible Translation Committee",
-        # First printed in 2016, as the Berean Study Bible (bereanbible.com/bsb.pdf).
+        # First printed in 2016; the copyright page of bereanbible.com/bsb.pdf lists it.
         "published": "2016",
         "notice": "The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, "
         "Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. "

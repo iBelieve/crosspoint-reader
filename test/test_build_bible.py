@@ -276,6 +276,11 @@ class EpubTest(unittest.TestCase):
             self.assertIsNone(opf.find(".//dc:publisher", OPF))
             self.assertIn(f"<head><title>{title}</title></head>", read(epub, "nav.xhtml"))
             self.assertIn(f"<docTitle><text>{title}</text></docTitle>", read(epub, "toc.ncx"))
+            self.assertEqual(
+                read(epub, "META-INF/crosspoint-bible.txt").splitlines()[2], f"title\t{title.split(', ')[1]}"
+            )
+            first = "PSA001" if date == "2016" else "ACT001"
+            self.assertIn(f"<title>{'Psalm' if date == '2016' else 'Acts'} 1</title>", read(epub, f"c/{first}.xhtml"))
 
     def test_cover(self):
         self.assertEqual(self.archive.read("cover.png"), (bb.COVER_DIR / "bsb.png").read_bytes())
