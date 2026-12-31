@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "BibleIndex.h"
+
 namespace bible {
 
 size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow* out) {
@@ -19,13 +21,14 @@ size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow
   return count;
 }
 
-bool needsLayout(const MenuRow row) {
+bool needsLayout(const MenuRow row, const bool atEndOfBook) {
   switch (row) {
     case MenuRow::ToggleBookmark:
     case MenuRow::LookUp:
     case MenuRow::CreateClipping:
-    case MenuRow::Sync:
       return true;
+    case MenuRow::Sync:
+      return !atEndOfBook;
     case MenuRow::GoToChapter:
     case MenuRow::Version:
     case MenuRow::VerseNumbers:
@@ -44,6 +47,15 @@ bool needsLayout(const MenuRow row) {
 
 bool isVersionFileName(const std::string_view name) {
   return !name.empty() && name.front() != '.' && FsHelpers::hasEpubExtension(name);
+}
+
+std::string versionPath(const std::string_view folderName, const std::string_view fileName) {
+  std::string path = "/";
+  path += folderName;
+  if (folderName.find('/') != std::string_view::npos || !isBibleFolder(path)) path = FOLDER;
+  path += '/';
+  path += fileName;
+  return path;
 }
 
 void arrangeVersions(std::vector<Version>& versions, const std::string_view keepPath) {

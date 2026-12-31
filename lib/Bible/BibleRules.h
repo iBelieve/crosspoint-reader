@@ -35,8 +35,9 @@ constexpr MenuRows rowBit(const MenuRow row) { return static_cast<MenuRows>(1u <
 // stock reader menu offers; the Bible's own rows are added.
 size_t selectMenuRows(MenuRows offered, size_t versionCount, MenuRow* out);
 
-// Actions that need the chapter's layout in memory.
-bool needsLayout(MenuRow row);
+// Actions that need the chapter's layout in memory. The end-of-book screen has none,
+// and sync runs there without it.
+bool needsLayout(MenuRow row, bool atEndOfBook = false);
 
 inline constexpr size_t MAX_VERSIONS = 8;
 
@@ -48,6 +49,9 @@ struct Version {
 
 // True for a file name in /Bible that may be a Bible.
 bool isVersionFileName(std::string_view name);
+// The path of a file in the Bible folder, spelled as `folderName` is on the card so that
+// it matches the path Browse Files uses.
+std::string versionPath(std::string_view folderName, std::string_view fileName);
 // Keeps the first file by name for each id, sorts by id, and keeps MAX_VERSIONS.
 // `keepPath`, when listed, is never dropped by the cap.
 void arrangeVersions(std::vector<Version>& versions, std::string_view keepPath = {});
@@ -55,18 +59,12 @@ void arrangeVersions(std::vector<Version>& versions, std::string_view keepPath =
 int chooseVersion(const std::vector<Version>& versions, std::string_view id);
 std::string versionLabel(const Version& version);
 
-// The verse a switch carried over, reused until the reader moves.
+// The verse a switch carried over, reused until the reader moves and clears it. It is
+// not tied to a page, so it survives a reflow.
 struct CarriedVerse {
   int verse = 0;  // 0: start of the chapter
   int spine = -1;
-  int page = -1;  // -1 until the page is drawn
-  void landed(int atSpine, int atPage) {
-    if (verse > 0 && page < 0) {
-      spine = atSpine;
-      page = atPage;
-    }
-  }
-  bool holds(const int atSpine, const int atPage) const { return verse > 0 && spine == atSpine && page == atPage; }
+  bool holds(const int atSpine) const { return verse > 0 && spine == atSpine; }
 };
 
 // Which recent book supplies the sleep cover. -1 keeps `openPath`.

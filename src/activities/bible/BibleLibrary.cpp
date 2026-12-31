@@ -52,12 +52,13 @@ std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view ke
     LOG_ERR("BIBLE", "OOM: file name buffer");
     return versions;
   }
+  const std::string folder(name.get(), dir.getName(name.get(), NAME_BUFFER_SIZE));
   std::vector<std::string> paths;
   dir.rewindDirectory();
   for (auto file = dir.openNextFile(); file && paths.size() < MAX_CANDIDATES; file = dir.openNextFile()) {
     if (file.isDirectory()) continue;
     file.getName(name.get(), NAME_BUFFER_SIZE);
-    if (bible::isVersionFileName(name.get())) paths.push_back(std::string(bible::FOLDER) + "/" + name.get());
+    if (bible::isVersionFileName(name.get())) paths.push_back(bible::versionPath(folder, name.get()));
   }
   dir.close();
 

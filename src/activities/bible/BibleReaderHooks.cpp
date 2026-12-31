@@ -169,12 +169,14 @@ void EpubReaderMenuActivity::switchBibleVersion(const int choice) {
   }
   const bible::Chapter at = from.chapterAt(bibleSpine);
   const bible::Target target = bible::resolveTarget(from, at, to);
-  pendingSwitch = {versions[choice].path, to.spineIndex(target.at), 0, target.match == bible::Match::Same};
-  const auto leave = [this] {
+  const PendingSwitch next{versions[choice].path, to.spineIndex(target.at), 0, target.match == bible::Match::Same};
+  // Armed only on leaving, so backing out of the prompt leaves nothing behind.
+  const auto leave = [this, next] {
+    pendingSwitch = next;
     setResult(MenuResult{static_cast<int>(MenuAction::BIBLE_VERSION), pendingOrientation, 0});
     finish();
   };
-  if (pendingSwitch.keepVerse) {
+  if (next.keepVerse) {
     leave();
     return;
   }
@@ -189,7 +191,6 @@ void EpubReaderMenuActivity::switchBibleVersion(const int choice) {
                             if (answer == 0) {
                               leave();
                             } else {
-                              pendingSwitch = {};
                               requestUpdate();
                             }
                           });
@@ -232,7 +233,7 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
     if (arrival.verse > 0) {
       const Section chapter(epub, currentSpineIndex, renderer);
       pendingOffsetJump = chapter.findVerseOffset(arrival.verse);
-      if (pendingOffsetJump) bibleState->carried.verse = arrival.verse;
+      if (pendingOffsetJump) bibleState->carried = {arrival.verse, currentSpineIndex};
     }
   } else if (!progressLoaded) {
     currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
@@ -260,10 +261,7 @@ void EpubReaderActivity::noteBibleMove(const bool counted) {
   if (counted) readerSession.noteTurn(true, true);
 }
 
-void EpubReaderActivity::noteBibleDrawn() {
-  if (section && !isAtEndOfBook()) bibleState->carried.landed(currentSpineIndex, section->currentPage);
-  bibleState->drawn = true;
-}
+void EpubReaderActivity::noteBibleDrawn() { bibleState->drawn = true; }
 
 void EpubReaderActivity::pauseForBibleScreen() {
   pendingManualTurn = 0;
@@ -346,7 +344,7 @@ bool EpubReaderActivity::handleBibleAction(const Action action) {
     switchBibleVersion();
     return true;
   }
-  if (!bible::needsLayout(row)) return false;
+  if (!bible::needsLayout(row, isAtEndOfBook())) return false;
   RenderLock lock;
   if (section) return false;
   bibleState->drawn = false;
@@ -376,7 +374,7 @@ void EpubReaderActivity::switchBibleVersion() {
     const bible::CarriedVerse& carried = bibleState->carried;
     if (!pendingSwitch.keepVerse || isAtEndOfBook()) {
       pendingSwitch.verse = 0;
-    } else if (carried.holds(currentSpineIndex, page) || (carried.verse > 0 && carried.page < 0)) {
+    } else if (carried.holds(currentSpineIndex)) {
       pendingSwitch.verse = carried.verse;
     } else if (page > 0) {
       const std::optional<uint32_t> offset =

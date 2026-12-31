@@ -42,6 +42,16 @@ TEST(BibleMenu, KnowsWhichActionsNeedTheLayout) {
   for (const MenuRow row : {MenuRow::GoToChapter, MenuRow::TextSettings, MenuRow::Bookmarks, MenuRow::GoHome}) {
     EXPECT_FALSE(needsLayout(row));
   }
+  EXPECT_FALSE(needsLayout(MenuRow::Sync, true));
+  EXPECT_TRUE(needsLayout(MenuRow::ToggleBookmark, true));
+}
+
+TEST(BibleVersions, KeepsTheFolderNameOnTheCard) {
+  EXPECT_EQ(versionPath("Bible", "bsb.epub"), "/Bible/bsb.epub");
+  EXPECT_EQ(versionPath("bible", "bsb.epub"), "/bible/bsb.epub");
+  EXPECT_EQ(versionPath("BIBLE", "kjv.epub"), "/BIBLE/kjv.epub");
+  EXPECT_EQ(versionPath("", "bsb.epub"), "/Bible/bsb.epub");
+  EXPECT_EQ(versionPath("other", "bsb.epub"), "/Bible/bsb.epub");
 }
 
 TEST(BibleVersions, AcceptsOnlyVisibleEpubs) {
@@ -84,17 +94,11 @@ TEST(BibleVersions, ChoosesTheRememberedVersion) {
   EXPECT_EQ(chooseVersion({}, "KJV"), -1);
 }
 
-TEST(BibleVersions, ReusesTheCarriedVerseUntilMoving) {
-  CarriedVerse carried;
-  carried.landed(4, 2);
-  EXPECT_FALSE(carried.holds(4, 2));
-  carried.verse = 16;
-  carried.landed(4, 2);
-  carried.landed(4, 3);
-  EXPECT_TRUE(carried.holds(4, 2));
-  EXPECT_EQ(carried.verse, 16);
-  EXPECT_FALSE(carried.holds(4, 3));
-  EXPECT_FALSE(carried.holds(5, 2));
+TEST(BibleVersions, ReusesTheCarriedVerseInItsChapter) {
+  EXPECT_FALSE(CarriedVerse{}.holds(-1));
+  const CarriedVerse carried{16, 4};
+  EXPECT_TRUE(carried.holds(4));
+  EXPECT_FALSE(carried.holds(5));
 }
 
 TEST(BibleSleepCover, ChoosesTheCover) {

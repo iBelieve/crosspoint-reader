@@ -315,6 +315,8 @@ def case_bookmark(program, out):
         script.key("DOWN").key("ENTER").screen("Book not available")
         script.key("DOWN").key("ENTER").idle(400)
         script.key("ENTER").screen("BBB Test Bible").key("DOWN").key("ENTER").screen("Book not available")
+        script.key("BACK").idle(400)
+        script.key("ENTER").screen("BBB Test Bible").key("DOWN").key("ENTER").screen("Book not available")
         card.run(go_home(script.key("ENTER").screen(page("B", "JHN", 1))))
         check(card.load("bible.json")["bible"] == "BBB", "the offered chapter did not open")
     finally:
@@ -420,6 +422,16 @@ def case_sync(program, out):
         card.run(script.key("SLEEP").wait("Sync on sleep: progress upload"))
         check(len(server.uploads) == 3, f"{len(server.uploads)} uploads after sleep")
         check("DocFragment[4]" in server.uploads[2]["progress"], server.uploads[2]["progress"])
+
+        # Skipping past the last chapter leaves no layout, and sync still runs.
+        card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 3})
+        for progress in card.cache.glob("*/progress.bin"):
+            progress.unlink()
+        script = Script().screen(page("A", "JHN", 3))  # wakes in the reader
+        script.key("RIGHT", hold=1000).screen("End of book")
+        open_menu(script).key("UP").key("UP").key("ENTER")
+        card.run(script.wait("Update progress response").wait("Silent restart"))
+        check(len(server.uploads) == 4, f"{len(server.uploads)} uploads after the end of the book")
     finally:
         server.close()
         card.close()
