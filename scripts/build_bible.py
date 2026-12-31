@@ -82,6 +82,10 @@ VERSIONS = {
     "bsb": {
         "id": "BSB",
         "title": "Berean Standard Bible",
+        "book_title": "The Holy Bible, Berean Standard Bible",
+        "creator": "Berean Bible Translation Committee",
+        # First printed in 2016, as the Berean Study Bible (bereanbible.com/bsb.pdf).
+        "published": "2016",
         "notice": "The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, "
         "Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. "
         "This text of God's Word has been dedicated to the public domain.",
@@ -91,6 +95,9 @@ VERSIONS = {
     "kjv": {
         "id": "KJV",
         "title": "King James Version",
+        "book_title": "The Holy Bible, King James Version",
+        "creator": "Translators of the 1611 King James Version; eBible.org",
+        "published": "1611",
         "notice": "King James Version, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph "
         "Bible of 1873. Public domain outside the United Kingdom, where rights are vested in the Crown.",
         "url": "https://ebible.org/Scriptures/eng-kjv_usfm.zip",
@@ -698,7 +705,7 @@ def build_index(version, books):
 def build_epub(version, books, cover=None):
     """books: [((group, code, name, short), [Chapter])]. Returns the EPUB bytes."""
     identifier = f"urn:crosspoint-bible:{version['id']}"
-    title = escape(version["title"])
+    title = escape(version["book_title"])
     entries = []
     for (_, code, _, short), chapters in books:
         for n, chapter in enumerate(chapters, 1):
@@ -706,7 +713,7 @@ def build_epub(version, books, cover=None):
 
     nav = "\n".join(f'<li><a href="{href}">{escape(label)}</a></li>' for _, href, label, _ in entries)
     nav = xhtml(
-        version["title"],
+        version["book_title"],
         f'<nav epub:type="toc" id="toc">\n<ol>\n{nav}\n</ol>\n</nav>',
         ' xmlns:epub="http://www.idpf.org/2007/ops"',
     )
@@ -733,7 +740,9 @@ def build_epub(version, books, cover=None):
         f'{XML}<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">\n'
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
         f'<dc:identifier id="bookid">{identifier}</dc:identifier>\n'
-        f"<dc:title>{title}</dc:title>\n<dc:language>en</dc:language>\n"
+        f"<dc:title>{title}</dc:title>\n"
+        f"<dc:creator>{escape(version['creator'])}</dc:creator>\n"
+        f"<dc:date>{version['published']}</dc:date>\n<dc:language>en</dc:language>\n"
         f"<dc:rights>{escape(version['notice'])}</dc:rights>\n"
         # EPUB 3 requires this field; a fixed value keeps the output identical.
         '<meta property="dcterms:modified">2000-01-01T00:00:00Z</meta>\n'

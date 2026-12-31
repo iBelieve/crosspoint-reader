@@ -260,6 +260,23 @@ class EpubTest(unittest.TestCase):
         self.assertEqual(links, list(zip(spine, ["Psalm 1", "Psalm 2", "John 1"])))
         self.assertEqual(self.opf.find(".//dc:identifier", OPF).text, "urn:crosspoint-bible:BSB")
 
+    def test_book_metadata(self):
+        for epub, title, creator, date in (
+            (self.epub, "The Holy Bible, Berean Standard Bible", "Berean Bible Translation Committee", "2016"),
+            (
+                kjv_fixture(),
+                "The Holy Bible, King James Version",
+                "Translators of the 1611 King James Version; eBible.org",
+                "1611",
+            ),
+        ):
+            opf = ET.fromstring(zipfile.ZipFile(io.BytesIO(epub)).read("content.opf"))
+            found = {tag: opf.find(f".//dc:{tag}", OPF).text for tag in ("title", "creator", "date")}
+            self.assertEqual(found, {"title": title, "creator": creator, "date": date})
+            self.assertIsNone(opf.find(".//dc:publisher", OPF))
+            self.assertIn(f"<head><title>{title}</title></head>", read(epub, "nav.xhtml"))
+            self.assertIn(f"<docTitle><text>{title}</text></docTitle>", read(epub, "toc.ncx"))
+
     def test_cover(self):
         self.assertEqual(self.archive.read("cover.png"), (bb.COVER_DIR / "bsb.png").read_bytes())
         item = self.opf.find(".//o:item[@id='cover']", OPF)
