@@ -116,7 +116,7 @@ class ConvertError(Exception):
 # --- Output model -----------------------------------------------------------
 # A run is a list of items: an int is a verse number, (text, italic) is text.
 # A block is (kind, lines), where kind is "p", "poetry", "list", "note", "h2",
-# "h3" or "h4" and each line is (indented, run).
+# "h3", "h4" or "psalm-title" and each line is (indented, run).
 
 
 def plain(run):
@@ -216,6 +216,9 @@ class Chapter:
                 out.append(f"{start}{body}</p>")
             elif kind == "note":
                 out.append(f"<p>{render_run(lines[0][1], all_italic=True)}</p>")
+            elif kind == "psalm-title":
+                # The firmware finds Psalm titles by this exact markup.
+                out.append(f'<p class="psalm-title">{render_run(lines[0][1], all_italic=True)}</p>')
             else:
                 out.append(f"<{kind}>{render_run(lines[0][1])}</{kind}>")
         return "\n".join(out)
@@ -316,6 +319,9 @@ def parse_usx(data, code):
                 pending += item[0]
         if style in USX_LINES:
             chapter.add_line(run, USX_LINES[style], "list" if style.startswith("li") else "poetry")
+        elif style == "d" and code == "PSA" and any(isinstance(i, int) for i in run):
+            # Only the titles of Psalms; the BSB also styles Zechariah 12:1 and the five book labels as "d".
+            chapter.add("psalm-title", run)
         else:
             chapter.add(USX_BLOCKS[style], run)
     return chapters
@@ -624,7 +630,9 @@ def convert_kjv_book(code, text_data, layout_data, warn):
         chapter = chapters[-1]
         for marker, aside in text_book.before.get(key, []):
             flush()
-            if marker == "d":
+            if marker == "d" and code == "PSA":
+                chapter.add("psalm-title", aside)
+            elif marker == "d":
                 chapter.add("note", aside)
             elif marker == "s1":
                 chapter.add("h4", [(strip_hebrew(t), i) for t, i in aside])

@@ -42,6 +42,7 @@ def para(style, body):
 
 
 POETRY = '<p class="poetry">'
+PSALM_TITLE = '<p class="psalm-title">'
 NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
 
 PSA_USX = usx(
@@ -141,7 +142,7 @@ class BsbTest(unittest.TestCase):
         self.assertEqual(
             self.psa[0].html(),
             "<h2>BOOK I</h2>\n<h3>A Sample Heading</h3>\n"
-            f"<p>{v(1)}<i>A song of testing.</i></p>\n"
+            f"{PSALM_TITLE}{v(1)}<i>A song of testing.</i></p>\n"
             f"{POETRY}First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
             f"{v(2)}Third line,<br/>\n{indent}{v(3)}indented verse.</p>\n"
             f"{POETRY}{v(4)}New stanza.</p>",
@@ -176,6 +177,15 @@ class BsbTest(unittest.TestCase):
             html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
             self.assertTrue(html.startswith(f"<p>{v(1)}Item.<br/>\n"), html)
             self.assertTrue(html.endswith(f"Amen.</p>\n{POETRY}Song.</p>"), html)
+
+    def test_only_psalm_titles_marked(self):
+        label = bb.parse_usx(usx("PSA", chapter(1) + para("d", "Psalms 1\u201341")), "PSA")[0].html()
+        self.assertEqual(label, "<p><i>Psalms 1\u201341</i></p>")
+        burden = para("d", verse(1) + "The burden of the word.")
+        self.assertEqual(
+            bb.parse_usx(usx("ZEC", chapter(1) + burden), "ZEC")[0].html(),
+            f"<p>{v(1)}<i>The burden of the word.</i></p>",
+        )
 
     def test_ellipsis_kept(self):
         self.assertEqual(bb.tidy_bsb("numbered . . . 40"), "numbered . . . 40")
@@ -431,7 +441,7 @@ class KjvTest(unittest.TestCase):
         self.assertEqual(
             self.convert(text, layout, "PSA"),
             [
-                f"<p><i>A Psalm of David.</i></p>\n{POETRY}{v(1)}One.</p>",
+                f"{PSALM_TITLE}<i>A Psalm of David.</i></p>\n{POETRY}{v(1)}One.</p>",
                 f"<h4>ALEPH.</h4>\n{POETRY}{v(1)}Two.</p>\n<h4>BETH.</h4>\n{POETRY}{v(2)}Three.</p>\n"
                 "<p><i>Written from Rome.</i></p>",
             ],
