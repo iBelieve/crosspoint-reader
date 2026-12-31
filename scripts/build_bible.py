@@ -78,13 +78,14 @@ BOOKS = [
     for code, name in (entry.split(" ", 1) for entry in entries.split("|"))
 ]
 
-# A later EHV build uses the EPUB title "EHV Bible".
+# A later EHV build uses the EPUB title "EHV Bible" and the creator "Evangelical Heritage Version".
 VERSIONS = {
     "bsb": {
         "id": "BSB",
         "title": "Berean Standard Bible",
         "book_title": "BSB Bible",
-        "creator": "Berean Bible Translation Committee",
+        # The device shows the creator, so it names the translation; the credits are in the notice.
+        "creator": "Berean Standard Bible",
         # First printed in 2016; the copyright page of bereanbible.com/bsb.pdf lists it.
         "published": "2016",
         "notice": "The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, "
@@ -97,9 +98,9 @@ VERSIONS = {
         "id": "KJV",
         "title": "King James Version",
         "book_title": "KJV Bible",
-        "creator": "Translators of the 1611 King James Version; eBible.org",
+        "creator": "King James Version",
         "published": "1611",
-        "notice": "King James Version, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph "
+        "notice": "King James Version, translated in 1611, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph "
         "Bible of 1873. Public domain outside the United Kingdom, where rights are vested in the Crown.",
         "url": "https://ebible.org/Scriptures/eng-kjv_usfm.zip",
         "breaks_url": "https://ebible.org/Scriptures/engkjvcpb_usfm.zip",

@@ -278,13 +278,12 @@ class EpubTest(unittest.TestCase):
         self.assertEqual(self.opf.find(".//dc:identifier", OPF).text, "urn:crosspoint-bible:BSB")
 
     def test_book_metadata(self):
-        for epub, title, index_title, creator, date in (
-            (self.epub, "BSB Bible", "Berean Standard Bible", "Berean Bible Translation Committee", "2016"),
+        for epub, title, creator, date in (
+            (self.epub, "BSB Bible", "Berean Standard Bible", "2016"),
             (
                 kjv_fixture(),
                 "KJV Bible",
                 "King James Version",
-                "Translators of the 1611 King James Version; eBible.org",
                 "1611",
             ),
         ):
@@ -292,9 +291,13 @@ class EpubTest(unittest.TestCase):
             found = {tag: opf.find(f".//dc:{tag}", OPF).text for tag in ("title", "creator", "date")}
             self.assertEqual(found, {"title": title, "creator": creator, "date": date})
             self.assertIsNone(opf.find(".//dc:publisher", OPF))
+            self.assertIn(
+                "Berean Bible Translation Committee" if date == "2016" else "translated in 1611",
+                opf.find(".//dc:rights", OPF).text,
+            )
             self.assertIn(f"<head><title>{title}</title></head>", read(epub, "nav.xhtml"))
             self.assertIn(f"<docTitle><text>{title}</text></docTitle>", read(epub, "toc.ncx"))
-            self.assertEqual(read(epub, "META-INF/crosspoint-bible.txt").splitlines()[2], f"title\t{index_title}")
+            self.assertEqual(read(epub, "META-INF/crosspoint-bible.txt").splitlines()[2], f"title\t{creator}")
             first = "PSA001" if date == "2016" else "ACT001"
             self.assertIn(f"<title>{'Psalm' if date == '2016' else 'Acts'} 1</title>", read(epub, f"c/{first}.xhtml"))
 
