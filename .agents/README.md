@@ -34,8 +34,8 @@ home rather than restoring `.skills/` or duplicating the root policy.
 
 ## Firmware review
 
-`firmware-handoff` runs one independent read-only review using these
-checklists (it may split them across up to four reviewers for large changes):
+After the owner approves the PR, `firmware-handoff` runs one independent
+read-only review using these checklists (it may split them across up to four reviewers for large changes):
 
 - `review-correctness`
 - `review-architecture`

@@ -50,17 +50,19 @@ commit; a pure refactor preserves behavior and goes in its own commit.
   ready only after the
   [verification checks](../../AGENTS.md#verification-is-not-optional) pass and,
   for firmware changes, [firmware-handoff](../skills/firmware-handoff/SKILL.md)
-  steps 1-5 are done.
+  steps 1-2 are done. Ready means ready for the owner to try, not reviewed.
 - Fill in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md): what
   changed and why, checks run with results, checks that could not run and why,
   memory/flash impact, and the device test plan.
 - Watch CI on the PR and fix failures. A PR is ready only when CI is green.
-- Before merging any PR, run a code review on its current head, unless one was
-  already run on that head. See
+- Wait for the owner to approve the PR before running a code review. Then,
+  before merging, run one on the current head, unless one was already run on
+  that head. Upstream sync PRs do not wait for approval. See
   [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
   `high` or `xhigh` effort. Fix real findings and rerun affected checks first.
-- Do not merge unless the owner asks you to. The owner normally merges after
-  testing on hardware. Upstream sync PRs are the exception; see below.
+- Do not merge unless the owner asks you to. "Ship it" asks for the review, any
+  fixes, and then the merge. The owner normally approves after testing on
+  hardware. Upstream sync PRs are the exception; see below.
 
 ### Syncing With Upstream
 
