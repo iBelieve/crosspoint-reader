@@ -38,6 +38,9 @@
 #include "StatusBarSettingsActivity.h"
 #include "TapZonesSettingsActivity.h"
 #include "TextSettingsActivity.h"
+#if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSyncSettingsActivity.h"
+#endif
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
@@ -228,6 +231,9 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::Network, StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
   }
   addAction(SettingsSection::Network, StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
+#if CROSSPOINT_FLASHCARDS
+  addAction(SettingsSection::Network, StrId::STR_FLASHCARDS, SettingAction::Flashcards);
+#endif
   addAction(SettingsSection::Network, StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
   addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);
 
@@ -453,6 +459,15 @@ void SettingsActivity::toggleSelectedSetting() {
       case SettingAction::KOReaderSync:
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
+#if CROSSPOINT_FLASHCARDS
+      case SettingAction::Flashcards:
+        if (auto activity = makeUniqueNoThrow<FlashcardSyncSettingsActivity>(renderer, mappedInput)) {
+          startActivityForResult(std::move(activity), resultHandler);
+        } else {
+          LOG_ERR("SETTINGS", "OOM: FlashcardSyncSettingsActivity");
+        }
+        break;
+#endif
       case SettingAction::OPDSBrowser:
         startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
         break;

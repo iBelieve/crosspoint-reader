@@ -41,6 +41,9 @@
 #include "util/PluginLocations.h"
 #endif
 #include "util/FullScreenMessageActivity.h"
+#if CROSSPOINT_FLASHCARDS
+#include "flashcards/FlashcardDecksActivity.h"
+#endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -390,6 +393,19 @@ void ActivityManager::goToPlugins() {
   replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
 }
 
+#if CROSSPOINT_FLASHCARDS
+void ActivityManager::goToFlashcards(const int32_t deck) {
+  const uint16_t resume = deck < 0 || deck >= flashcards::MAX_DECKS ? flashcards::NO_DECK : static_cast<uint16_t>(deck);
+  auto decks = makeUniqueNoThrow<FlashcardDecksActivity>(renderer, mappedInput, resume);
+  if (!decks) {
+    LOG_ERR("ACT", "OOM: flashcard decks");
+    goHome();
+    return;
+  }
+  replaceActivity(std::move(decks));
+}
+#endif
+
 bool ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {
     goToFileBrowser("/");
@@ -417,6 +433,7 @@ bool ActivityManager::goToSleep(bool fromTimeout) {
   auto* screen = sleep.get();
   replaceActivity(std::move(sleep));
   if (pendingAction == PendingAction::Replace) pendingAction = PendingAction::ReplaceForSleep;
+  mappedInput.consumeSuppressedRelease();  // or loop() would skip the sleep screen for it
   loop();  // Important: sleep screen must be rendered immediately, the caller will go to sleep right after this returns
   return currentActivity.get() == screen && !screen->drewGray16Image;
 }
@@ -430,12 +447,12 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh, bool forceDefaultHome) {
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
-    if (activityName == "FileBrowser") {
-      initialMenuItem = HomeMenuItem::FILE_BROWSER;
-    } else if (activityName == "Library") {
+    if (activityName == "Library") {
       initialMenuItem = HomeMenuItem::LIBRARY;
-    } else if (activityName == "PluginCatalog") {
-      initialMenuItem = HomeMenuItem::PLUGINS;
+#if CROSSPOINT_FLASHCARDS
+    } else if (activityName == "Flashcards") {
+      initialMenuItem = HomeMenuItem::FLASHCARDS;
+#endif
     } else if (activityName == "OpdsBookBrowser") {
       initialMenuItem = HomeMenuItem::OPDS_BROWSER;
     } else if (activityName == "CrossPointWebServer") {

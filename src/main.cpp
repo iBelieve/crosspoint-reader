@@ -56,6 +56,10 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSync.h"
+#include "activities/flashcards/FlashcardSyncStore.h"
+#endif
 #include "components/UITheme.h"
 #include "components/icons/hiResIcons.h"
 #include "fontIds.h"
@@ -158,6 +162,13 @@ EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
 #endif
 
+#if CROSSPOINT_FLASHCARDS
+#include <builtinFonts/ubuntu_6_regular.h>
+
+EpdFont tinyFont(&ubuntu_6_regular);
+EpdFontFamily tinyFontFamily(6, &tinyFont);
+#endif
+
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
 RTC_NOINIT_ATTR uint32_t silentRebootTarget;
@@ -167,7 +178,8 @@ constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 2;
 constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 3;
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_JOIN_NETWORK;
+constexpr uint32_t SILENT_REBOOT_TARGET_FLASHCARDS = 4;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_FLASHCARDS;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
 
@@ -234,6 +246,10 @@ void silentRestart() { silentRestartTo(SILENT_REBOOT_TARGET_HOME, "home"); }
 void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "reader"); }
 
 void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings"); }
+
+#if CROSSPOINT_FLASHCARDS
+void silentRestartToFlashcards() { silentRestartTo(SILENT_REBOOT_TARGET_FLASHCARDS, "flashcards"); }
+#endif
 
 void silentRestartToJoinNetwork() {
   if (deepSleepInProgress) return;
@@ -442,7 +458,7 @@ static std::vector<WifiCredential> pickSleepNetworks() {
 // for not connecting is logged, because sleep itself never reports a failure.
 static bool joinWifiForSleep(const bool showPopup) {
   if (WiFi.status() == WL_CONNECTED) return true;
-  // Plugin delivery and book sync both call this; a failed join is not repeated in the same sleep.
+  // Plugin delivery and the syncs all call this; a failed join is not repeated in the same sleep.
   if (sleepJoinFailed) return false;
   sleepJoinFailed = true;
   // A failed reading is not a low battery: only a known low level skips the join.
@@ -571,6 +587,18 @@ static void syncBookOnSleep(const bool allowNetwork) {
   syncEngine::syncOnSleep();
 }
 
+#if CROSSPOINT_FLASHCARDS
+// Runs after the sleep screen is up and the flashcard screens have closed.
+static void syncFlashcardsOnSleep(const bool allowNetwork) {
+  if (!allowNetwork) return;
+  const auto need = flashcardSync::sleepNeed();
+  if (need == flashcards::SyncNeed::None) return;
+  // The cards last for days, so refreshing them is not worth a connection of its own.
+  if (need == flashcards::SyncNeed::NewDay && WiFi.status() != WL_CONNECTED) return;
+  if (joinWifiForSleep(false)) flashcardSync::runOnSleep();
+}
+#endif
+
 #if FREEINK_DEVICE_PICCO
 // Charge strip along the bottom of the retained sleep screen.
 static void drawSleepChargeStrip(const bool charging, const uint16_t percent) {
@@ -668,6 +696,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   noteRunState(RunState::Asleep);
 #endif
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
+#if CROSSPOINT_FLASHCARDS
+  APP_STATE.flashcardDeck = -1;  // the study screen sets it below, in prepareForSleep()
+#endif
 
   // Light off first: plugin delivery and Sync On Sleep below can hold the device
   // awake for a long time. SETTINGS.frontlightOn keeps the preference for wake.
@@ -704,6 +735,9 @@ void enterDeepSleep(bool fromTimeout = false) {
   }
 
   syncBookOnSleep(bluetoothStopped);
+#if CROSSPOINT_FLASHCARDS
+  syncFlashcardsOnSleep(bluetoothStopped);
+#endif
 
   // Tear down WiFi so the modem power domain isn't held alive across deep sleep.
   // Wake from deep sleep is effectively a chip reset, so no state needs to survive.
@@ -768,6 +802,9 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+#if CROSSPOINT_FLASHCARDS
+  renderer.insertFont(TINY_FONT_ID, tinyFontFamily);
+#endif
 
   sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 
@@ -904,6 +941,9 @@ void setup() {
   RECENT_BOOKS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
   KOREADER_STORE.loadFromFile();
+#if CROSSPOINT_FLASHCARDS
+  FLASHCARD_SYNC_STORE.loadFromFile();
+#endif
   OPDS_STORE.loadFromFile();
   OPDS_TOKENS.loadFromFile();
   LCP_PASSPHRASES.loadFromFile();
@@ -1087,11 +1127,23 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS) {
     // Back out of the WiFi rows and the user is where they left off, not on Home.
     activityManager.goToSettings(SettingsSection::Network);
+#if CROSSPOINT_FLASHCARDS
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_FLASHCARDS) {
+    activityManager.goToFlashcards();
+#endif
   } else if (resume == BootResume::Silent) {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale
     // openEpubPath + lastSleepFromReader from a prior session.
     activityManager.goHome();
+#if CROSSPOINT_FLASHCARDS
+  } else if (APP_STATE.flashcardDeck >= 0 && !APP_STATE.lastSleepFromReader &&
+             (isSharedBackPower || !mappedInputManager.isPressed(MappedInputManager::Button::Back))) {
+    // Forgotten first, so a deck that crashes the reader is not opened again.
+    const int32_t deck = std::exchange(APP_STATE.flashcardDeck, -1);
+    APP_STATE.saveToFile();
+    activityManager.goToFlashcards(deck);
+#endif
   } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
              (!isSharedBackPower && mappedInputManager.isPressed(MappedInputManager::Button::Back)) ||
              APP_STATE.readerActivityLoadCount > 0) {
@@ -1371,6 +1423,10 @@ void loop() {
     mappedInputManager.resetPowerButtonInput();
     if (gpio.isPressed(HalGPIO::BTN_POWER)) return;
     if (gpio.wasReleased(HalGPIO::BTN_POWER)) {
+      // Down let go after Power must not act on the screen, such as rate a flashcard.
+      if (gpio.isPressed(HalGPIO::BTN_DOWN)) {
+        mappedInputManager.suppressNextRelease(MappedInputManager::Button::Down);
+      }
       screenshotButtonsReleased = true;
       screenshotComboActive = false;
       return;

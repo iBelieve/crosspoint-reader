@@ -87,6 +87,13 @@ python fontconvert.py ubuntu_8_regular 8 \
   --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" \
   --glyph-x-nudge 0x31,16 --force-autohint > ../builtinFonts/ubuntu_8_regular.h
 
+# The tiny face is only for short notes above the button hints. It has just the
+# Latin letters, which keeps it near 10 KB.
+pyftsubset ../builtinFonts/source/Ubuntu/UbuntuSans-SemiBold.ttf \
+  --unicodes=0020-007E,00A0-017F --layout-features=kern --output-file=UbuntuSans-SemiBold-latin.ttf
+python fontconvert.py ubuntu_6_regular 6 UbuntuSans-SemiBold-latin.ttf --force-autohint > ../builtinFonts/ubuntu_6_regular.h
+rm UbuntuSans-SemiBold-latin.ttf
+
 # Native 2-bit faces for the Plus at 1.5x. UI glyphs are drawn without prewarming.
 for spec in "12 Regular" "15 Regular" "15 Bold" "18 Regular" "18 Bold"; do
   read -r size style <<< "$spec"

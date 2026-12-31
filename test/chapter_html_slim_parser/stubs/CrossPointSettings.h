@@ -2,7 +2,8 @@
 
 #include <cstdint>
 
-struct DictionarySettingsStub {
+struct CrossPointSettings {
+  static constexpr uint8_t LEFT_ALIGN = 1;
   bool extraParagraphSpacing = false;
   uint8_t paragraphAlignment = 0;
   bool hyphenationEnabled = false;
@@ -15,4 +16,4 @@ struct DictionarySettingsStub {
   int8_t getCharacterSpacing() const { return 0; }
 };
 
-inline DictionarySettingsStub SETTINGS;
+inline CrossPointSettings SETTINGS;

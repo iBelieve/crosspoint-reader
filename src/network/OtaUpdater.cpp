@@ -20,7 +20,8 @@
 #include "OtaVersion.h"
 
 namespace {
-constexpr char latestReleaseUrl[] = "https://api.github.com/repos/crosspoint-reader/crosspoint-reader/releases/latest";
+// The fork's own releases, published by .github/workflows/fork-release.yml.
+constexpr char latestReleaseUrl[] = "https://api.github.com/repos/iBelieve/crosspoint-reader/releases/latest";
 }  // namespace
 
 OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {

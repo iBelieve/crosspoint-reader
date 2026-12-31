@@ -4,6 +4,9 @@
 #include <string_view>
 
 #include "SettingLabels.h"
+#if CROSSPOINT_FLASHCARDS
+#include "activities/flashcards/FlashcardSyncStore.h"
+#endif
 
 namespace {
 
@@ -25,7 +28,15 @@ enum Flag : uint8_t {
 // One row of SETTINGS_TABLE: plain data that stays in flash until expand().
 struct SettingDef {
   // Selects the member of Access in use.
-  enum class Source : uint8_t { Field, KoChoice, KoText, Builder };
+  enum class Source : uint8_t {
+    Field,
+    KoChoice,
+    KoText,
+#if CROSSPOINT_FLASHCARDS
+    CardText,
+#endif
+    Builder
+  };
   struct ChoiceAccess {
     uint8_t (*get)();
     void (*set)(uint8_t);
@@ -100,6 +111,16 @@ constexpr SettingDef koString(StrId nameId, SettingDef::TextAccess access, const
           .nameId = nameId,
           .category = StrId::STR_KOREADER_SYNC};
 }
+
+#if CROSSPOINT_FLASHCARDS
+// Kept in FlashcardSyncStore, which expand() saves after each set().
+constexpr SettingDef cardText(StrId nameId, SettingDef::TextAccess access, const char* key, uint8_t flags = 0) {
+  SettingDef d = koString(nameId, access, key, flags);
+  d.source = Source::CardText;
+  d.category = StrId::STR_FLASHCARDS;
+  return d;
+}
+#endif
 
 // For entries that need runtime data, such as options that depend on the board.
 constexpr SettingDef built(SettingInfo (*build)(), uint8_t flags = 0) {
@@ -304,6 +325,18 @@ constexpr SettingDef SETTINGS_TABLE[] = {
 #endif
     toggle(StrId::STR_FRONTLIGHT, &S::frontlightOn, "frontlightOn", StrId::STR_FRONTLIGHT),
 
+#if CROSSPOINT_FLASHCARDS
+    // --- Flashcard sync (web-only, the device has its own screen) ---
+    cardText(
+        StrId::STR_FLASHCARDS_SERVICE_ADDRESS,
+        {[] { return FLASHCARD_SYNC_STORE.getUrl(); }, [](const std::string& v) { FLASHCARD_SYNC_STORE.setUrl(v); }},
+        "flashcardsUrl"),
+    cardText(StrId::STR_FLASHCARDS_TOKEN,
+             {[] { return FLASHCARD_SYNC_STORE.getToken(); },
+              [](const std::string& v) { FLASHCARD_SYNC_STORE.setToken(v); }},
+             "flashcardsToken", OBFUSCATED),
+#endif
+
     // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
     koString(StrId::STR_KOREADER_USERNAME,
              {[] { return KOREADER_STORE.getUsername(); },
@@ -459,6 +492,14 @@ SettingInfo expand(const SettingDef& d) {
       set(v);
       KOREADER_STORE.saveToFile();
     };
+#if CROSSPOINT_FLASHCARDS
+  } else if (d.source == Source::CardText) {
+    s.stringGetter = d.access.text.get;
+    s.stringSetter = [set = d.access.text.set](const std::string& v) {
+      set(v);
+      FLASHCARD_SYNC_STORE.saveToFile();
+    };
+#endif
   } else {
     s.valuePtr = d.access.field;
     if (s.valuePtr == &S::uiTheme && !UITheme::supportsCoverGrid()) {

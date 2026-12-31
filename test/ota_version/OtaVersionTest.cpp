@@ -32,3 +32,35 @@ TEST(OtaVersion, BuildMetadataDoesNotAffectPrecedence) {
   EXPECT_TRUE(ota_version::isNewerThan("2.1.1", "2.1.0+slim"));
   EXPECT_FALSE(ota_version::isNewerThan("2.1.0", "2.1.1+slim"));
 }
+
+TEST(OtaVersion, ForkBuildNumberDecidesBetweenForkBuilds) {
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.43", "2.1.0-ibelieve.42+05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.100", "2.1.0-ibelieve.99+05c6cf8"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0-ibelieve.42", "2.1.0-ibelieve.42+05c6cf8"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0-ibelieve.41", "2.1.0-ibelieve.42+05c6cf8"));
+
+  // An upstream version bump, a rolled-back upstream version, and a renamed fork.
+  EXPECT_TRUE(ota_version::isNewerThan("2.2.0-ibelieve.43", "2.1.0-ibelieve.42+05c6cf8"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.2.0-ibelieve.41", "2.1.0-ibelieve.42+05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.43", "2.2.0-ibelieve.42+05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-selah.43", "2.1.0-ibelieve.42+05c6cf8"));
+}
+
+TEST(OtaVersion, ForkBuildIsNewerThanOtherBuildsOfTheSameVersion) {
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.1", "2.1.0-dev-detached-05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.1", "2.1.0-dev-feat.5-05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.1", "2.1.0-rc+05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0-ibelieve.1", "2.1.0"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0", "2.1.0-ibelieve.1+05c6cf8"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0-ibelieve.1", "2.2.0-dev-detached-05c6cf8"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.2.0", "2.1.0-ibelieve.1+05c6cf8"));
+}
+
+TEST(OtaVersion, ForkBuildNumberParsing) {
+  EXPECT_EQ(ota_version::forkBuildNumber("-ibelieve.42"), 42U);
+  EXPECT_EQ(ota_version::forkBuildNumber("-ibelieve.42+05c6cf8"), 42U);
+  for (const char* suffix : {"", "+slim", "-rc+05c6cf8", "-dev-x.5", "-dev-x.5-05c6cf8", "-.5", "-ibelieve",
+                             "-ibelieve.", "-ibelieve.x", "-ibelieve.4x", "-ibelieve.-4", "-ibelieve.4.2"}) {
+    EXPECT_EQ(ota_version::forkBuildNumber(suffix), 0U) << suffix;
+  }
+}

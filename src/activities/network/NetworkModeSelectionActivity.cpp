@@ -32,9 +32,12 @@ static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionAc
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("NetworkModeSelection", renderer, mappedInput) {
-  // Home shows OPDS in its Plugins slot while plugins are off and a server
-  // exists, so the row is listed here only in the other cases.
-  const bool opdsOnHome = !SETTINGS.pluginsEnabled && OPDS_STORE.hasServers();
+  // Home shows OPDS once a server exists, so the row is listed here only without
+  // one, or when a launcher app that may not offer OPDS replaces Home.
+  bool opdsOnHome = OPDS_STORE.hasServers();
+#if CROSSPOINT_DESSEN_APPS
+  if (SETTINGS.pluginsEnabled && SETTINGS.customHomeApp[0] != '\0') opdsOnHome = false;
+#endif
   // Static for the screen's lifetime, so built once here rather than every
   // buildScreen() call.
   for (const ModeRow& row : MODE_ROWS) {

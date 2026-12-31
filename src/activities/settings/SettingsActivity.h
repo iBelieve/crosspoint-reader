@@ -22,6 +22,9 @@ enum class SettingAction {
   CustomiseStatusBar,
   ClockSettings,
   KOReaderSync,
+#if CROSSPOINT_FLASHCARDS
+  Flashcards,
+#endif
   OPDSBrowser,
   Network,
   Bluetooth,

@@ -19,7 +19,7 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU };
+enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU };
 
 /**
  * ActivityManager
@@ -97,6 +97,10 @@ class ActivityManager {
   bool goToLibrary();
   void goToBrowser();
   void goToPlugins();
+#if CROSSPOINT_FLASHCARDS
+  // `deck`: opens this deck at once, or -1.
+  void goToFlashcards(int32_t deck = -1);
+#endif
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);
   bool goToSleep(bool fromTimeout = false);
   void goToBoot();
