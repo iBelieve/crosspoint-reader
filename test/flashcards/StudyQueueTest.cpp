@@ -166,6 +166,19 @@ TEST_F(StudyQueueTest, AMissLeftOverFromYesterdayHidesTheOtherSide) {
   EXPECT_EQ(show(NOON + 2 * DAY), 1u);
 }
 
+TEST_F(StudyQueueTest, AMissLeftOverInAnotherDeckHidesNothing) {
+  const uint16_t top = built.addDeck("Top");
+  const uint16_t left = built.addDeck("A", top);
+  const uint16_t right = built.addDeck("B", top);
+  built.decks[left].flags = built.decks[right].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, left, CardKind::Review);
+  built.addCard(2, right, CardKind::Review, 1);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(queue.counts(right, NOON + DAY).reviews, 1);
+  EXPECT_EQ(queue.counts(top, NOON + DAY).reviews, 0);
+}
+
 TEST_F(StudyQueueTest, OnlyTheKindsThatTheDeckBuriesAreHidden) {
   const uint16_t deck = built.addDeck("A");
   built.addCard(1, deck, CardKind::New);

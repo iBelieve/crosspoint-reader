@@ -160,7 +160,10 @@ StudyQueue::Survey StudyQueue::survey(const uint16_t deck, const uint32_t now) {
   for (uint32_t i = 0; i < cardCount; i++) {
     const CardState& state = states[i];
     if (state.answered && state.answeredDay == today) buried[state.note] |= state.buries;
-    if (state.phase == Phase::Learning && dayOf(state.dueAt) <= today) buried[state.note] |= buriedBy(state);
+    // Anki brings one left in its steps first, in the decks being studied.
+    if (state.phase == Phase::Learning && dayOf(state.dueAt) <= today && isIn(state.deck, deck)) {
+      buried[state.note] |= buriedBy(state);
+    }
   }
   // As in Anki, due reviews use the limits first and new cards get what is left.
   for (const uint8_t kind : {DECK_BURIES_INTERDAY_LEARNING, DECK_BURIES_REVIEWS, DECK_BURIES_NEW}) {
