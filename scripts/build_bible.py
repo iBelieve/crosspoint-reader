@@ -11,7 +11,7 @@
 
 Sources are downloaded unless local zip files are given. The output has one
 XHTML file per chapter, an index at META-INF/crosspoint-bible.txt, and the
-cover from scripts/bible_covers/<version>.png. Copy it to /Bible/ on the SD
+cover from scripts/bible_covers/<version>.png. Copy it to /Bibles/ on the SD
 card. Only the Python standard library is needed.
 """
 
@@ -786,7 +786,7 @@ def build_epub(version, books, cover=None):
         for _, href, label, chapter in entries:
             put(
                 href,
-                xhtml("", f"<h1>{escape(label)}</h1>\n{chapter.html()}").replace(
+                xhtml("", f'<h4 class="chapter">{escape(label)}</h4>\n<br/>\n{chapter.html()}').replace(
                     "<title></title>", f"<title>{escape(label)}</title>"
                 ),
             )

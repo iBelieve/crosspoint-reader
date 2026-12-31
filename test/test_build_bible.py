@@ -263,7 +263,12 @@ class EpubTest(unittest.TestCase):
             nav = ET.fromstring(zipfile.ZipFile(io.BytesIO(epub)).read("nav.xhtml"))
             for link in nav.iterfind(".//x:a", XHTML):
                 body = read(epub, link.get("href")).split("<body>\n", 1)[1]
-                self.assertTrue(body.startswith(f"<h1>{link.text}</h1>\n"), body[:60])
+                self.assertTrue(body.startswith(f'<h4 class="chapter">{link.text}</h4>\n<br/>\n'), body[:80])
+        # The Psalm 119 letter labels stay plain h4, so the class is what tells them apart.
+        psalm = read(self.epub, "c/PSA002.xhtml")
+        self.assertIn('<h4 class="chapter">Psalm 2</h4>\n<br/>\n', psalm)
+        self.assertIn("<h4>ALEPH</h4>", psalm)
+        self.assertNotIn('<h4 class="chapter">ALEPH', psalm)
 
     def test_deterministic(self):
         self.assertEqual(self.epub, bsb_fixture())
