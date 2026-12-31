@@ -138,23 +138,30 @@ Rules for these checks:
   check is not a pass. Then rely on CI for it and read the CI result before
   calling the PR ready.
 - Fix CI failures on your PR. Do not ask the owner to merge a red PR.
-- Before a PR is marked ready, and again before it is merged if its head
-  changed, run a code review on the current head. Use `high` effort by default
-  (screens, docs, tooling, tests, small fixes), and `xhigh` for anything that
-  saves or syncs data, touches flashing or recovery, or merges upstream. In
-  Claude Code this is the built-in `code-review` skill. Other agents run an
-  equivalent independent correctness review of the whole diff. Fix real findings
-  first.
+- Do not run code reviews, including review subagents, until the owner approves
+  the PR (for example, "ship it"). They try the change and ask for edits first,
+  and each edit would make the review out of date. Self-review and the checks
+  above do not wait. Upstream sync PRs need no approval; review them when they
+  are otherwise ready to merge.
+- After approval and before merging, run a code review on the current head, and
+  again if the head changes. Use `high` effort by default (screens, docs,
+  tooling, tests, small fixes), and `xhigh` for anything that saves or syncs
+  data, touches flashing or recovery, or merges upstream. In Claude Code this is
+  the built-in `code-review` skill. Other agents run an equivalent independent
+  correctness review of the whole diff. Fix real findings first. If a fix
+  changes what the owner approved, or needs a new device test, ask them again
+  before merging.
 
 ## Firmware handoff
 
 For every change that can affect shipped firmware or its build (C/C++, build
 configuration, partitions, code-generation sources, translations, release
-scripts), complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md)
-before marking the PR ready (a draft PR may be open earlier). It covers the
-checks above, one independent review pass, the code review, and the
-PR's test plan.
+scripts), follow [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md).
+Before the PR is marked ready, it covers the checks above and the PR's test
+plan. After the owner approves, it covers one independent review pass and the
+code review.
 
-Documentation, pure tests, and host-only scripts need the relevant checks, a
-self-review against the same checklists, and the code review, not the
-full handoff, unless they change firmware output or its build.
+Documentation, pure tests, and host-only scripts need the relevant checks and a
+self-review against the same checklists before the PR is marked ready, and the
+code review after approval, not the full handoff, unless they change firmware
+output or its build.
