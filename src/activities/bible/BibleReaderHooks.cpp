@@ -227,12 +227,12 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
     cachedSpineIndex = currentSpineIndex;
     nextPageNumber = 0;
     fallbackSpineIndex = -1;
+    noteBibleMove(false);  // clears the carried verse, so it comes first
     if (arrival.verse > 0) {
       const Section chapter(epub, currentSpineIndex, renderer);
       pendingOffsetJump = chapter.findVerseOffset(arrival.verse);
       if (pendingOffsetJump) bibleState->carried.verse = arrival.verse;
     }
-    noteBibleMove(false);
   } else if (!progressLoaded) {
     currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
     cachedSpineIndex = currentSpineIndex;

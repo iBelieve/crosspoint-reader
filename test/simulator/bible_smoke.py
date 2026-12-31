@@ -266,8 +266,16 @@ def case_switch(program, out):
         script.key("ENTER").screen("Go to Book")
         open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
         script.key("DOWN").key("ENTER").screen(page("B", "JHN", 2))
+        # Switching straight back returns to the page left.
+        open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
+        script.key("UP").key("ENTER").screen(page("A", "JHN", 2))
+        open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
+        script.key("DOWN").key("ENTER").screen(page("B", "JHN", 2))
         screens = card.run(go_home(script))
-        before, after = first_verse(screens, "A", "JHN", 2), first_verse(screens, "B", "JHN", 2)
+        arrived = next(i for i, s in enumerate(screens) if page("B", "JHN", 2) in s)
+        before, after = first_verse(screens[:arrived], "A", "JHN", 2), first_verse(screens, "B", "JHN", 2)
+        returned = first_verse(screens[arrived:], "A", "JHN", 2)
+        check(returned == before, f"left at verse {before}, came back at verse {returned}")
         check(before > 1, "the page turns did nothing")
         check(after <= before, f"left at verse {before}, arrived at verse {after}")
         shown = [s for s in screens if page("B", "JHN", 2) in s][-1]
