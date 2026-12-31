@@ -74,11 +74,21 @@ format version.
 
 ## Chapter headings
 
-The converter starts the body of every chapter with an `<h1>` heading whose text
-matches the table of contents entry, such as `<h1>Psalm 119</h1>`. Any section headings follow
-it. The firmware treats it as an ordinary heading. Its digits are not verse
-numbers, and switching versions from the first page of a chapter opens the
-first page in the other version, so the heading stays in view.
+The converter starts the body of every chapter with a heading whose text matches
+the table of contents entry, such as `Psalm 119`. Any section headings follow it.
+The heading is smaller than a BSB section heading, with more space around it.
+The element and class are whatever the converter names; until that name is
+fixed, current files still use `<h1>`. The firmware treats the heading as an
+ordinary heading. Verse lookup reads only the verse wrapper, so digits in the
+heading are not verse numbers, whichever heading tag the converter uses.
+Switching versions from the first page of a chapter opens the first page in the
+other version, so the heading stays in view.
+
+The current Bible files have no stylesheet, so they carry no heading margins.
+The reader applies a stylesheet margin only when Embedded Style is on. With
+Embedded Style off, that margin is ignored. Extra space that must show in both
+settings belongs in the Bible firmware, behind the Bible build flag, once the
+converter names the heading.
 
 ## Verse numbers
 
