@@ -6,8 +6,9 @@ description: Final checks and the PR test plan for completed firmware/build chan
 # Firmware handoff
 
 Run steps 1-3 after implementation and self-review; a draft PR may already be
-open. Run steps 5-8 only after the owner approves the PR. The main agent owns
-the result; reviewer output is evidence, not authority.
+open. Run steps 5-8 only after the owner approves the PR; upstream sync PRs do
+not wait for approval. The main agent owns the result; reviewer output is
+evidence, not authority.
 
 ## 1. Prepare the candidate
 
@@ -35,7 +36,7 @@ reason and CI is relied on for it.
 
 ## 3. Mark the PR ready
 
-Mark the PR ready following the
+Commit and push every change, then mark the PR ready following the
 [git rules](../../rules/git-workflow.md). In the PR description, give:
 
 - old and new behavior, and who owns any new state or memory;
@@ -47,9 +48,10 @@ Mark the PR ready following the
   pin, with its update and rollback risk.
 
 Leave the review items open and say that the reviews run after approval. Wait for
-green CI before marking the PR ready. Never claim a hardware result.
+green CI on the pushed head before marking the PR ready or telling the owner that
+an edit is ready to try. Never claim a hardware result.
 
-**Done when:** the PR is marked ready with green CI, the description covers the
+**Done when:** the PR is marked ready with green CI on its pushed head, the description covers the
 points above, and the owner has been told it is ready to try.
 
 ## 4. Wait for the owner's approval
@@ -121,7 +123,9 @@ or task lifetime, stored data, or HAL use. List the device checks to repeat.
 
 Merge following the [git rules](../../rules/git-workflow.md) if the owner asked
 for the merge; "ship it" does. Otherwise tell them that the PR is reviewed and
-ready to merge.
+ready to merge. For an upstream sync PR, the "Who merges" conditions in
+[Syncing With Upstream](../../rules/git-workflow.md#syncing-with-upstream)
+decide instead, including when to ask the owner.
 
 **Done when:** the PR is merged from a reviewed head with green CI, or is waiting
 for the owner to ask for the merge, and the owner has been told.
