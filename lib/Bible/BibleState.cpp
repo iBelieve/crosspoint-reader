@@ -120,6 +120,8 @@ SyncChoice decideSync(const SyncRecord& record, const std::string_view remoteXpa
   if (same) return SyncChoice::Nothing;
   const bool known = !record.xpath.empty();
   const bool remoteChanged = !known || remoteXpath != record.xpath;
+  // Moves made before sync was set up are not recorded, so a first sync must not replace the place unasked.
+  if (!record.moved && !known) return SyncChoice::Ask;
   if (!record.moved) return remoteChanged ? SyncChoice::Apply : SyncChoice::Nothing;
   if (!remoteChanged) return SyncChoice::Upload;
   if (record.movedAt <= 0 || remoteTime <= 0 || record.movedAt == remoteTime) return SyncChoice::Ask;

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <fstream>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -66,6 +67,7 @@ class BibleVerseParser : public ::testing::Test {
   CssParser css{tempDir.path().string()};
   uint8_t alignment = static_cast<uint8_t>(CssTextAlign::Left);
   bool bibleLayout = false;
+  bool hyphenation = false;
 
   void loadCss(const std::string& rules) {
     const std::string cssPath = (tempDir.path() / "style.css").string();
@@ -100,8 +102,8 @@ class BibleVerseParser : public ::testing::Test {
         }
       }
     };
-    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, alignment, 480, height, false, false, collect,
-                                 embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
+    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, alignment, 480, height, hyphenation, false,
+                                 collect, embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
     parser.setParagraphIndentSpaces(indent);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
@@ -341,6 +343,35 @@ TEST_F(BibleVerseParser, WrappedPoetryIndentSurvivesAPageBreak) {
   const int start = out.words.front().x;
   EXPECT_GT(start, 0);
   for (const auto& w : out.words) EXPECT_GE(w.x, start) << w.text;
+}
+
+TEST_F(BibleVerseParser, HyphenationKeepsTheWholeWidthOfAnIndentedPoetryLine) {
+  bibleLayout = true;
+  bool wrapped = false;
+  for (int length = 1; !wrapped; ++length) {
+    ASSERT_LT(length, 80);
+    write("<p class=\"poetry\">first<br/>&#160;&#160;&#160;word " + std::string(length, 'x') + "</p>");
+    const auto lastY = [&](const bool on) {
+      hyphenation = on;
+      return layout(false).words.back().y;
+    };
+    const int plain = lastY(false);
+    EXPECT_EQ(lastY(true), plain) << length;
+    wrapped = plain > 16;
+  }
+}
+
+TEST_F(BibleVerseParser, WrappedPoetryReachesTheRightMargin) {
+  std::string body = "<p class=\"poetry\">&#160;&#160;&#160;";
+  for (int i = 0; i < 20; ++i) body += "word ";
+  write(body + "word</p>");
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Right);
+  const Layout out = layout(false);
+  std::map<int, int> lineEnds;
+  for (const auto& w : out.words) lineEnds[w.y] = std::max(lineEnds[w.y], w.x);
+  ASSERT_GT(lineEnds.size(), 1u);
+  for (const auto& [y, x] : lineEnds) EXPECT_EQ(x, lineEnds.begin()->second) << y;
 }
 
 TEST_F(BibleVerseParser, WrappedPoetryStaysAtTheMarginOutsideBibles) {

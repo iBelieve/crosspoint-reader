@@ -378,6 +378,23 @@ def case_end(program, out):
     finally:
         card.close()
 
+    state = {"bible": "AAA", "book": "JHN", "chapter": 2}
+    card = Card(program, out, "end-return", bibles=("AAA",), state=state)
+    try:
+        # Make the long chapter the last one, so its first and last pages differ.
+        make_bible(card.sd / "Bibles" / "aaa.epub", "AAA", "A", [*BOOKS[:2], ("Gospels", "JHN", "John", 2)])
+        script = open_from_home(mark("A", "JHN", 2))
+        script.key("RIGHT", hold=1000).screen("End of book")
+        script.key("LEFT").screen(mark("A", "JHN", 2, VERSES))
+        script.key("RIGHT").screen("End of book").key("LEFT").screen(mark("A", "JHN", 2, VERSES))
+        script.key("LEFT", hold=1000).screen(mark("A", "JHN", 2))
+        # Leaving the picker keeps this page instead of going back to the last one.
+        script.key("ENTER").screen("Go to Book").key("BACK").screen(page("A", "JHN", 2))
+        screens = card.run(go_home(script))
+        check(first_verse(screens, "A", "JHN", 2) == 1, "the picker moved the reader after the end screen")
+    finally:
+        card.close()
+
     card = Card(program, out, "end-skip", bibles=("AAA",), state={"bible": "AAA", "book": "JHN", "chapter": 3})
     try:
         # A chapter skip onto the end screen drops the layout, so the bookmark waits.

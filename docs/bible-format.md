@@ -199,7 +199,7 @@ recorded only while sync is set up.
 | Only the server changed | Apply remote | Leave for a manual sync |
 | Neither changed | Nothing | Nothing |
 | Both changed, or no earlier sync and this device moved | The later of `movedAt` and the server timestamp wins; ask if either is missing or they are equal | Upload if `movedAt` is later, else leave for a manual sync |
-| No earlier sync and this device has not moved | Apply remote | Leave for a manual sync |
+| No earlier sync and no recorded move | Ask | Leave for a manual sync |
 
 ## Layout cache
 

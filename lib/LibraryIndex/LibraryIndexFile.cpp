@@ -18,10 +18,12 @@ LibraryIndexFile::~LibraryIndexFile() { close(); }
 
 #if CROSSPOINT_BIBLE
 bool LibraryIndexFile::open(const char* path) {
+  bibleRejected = false;
   if (!openImpl(path, false)) return false;
   if (!holdsBibleFolder()) return true;
   LOG_INF("LIBIDX", "index rejected: holds books from a Bible folder");
   close();
+  bibleRejected = true;
   return false;
 }
 

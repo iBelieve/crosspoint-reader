@@ -105,7 +105,8 @@ TEST(BibleSync, DecidesManualSync) {
   EXPECT_EQ(decideSync(synced(true, 0), "/old", 0, false), SyncChoice::Upload);
   EXPECT_EQ(decideSync(synced(), "/new", 50, false), SyncChoice::Apply);
   EXPECT_EQ(decideSync(synced(), "/old", 50, false), SyncChoice::Nothing);
-  EXPECT_EQ(decideSync(fresh(), "/new", 50, false), SyncChoice::Apply);
+  EXPECT_EQ(decideSync(fresh(), "/new", 50, false), SyncChoice::Ask);
+  EXPECT_EQ(decideSync(fresh(), "/new", 50, true), SyncChoice::Nothing);
   for (const auto make : {synced, fresh}) {
     EXPECT_EQ(decideSync(make(true, 200), "/new", 100, false), SyncChoice::Upload);
     EXPECT_EQ(decideSync(make(true, 100), "/new", 200, false), SyncChoice::Apply);
@@ -119,7 +120,7 @@ TEST(BibleSync, DecidesSleepSync) {
   EXPECT_EQ(decideSleepSync(synced(true, 100), "/here", "/here", 50), SyncChoice::Nothing);
   EXPECT_EQ(decideSleepSync(synced(true, 100), "/here", "/old", 50), SyncChoice::Upload);
   EXPECT_EQ(decideSleepSync(synced(), "/here", "/new", 50), SyncChoice::Apply);
-  EXPECT_EQ(decideSleepSync(fresh(), "/here", "/new", 50), SyncChoice::Apply);
+  EXPECT_EQ(decideSleepSync(fresh(), "/here", "/new", 50), SyncChoice::Ask);
   EXPECT_EQ(decideSleepSync(synced(true, 200), "/here", "/new", 100), SyncChoice::Upload);
   EXPECT_EQ(decideSleepSync(fresh(true, 100), "/here", "/new", 200), SyncChoice::Apply);
   EXPECT_EQ(decideSleepSync(fresh(true, 0), "/here", "/new", 200), SyncChoice::Ask);

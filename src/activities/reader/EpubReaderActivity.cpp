@@ -1952,7 +1952,8 @@ void EpubReaderActivity::onReturnFromEndOfBook() {
   if (epub && epub->getSpineItemsCount() > 0) {
     currentSpineIndex = epub->getSpineItemsCount() - 1;
     nextPageNumber = 0;
-    pendingPageJump = std::numeric_limits<uint16_t>::max();
+    // A chapter that is still loaded is already on its last page. The jump would wait for another chapter.
+    if (!section) pendingPageJump = std::numeric_limits<uint16_t>::max();
   }
 }
 

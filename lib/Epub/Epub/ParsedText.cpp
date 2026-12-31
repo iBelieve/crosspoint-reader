@@ -780,7 +780,7 @@ int ParsedText::measureWrapIndent(const GfxRenderer& renderer, const int fontId,
 
 int ParsedText::resolveLineIndent(const bool firstLine, const GfxRenderer& renderer, const int fontId,
                                   const std::vector<uint16_t>& wordWidths) const {
-  if (!wrapIndent) return resolveFirstLineIndent(firstLine, renderer, fontId);
+  if (!wrapIndent || !isNaturalAlign) return resolveFirstLineIndent(firstLine, renderer, fontId);
   // The first line keeps its own indent and leading spaces as words.
   if (!paragraphStartEmitted && firstLine) return resolveFirstLineIndent(true, renderer, fontId);
   return paragraphStartEmitted ? continuationIndent : measureWrapIndent(renderer, fontId, wordWidths);
@@ -1307,7 +1307,7 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
 
   std::vector<size_t> lineBreakIndices;
   size_t currentIndex = 0;
-  bool isFirstLine = !firstLineConsumed;
+  bool isFirstLine = true;  // resolveLineIndent() knows when the indent is already used up
 
   while (currentIndex < wordWidths.size() && lineBreakIndices.size() < maxLines) {
     const size_t lineStart = currentIndex;

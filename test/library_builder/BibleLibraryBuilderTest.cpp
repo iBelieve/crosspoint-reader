@@ -77,7 +77,11 @@ TEST_F(BibleLibrary, ReplacesAnOlderIndexAndKeepsArrivalOrder) {
   LibraryIndexFile index;
   EXPECT_FALSE(index.open(INDEX));
   EXPECT_FALSE(index.isOpen());
+  EXPECT_TRUE(index.predatesBibleFolders());
   build();
+  EXPECT_TRUE(index.open(INDEX));
+  EXPECT_FALSE(index.predatesBibleFolders());
+  index.close();
   EXPECT_EQ(paths(SortOrder::RecentAsc), (std::vector<std::string>{"/z.epub", "/a.epub"}));
 }
 

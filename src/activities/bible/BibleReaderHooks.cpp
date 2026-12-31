@@ -282,6 +282,7 @@ void EpubReaderActivity::releaseLayoutForBible() {
 }
 
 void EpubReaderActivity::openBiblePicker() {
+  bibleState->deferredAction = -1;  // its chapter never drew, and this may choose another
   const bible::Index& index = bibleState->index;
   auto picker =
       makeUniqueNoThrow<BiblePickerActivity>(renderer, mappedInput, &index, index.chapterAt(currentSpineIndex));
@@ -309,6 +310,7 @@ void EpubReaderActivity::openBiblePicker() {
 }
 
 void EpubReaderActivity::openBibleMenu() {
+  bibleState->deferredAction = -1;
   pauseForBibleScreen();
   if (!bibleState->versionsScanned) {
     bibleState->versions = bibleLibrary::findVersions(bookPath);

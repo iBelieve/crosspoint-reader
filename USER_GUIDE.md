@@ -815,7 +815,7 @@ Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. 
 - The status bar shows the chapter's page count without a whole-book percentage.
 - In a cover sleep mode, sleeping in the Bible shows its cover. Sleeping elsewhere after leaving it shows your regular book's cover.
 
-**Sync:** hold **Confirm** and select **Sync Progress**. Each version syncs as a separate book. If only this device moved since the last sync, its position is uploaded, even when it is earlier in the text. If only the server changed, **Smart sync** applies the server's position. If both changed, the newer one wins, and you are asked when the times are unknown. **Sync On Sleep** follows the same rule but never moves your local position. The server still receives a whole-Bible percentage.
+**Sync:** hold **Confirm** and select **Sync Progress**. Each version syncs as a separate book. If only this device moved since the last sync, its position is uploaded, even when it is earlier in the text. If only the server changed, **Smart sync** applies the server's position. If both changed, the newer one wins, and you are asked when the times are unknown. You are also asked the first time a version syncs from this device, unless you have read in it since setting up sync. **Sync On Sleep** follows the same rule but never moves your local position. The server still receives a whole-Bible percentage.
 
 **Reading time:** in a Bible, time on a page also counts when you leave it by a chapter skip, a jump to a chapter, bookmark, or clipping, a version switch, or a forward turn from a remote. Time spent in the picker or the menu does not count.
 
