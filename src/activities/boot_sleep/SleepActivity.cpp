@@ -26,6 +26,9 @@
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#if CROSSPOINT_BIBLE
+#include "activities/bible/BibleLibrary.h"
+#endif
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -1149,7 +1152,12 @@ void SleepActivity::renderCoverSleepScreen() const {
       break;
   }
 
-  if (APP_STATE.openEpubPath.empty()) {
+#if CROSSPOINT_BIBLE
+  const std::string coverBookPath = bibleLibrary::sleepCoverPath(APP_STATE.openEpubPath, APP_STATE.lastSleepFromReader);
+#else
+  const std::string& coverBookPath = APP_STATE.openEpubPath;
+#endif
+  if (coverBookPath.empty()) {
     return (this->*renderNoCoverSleepScreen)();
   }
 
@@ -1158,9 +1166,9 @@ void SleepActivity::renderCoverSleepScreen() const {
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
 
   // Check if the current book is XTC, TXT, or EPUB
-  if (FsHelpers::hasXtcExtension(APP_STATE.openEpubPath)) {
+  if (FsHelpers::hasXtcExtension(coverBookPath)) {
     // Handle XTC file
-    Xtc lastXtc(APP_STATE.openEpubPath, "/.crosspoint");
+    Xtc lastXtc(coverBookPath, "/.crosspoint");
     if (!lastXtc.load()) {
       LOG_ERR("SLP", "Failed to load last XTC");
       return (this->*renderNoCoverSleepScreen)();
@@ -1172,9 +1180,9 @@ void SleepActivity::renderCoverSleepScreen() const {
     }
 
     coverBmpPath = lastXtc.getCoverBmpPath();
-  } else if (FsHelpers::hasReflowableBookExtension(APP_STATE.openEpubPath)) {
+  } else if (FsHelpers::hasReflowableBookExtension(coverBookPath)) {
     // Handle EPUB, TXT, or Markdown file
-    Epub lastEpub(APP_STATE.openEpubPath, "/.crosspoint");
+    Epub lastEpub(coverBookPath, "/.crosspoint");
     // Skip loading css since we only need metadata here
     if (!lastEpub.load(true, true)) {
       LOG_ERR("SLP", "Failed to load last book");

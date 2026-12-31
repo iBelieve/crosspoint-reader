@@ -42,6 +42,10 @@ class HomeActivity final : public Activity {
     int i = 0;
     if (item == HomeMenuItem::LIBRARY) return i;
     ++i;
+#if CROSSPOINT_BIBLE
+    if (item == HomeMenuItem::BIBLE) return i;
+    ++i;
+#endif
 #if CROSSPOINT_FLASHCARDS
     if (item == HomeMenuItem::FLASHCARDS) return i;
     ++i;
@@ -59,6 +63,9 @@ class HomeActivity final : public Activity {
   static HomeMenuItem indexToMenuItem(int idx, bool showOpds) {
     int i = 0;
     if (idx == i++) return HomeMenuItem::LIBRARY;
+#if CROSSPOINT_BIBLE
+    if (idx == i++) return HomeMenuItem::BIBLE;
+#endif
 #if CROSSPOINT_FLASHCARDS
     if (idx == i++) return HomeMenuItem::FLASHCARDS;
 #endif

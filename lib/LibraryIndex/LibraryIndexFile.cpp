@@ -8,12 +8,55 @@
 #include <cstring>
 
 #include "LibraryText.h"
+#if CROSSPOINT_BIBLE
+#include <BibleIndex.h>
+#endif
 
 namespace library {
 
 LibraryIndexFile::~LibraryIndexFile() { close(); }
 
+#if CROSSPOINT_BIBLE
+bool LibraryIndexFile::open(const char* path) {
+  bibleRejected = false;
+  if (!openImpl(path, false)) return false;
+  if (!holdsBibleFolder()) return true;
+  LOG_INF("LIBIDX", "index rejected: holds books from a Bible folder");
+  close();
+  bibleRejected = true;
+  return false;
+}
+
+// True for an index built before the Bible folders were left out. Read errors count as false.
+bool LibraryIndexFile::holdsBibleFolder() {
+  if (head.folderLen == 0 || head.folderCount > head.bookCount) return false;
+  constexpr uint32_t BLOCK_SIZE = CLIX_ALIGN;
+  auto block = makeUniqueNoThrow<uint8_t[]>(BLOCK_SIZE);
+  if (!block) return false;
+  const uint32_t end = head.folderStart + head.folderLen;
+  uint32_t offset = head.folderStart, blockStart = offset, blockEnd = offset;
+  for (uint32_t id = 0; id < head.folderCount && offset < end; ++id) {
+    // Refill unless the longest possible record is in the block.
+    if (blockEnd < end && blockEnd - offset < 256) {
+      blockStart = offset;
+      blockEnd = offset + std::min(BLOCK_SIZE, end - offset);
+      if (!readAt(blockStart, block.get(), blockEnd - blockStart)) {
+        readFailed = false;
+        return false;
+      }
+    }
+    const uint8_t len = block[offset - blockStart];
+    ++offset;
+    if (!len || len > blockEnd - offset) return false;
+    const auto* folder = reinterpret_cast<const char*>(block.get() + (offset - blockStart));
+    if (bible::isBibleFolder({folder, len})) return true;
+    offset += len;
+  }
+  return false;
+}
+#else
 bool LibraryIndexFile::open(const char* path) { return openImpl(path, false); }
+#endif
 
 bool LibraryIndexFile::openForReconciliation(const char* path) { return openImpl(path, true); }
 

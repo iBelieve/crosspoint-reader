@@ -19,6 +19,9 @@
 #include "Epub/blocks/TextBlock.h"
 #include "Epub/css/CssParser.h"
 #include "Epub/css/CssStyle.h"
+#if CROSSPOINT_BIBLE
+#include <BibleVerses.h>
+#endif
 
 class Page;
 class GfxRenderer;
@@ -59,6 +62,14 @@ class ChapterHtmlSlimParser {
   int8_t characterSpacing = 0;
   uint8_t wordSpacingPercent = 100;
   PublisherFonts publisherFonts = PublisherFonts::Off;
+#if CROSSPOINT_BIBLE
+  bool hideVerseNumbers = false;
+  bool bibleLayout = false;
+  bool poetryParagraph = false;
+  bool noFirstLineIndent = false;
+  bool inHiddenVerse = false;
+  bible::HiddenVerses hiddenVerses;
+#endif
   uint8_t paragraphAlignment;
   uint16_t viewportWidth;
   uint16_t viewportHeight;
@@ -353,6 +364,11 @@ class ChapterHtmlSlimParser {
   }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
   void setPublisherFonts(const PublisherFonts mode) { publisherFonts = mode; }
+#if CROSSPOINT_BIBLE
+  void setHideVerseNumbers(const bool hide) { hideVerseNumbers = hide; }
+  void setBibleLayout(const bool bible) { bibleLayout = bible; }
+  void markPoetryWrap();
+#endif
 
   // One-shot parse: builds every page before returning (begin + step* + finish).
   bool parseAndBuildPages();

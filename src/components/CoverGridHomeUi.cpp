@@ -11,6 +11,9 @@
 #include "MappedInputManager.h"
 #include "UITheme.h"
 #include "icons/book.h"
+#if CROSSPOINT_BIBLE
+#include "icons/bible.h"
+#endif
 #include "icons/flashcards.h"
 #include "icons/library.h"
 #include "icons/settings2.h"
@@ -297,6 +300,9 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     ++count;
   };
   addTab(LibraryIcon);
+#if CROSSPOINT_BIBLE
+  addTab(BibleIcon);
+#endif
 #if CROSSPOINT_FLASHCARDS
   addTab(FlashcardsIcon);
 #endif

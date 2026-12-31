@@ -740,8 +740,8 @@ int BaseTheme::getMenuRowHeight(const GfxRenderer&) const { return UITheme::getI
 
 int BaseTheme::menuRowStep([[maybe_unused]] const GfxRenderer& renderer, [[maybe_unused]] const int top,
                            [[maybe_unused]] const int count, const int normal) {
-#if CROSSPOINT_FLASHCARDS
-  // The extra row for flashcards does not fit under the tallest cover areas.
+#if CROSSPOINT_FLASHCARDS || CROSSPOINT_BIBLE
+  // The extra rows for flashcards and the Bible do not fit under the tallest cover areas.
   const int space = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - top;
   return count > 0 ? std::min(normal, space / count) : normal;
 #else
@@ -838,12 +838,26 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
 
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
+#if CROSSPOINT_BIBLE
+                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const bool chapterProgressOnly) {
+#else
                               const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated) {
+#endif
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
+#if CROSSPOINT_BIBLE
+  auto sb = SETTINGS.statusBarSpec();
+  if (chapterProgressOnly) {
+    sb.showBookProgressPercent = false;
+    if (sb.progressBarMode == CrossPointSettings::BOOK_PROGRESS)
+      sb.progressBarMode = CrossPointSettings::CHAPTER_PROGRESS;
+  }
+#else
   const auto sb = SETTINGS.statusBarSpec();
+#endif
   const bool showStatusBarTextLane = sb.textLaneVisible(halClock.isAvailable());
 
   // Draw Progress Text

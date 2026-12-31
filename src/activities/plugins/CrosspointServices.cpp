@@ -403,7 +403,13 @@ int CrosspointServices::recentShelf(uint32_t first, uint32_t count, char* out, u
   uint32_t row = first - openedCount;
   library::LibraryIndexFile index;
   const char* indexPath = library::libraryIndexPath();
-  if (!index.open(indexPath)) return Storage.exists(indexPath) ? DSN_ERR_IO : static_cast<int>(used);
+  if (!index.open(indexPath)) {
+#if CROSSPOINT_BIBLE
+    // Like a missing index: recent books only, until the Library rebuilds it.
+    if (index.predatesBibleFolders()) return static_cast<int>(used);
+#endif
+    return Storage.exists(indexPath) ? DSN_ERR_IO : static_cast<int>(used);
+  }
   if (row >= index.bookCount()) return static_cast<int>(used);
   if (!shelfOverlap_) shelfOverlap_ = makeUniqueNoThrow<ShelfOverlap>();
   if (!shelfOverlap_ || !shelfOverlap_->resolve(index, identities, openedCount)) return DSN_ERR_IO;

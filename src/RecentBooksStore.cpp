@@ -2,6 +2,9 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#if CROSSPOINT_BIBLE
+#include <BibleIndex.h>
+#endif
 
 #include <algorithm>
 
@@ -26,6 +29,9 @@ bool RecentBooksStore::fromJson(JsonVariantConst doc) {
     if (getCount() >= MAX_RECENT_BOOKS) break;
     RecentBook book;
     book.path = obj["path"] | "";
+#if CROSSPOINT_BIBLE
+    if (bible::isBiblePath(book.path)) continue;
+#endif
     book.title = obj["title"] | "";
     book.author = obj["author"] | "";
     book.coverBmpPath = obj["coverBmpPath"] | "";
@@ -38,6 +44,9 @@ bool RecentBooksStore::fromJson(JsonVariantConst doc) {
 
 void RecentBooksStore::addBook(const std::string& path, const std::string& title, const std::string& author,
                                const std::string& coverBmpPath) {
+#if CROSSPOINT_BIBLE
+  if (bible::isBiblePath(path)) return;
+#endif
   // Drop stale entries first so a new add can't evict a valid book in their stead.
   pruneMissing();
 

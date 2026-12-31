@@ -96,8 +96,17 @@ class LibraryIndexFile {
   // Fill folder paths in request order. Unknown IDs give empty paths.
   bool readFolders(FolderLookup* folders, size_t count);
 
+#if CROSSPOINT_BIBLE
+  // The last open() failed only because the index predates the Bible folders. The Library rebuilds it.
+  bool predatesBibleFolders() const { return bibleRejected; }
+#endif
+
  private:
   bool openImpl(const char* path, bool acceptStaleFold);
+#if CROSSPOINT_BIBLE
+  bool holdsBibleFolder();
+  bool bibleRejected = false;
+#endif
   bool readAt(uint32_t offset, void* dst, size_t len);
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);
 

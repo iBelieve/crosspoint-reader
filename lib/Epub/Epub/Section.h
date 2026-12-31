@@ -139,6 +139,11 @@ class Section {
   // True if this spine's unzipped HTML is already cached, so a build won't pay the (multi-second on a
   // giant spine) zip inflation. Lets the reader skip the indexing popup on a fast reopen/rebuild.
   bool hasHtmlCache() const;
+#if CROSSPOINT_BIBLE
+  // Verse lookups in this chapter's XHTML; see parsers/VerseTextOffset.h.
+  int findVerseAtOffset(uint32_t offset) const;
+  std::optional<uint32_t> findVerseOffset(int verse) const;
+#endif
 
   // Look up the page number for an anchor id from the section cache file.
   std::optional<uint16_t> getPageForAnchor(const std::string& anchor) const;

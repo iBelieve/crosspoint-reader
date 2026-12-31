@@ -32,6 +32,10 @@ struct ReaderRenderSpec {
   uint8_t imageRendering = 0;
   bool focusReadingEnabled = false;
   PublisherFonts publisherFonts = PublisherFonts::Off;
+#if CROSSPOINT_BIBLE
+  bool hideVerseNumbers = false;
+  bool bibleLayout = false;  // poetry paragraphs are never justified
+#endif
 };
 
 // Stable signature for clipping anchors. Page-local word ordinals are valid
@@ -59,5 +63,8 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(spec.imageRendering);
   mix(spec.focusReadingEnabled);
   mix(static_cast<uint8_t>(spec.publisherFonts));
+#if CROSSPOINT_BIBLE
+  if (spec.hideVerseNumbers) mix(1);
+#endif
   return signature == 0 ? 1 : signature;
 }

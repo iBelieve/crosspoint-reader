@@ -32,6 +32,11 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
 
+#if CROSSPOINT_BIBLE
+  // Syncs a Bible, where the most recent reading wins.
+  void setBible(const char* id) { bibleId = id; }
+
+#endif
  private:
   enum State {
     WIFI_SELECTION,
@@ -80,6 +85,11 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   // plugged-outbox events instead of syncing progress.
   bool pluginEventsOnly = false;
 
+#if CROSSPOINT_BIBLE
+  std::string bibleId;
+  void noteBibleSynced(const std::string& xpath);
+
+#endif
   void onWifiSelectionComplete(bool success);
   void performSync();
   void performUpload();

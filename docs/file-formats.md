@@ -96,6 +96,16 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 86
+
+Binary layout unchanged from Version 77. Invalidates cached Bible layouts because the gap after
+a verse number, the indent of wrapped poetry and the space below headings changed.
+
+### Version 85
+
+Binary layout unchanged from Version 77. Invalidates cached Bible layouts so a Bible's
+stylesheet decides the alignment of its paragraphs and the weight of its headings.
+
 ### Version 84
 
 Binary layout unchanged from Version 77. Invalidates cached completed and partial section anchor maps
@@ -703,7 +713,7 @@ struct SectionBin {
     u16 viewportHeight;
     bool hyphenationEnabled;
     bool embeddedStyle;
-    u8 imageRendering;
+    u8 imageRendering; // 0x80 bit: Bible verse numbers hidden; 0x40 bit: Bible layout (see bible-format.md)
     bool focusReadingEnabled;
     s8 characterSpacing;
     u8 wordSpacingPercent;

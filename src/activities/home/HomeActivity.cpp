@@ -34,6 +34,9 @@ int HomeActivity::getMenuItemCount() const {
 #if CROSSPOINT_FLASHCARDS
   ++count;
 #endif
+#if CROSSPOINT_BIBLE
+  ++count;
+#endif
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -360,6 +363,11 @@ void HomeActivity::loop() {
       case HomeMenuItem::LIBRARY:
         onLibraryOpen();
         break;
+#if CROSSPOINT_BIBLE
+      case HomeMenuItem::BIBLE:
+        activityManager.goToBible();
+        break;
+#endif
 #if CROSSPOINT_FLASHCARDS
       case HomeMenuItem::FLASHCARDS:
         activityManager.goToFlashcards();
@@ -596,6 +604,10 @@ void HomeActivity::render(RenderLock&&) {
 #if CROSSPOINT_FLASHCARDS
   menuItems.insert(menuItems.begin() + 1, tr(STR_FLASHCARDS));
   menuIcons.insert(menuIcons.begin() + 1, Flashcards);
+#endif
+#if CROSSPOINT_BIBLE
+  menuItems.insert(menuItems.begin() + 1, tr(STR_BIBLE));
+  menuIcons.insert(menuIcons.begin() + 1, Bible);
 #endif
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {

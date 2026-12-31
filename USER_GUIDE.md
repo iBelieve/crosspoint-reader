@@ -50,6 +50,7 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
     - [5.1 Chapter Selection](#51-chapter-selection)
     - [5.2 Bookmarks](#52-bookmarks)
     - [5.3 Clippings and Highlights](#53-clippings-and-highlights)
+    - [5.4 Bible (X4 Classic only)](#54-bible-x4-classic-only)
   - [6. Current Limitations \& Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues \& Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
 
@@ -596,10 +597,11 @@ Once any of the options above is set up, press **Confirm** while reading to open
 - **Sync Clippings** is off by default. Enable it only for a compatible CrossPoint Sync server; manual **Sync Progress** then uploads and downloads this book’s clippings too. Leave it off for ordinary KOSync servers.
 - With the server type set to **CrossPoint** or **Other**, manual **Sync Progress** also syncs this book's bookmarks and uploads your reading sessions, if the server offers these features. If it does not, or this step fails, progress sync still continues.
   - **Bookmarks:** each bookmark's position, text excerpt, and name are uploaded. Bookmarks added, renamed, or deleted on one device appear on your other devices after they sync.
-  - **Reading sessions:** CrossPoint records each reading session in `/.crosspoint/reading_sessions.jsonl` on the SD card, even before sync is set up, and never trims that file. Each line also stores the book's path and title, which are not uploaded. A sync uploads sessions the server does not have yet, up to 200 per sync, so a long history is uploaded over several syncs. Each session carries the book id, start time, active reading time, time zone offset, and an id that includes this device's hardware address. On readers with a clock chip, start times come from the same clock as the status bar. When the reader's clock is set, each upload also sends its current time, so a compatible server can adjust sessions recorded while that clock was running fast.
+  - **Reading sessions:** CrossPoint records each reading session in `/.crosspoint/reading_sessions.jsonl` on the SD card, even before sync is set up, and never trims that file. Each line also stores the book's path and title, which are not uploaded. A sync uploads sessions the server does not have yet, up to 200 per sync, so a long history is uploaded over several syncs. In a Bible, chapter skips and jumps also count toward active reading time (see [Bible](#54-bible-x4-classic-only)). Each session carries the book id, start time, active reading time, time zone offset, and an id that includes this device's hardware address. On readers with a clock chip, start times come from the same clock as the status bar. When the reader's clock is set, each upload also sends its current time, so a compatible server can adjust sessions recorded while that clock was running fast.
 - **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossPoint joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
 - With **Sync Behavior** set to **Ask every time**, choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress.
 - With **Sync Behavior** set to **Smart sync**, CrossPoint auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
+- In a Bible, the most recently read position wins, even when it is earlier in the text. This applies to both **Smart sync** and **Sync On Sleep**. See [Bible](#54-bible-x4-classic-only).
 
 ### 3.7 Sleep Screen
 
@@ -799,6 +801,23 @@ Each book can store up to **1,024 clippings on ESP32-S3 devices** or **256 on ES
 The structured clipping store under `.crosspoint/clippings` keeps up to **4 KiB of UTF-8 text per clipping**. Longer selections must be shortened before saving. CrossPoint also appends up to **2,000 UTF-8 bytes** of each saved excerpt to `My Clippings.txt` in the root of the SD card, using Kindle-compatible formatting. If that export fails, the clipping remains saved and the message reports the export failure.
 
 Local book and folder moves carry clipping data with them. Deleting a local book removes its local clipping data; it does not delete already synced server copies or historical entries in `My Clippings.txt`. Deleting an individual clipping likewise leaves the text export untouched, but queues its server deletion for the next enabled manual sync. `My Clippings.txt` is an independent append-only export, not the source used to restore or sync highlights.
+
+### 5.4 Bible (X4 Classic only)
+
+Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. The older `/Bible` folder still opens. Either folder name matches in any letter case. The [Bible file format](docs/bible-format.md) describes these files. Select **Bible** on the Home screen to open it where you stopped. Files in those folders stay out of the Library and recent books, so your regular book keeps its place on Home. Each chapter opens with its chapter heading, such as "Genesis 1". Headings look much like those in the printed Berean Standard Bible, and the **Embedded Style** setting does not change them.
+
+- Press **Confirm** to choose a book and then a chapter. In the book list the side buttons move by group. In the chapter grid they move by five chapters.
+- Hold a page-turn button to skip chapters, whatever **Page turn long press** is set to. Holding next opens the next chapter. Holding previous goes to the start of the current chapter, or to the previous chapter if you are already there. Pages turn when you release the button.
+- Hold **Confirm** while reading or choosing a chapter to open the Bible menu, whatever **Menu long press** is set to.
+- **Bible Version** appears when more than one Bible is installed. It switches to the same passage in another version.
+- **Verse Numbers** shows or hides verse numbers in every version.
+- Poetry is left-aligned when text would otherwise be justified. Prose follows your alignment setting.
+- The status bar shows the chapter's page count without a whole-book percentage.
+- In a cover sleep mode, sleeping in the Bible shows its cover. Sleeping elsewhere after leaving it shows your regular book's cover.
+
+**Sync:** hold **Confirm** and select **Sync Progress**. Each version syncs as a separate book. If only this device moved since the last sync, its position is uploaded, even when it is earlier in the text. If only the server changed, **Smart sync** applies the server's position. If both changed, the newer one wins, and you are asked when the times are unknown. You are also asked the first time a version syncs from this device, unless you have read in it since setting up sync. **Sync On Sleep** follows the same rule but never moves your local position. The server still receives a whole-Bible percentage.
+
+**Reading time:** in a Bible, time on a page also counts when you leave it by a chapter skip, a jump to a chapter, bookmark, or clipping, a version switch, or a forward turn from a remote. Time spent in the picker or the menu does not count.
 
 ## 6. Current Limitations & Roadmap
 

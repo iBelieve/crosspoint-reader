@@ -768,6 +768,30 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
   if (paragraphIndentSpaces == 0) return 0;
   return scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * paragraphIndentSpaces;
 }
+
+bool ParsedText::isNumberGap(const size_t wordIndex, const std::vector<bool>& continuesVec) const {
+  return tightNumberGap && wordIndex > 0 && wordAt(wordIndex) == " " && continuesVec[wordIndex] &&
+         (getWordStyleAt(wordIndex - 1) & EpdFontFamily::SUP) != 0;
+}
+
+// The width of a line's first-line indent and its leading spaces, which are words of their own.
+int ParsedText::measureWrapIndent(const GfxRenderer& renderer, const int fontId,
+                                  const std::vector<uint16_t>& wordWidths) const {
+  int width = resolveFirstLineIndent(true, renderer, fontId);
+  for (size_t i = 0; i < words.size() && wordAt(i) == " "; ++i) {
+    width += wordWidths[i];
+  }
+  return width;
+}
+
+int ParsedText::resolveLineIndent(const bool firstLine, const GfxRenderer& renderer, const int fontId,
+                                  const std::vector<uint16_t>& wordWidths) const {
+  if (!wrapIndent || !isNaturalAlign) return resolveFirstLineIndent(firstLine, renderer, fontId);
+  // The first line keeps its own indent and leading spaces as words.
+  if (!paragraphStartEmitted && firstLine) return resolveFirstLineIndent(true, renderer, fontId);
+  return paragraphStartEmitted ? continuationIndent : measureWrapIndent(renderer, fontId, wordWidths);
+}
+
 // Consumes data to minimize memory usage
 void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fontId, const uint16_t viewportWidth,
                                        const std::function<void(std::unique_ptr<TextBlock>, uint32_t)>& processLine,
@@ -795,6 +819,10 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
         break;
       }
     }
+  }
+
+  if (wrapIndent && blockStyle.isRtl && !blockStyle.textAlignDefined && blockStyle.alignment == CssTextAlign::Left) {
+    blockStyle.alignment = CssTextAlign::Right;
   }
 
   isNaturalAlign =
@@ -862,6 +890,9 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
   const bool styleFirstLine = firstLineSmallCaps && !paragraphStartEmitted;
   if (styleFirstLine) markFirstLineCandidates(renderer, fontId, pageWidth);
   auto wordWidths = calculateWordWidths(renderer, fontId);
+#if CROSSPOINT_BIBLE
+  if (wrapIndent && !paragraphStartEmitted) continuationIndent = measureWrapIndent(renderer, fontId, wordWidths);
+#endif
 
   std::vector<size_t> lineBreakIndices;
   if (styleFirstLine) {
@@ -1037,6 +1068,7 @@ std::vector<uint16_t> ParsedText::calculateWordWidths(const GfxRenderer& rendere
   for (size_t i = 0; i < words.size(); ++i) {
     wordWidths.push_back(measureFocusWordWidth(renderer, wordFontId(i, fontId), wordAt(i), getWordStyleAt(i),
                                                wordFocusBoundary[i], blockStyle.characterSpacing, wordSpacingPercent));
+    if (isNumberGap(i, wordContinues)) wordWidths.back() = (wordWidths.back() + 1) / 2;
   }
 
   // Adjust widths for ruby groups to comply with JLReq standards
@@ -1154,12 +1186,10 @@ std::vector<size_t> ParsedText::computeLineBreaks(const GfxRenderer& renderer, c
     return {};
   }
 
-  const int firstLineIndent = resolveFirstLineIndent(true, renderer, fontId);
-
   // Ensure any word that would overflow even as the first entry on a line is split using fallback hyphenation.
   for (size_t i = 0; i < wordWidths.size(); ++i) {
     // First word needs to fit in reduced width if there's an indent
-    const int effectiveWidth = i == 0 ? pageWidth - firstLineIndent : pageWidth;
+    const int effectiveWidth = pageWidth - resolveLineIndent(i == 0, renderer, fontId, wordWidths);
     while (wordWidths[i] > effectiveWidth) {
       if (!hyphenateWordAtIndex(i, effectiveWidth, renderer, fontId, wordWidths, /*allowFallbackBreaks=*/true)) {
         break;
@@ -1183,7 +1213,7 @@ std::vector<size_t> ParsedText::computeLineBreaks(const GfxRenderer& renderer, c
     dp[i] = MAX_COST;
 
     // First line has reduced width due to text-indent
-    const int effectivePageWidth = i == 0 ? pageWidth - firstLineIndent : pageWidth;
+    const int effectivePageWidth = pageWidth - resolveLineIndent(i == 0, renderer, fontId, wordWidths);
 
     for (size_t j = i; j < totalWordCount; ++j) {
       // Add space before word j, unless it's the first word on the line or a continuation
@@ -1284,11 +1314,9 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
                                                             std::vector<bool>& continuesVec,
                                                             std::vector<bool>& noSpaceBeforeVec,
                                                             const size_t maxLines) {
-  const int firstLineIndent = resolveFirstLineIndent(true, renderer, fontId);
-
   std::vector<size_t> lineBreakIndices;
   size_t currentIndex = 0;
-  bool isFirstLine = !firstLineConsumed;
+  bool isFirstLine = true;  // resolveLineIndent() knows when the indent is already used up
 
   while (currentIndex < wordWidths.size() && lineBreakIndices.size() < maxLines) {
     const size_t lineStart = currentIndex;
@@ -1296,7 +1324,7 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
     int lineWidth = calculateRubyExtraStartOffset(lineStart, wordWidths.size(), renderer, fontId);
 
     // First line has reduced width due to text-indent
-    const int effectivePageWidth = isFirstLine ? pageWidth - firstLineIndent : pageWidth;
+    const int effectivePageWidth = pageWidth - resolveLineIndent(isFirstLine, renderer, fontId, wordWidths);
 
     // Consume as many words as possible for current line, splitting when prefixes fit
     while (currentIndex < wordWidths.size()) {
@@ -1531,7 +1559,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   const size_t lineWordCount = lineBreak - lastBreakAt;
   const uint32_t lineVisibleOffset = visibleOffsetAt(lastBreakAt);
 
-  const int firstLineIndent = resolveFirstLineIndent(breakIndex == 0, renderer, fontId);
+  const int firstLineIndent = resolveLineIndent(breakIndex == 0, renderer, fontId, wordWidths);
 
   std::vector<std::string> lineRubyTexts;
   if (!rubyTexts.empty() && lastBreakAt < rubyTexts.size()) {
@@ -1572,8 +1600,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     lineWordWidthSum += wordWidths[lastBreakAt + wordIdx];
     if (wordIdx == 0) continue;
     const size_t boundaryIdx = lastBreakAt + wordIdx;
-    const bool isStretchableSpace =
-        lineWords[wordIdx] == " " && wordIdx + 1 < lineWordCount && continuesVec[boundaryIdx + 1];
+    const bool isStretchableSpace = lineWords[wordIdx] == " " && wordIdx + 1 < lineWordCount &&
+                                    continuesVec[boundaryIdx + 1] && !isNumberGap(boundaryIdx, continuesVec);
     if (TokenBoundary::isJustifiableGap(continuesVec[boundaryIdx], isStretchableSpace)) {
       actualGapCount++;
     }
@@ -1680,7 +1708,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                        wordSpacingPercent);
       } else if (wordIdx > 0 && reorderedContinuesScratch[wordIdx]) {
         if (reorderedWordsScratch[wordIdx] == " " && wordIdx + 1 < reorderedWidthsScratch.size() &&
-            reorderedContinuesScratch[wordIdx + 1]) {
+            reorderedContinuesScratch[wordIdx + 1] &&
+            !isNumberGap(lastBreakAt + visualOrderScratch[wordIdx], continuesVec)) {
           reorderedGapCount++;
         }
         reorderedNaturalGaps += renderer.getKerning(fontId, lastCodepoint(reorderedWordsScratch[wordIdx - 1]),
@@ -1730,6 +1759,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
         // no-break space must not receive justifyExtra, or the line over-stretches by one
         // gap and the last word is pushed past the right margin (issue #2185).
         if (wordIdx > 0 && reorderedWordsScratch[wordIdx] == " " && reorderedContinuesScratch[wordIdx] &&
+            !isNumberGap(lastBreakAt + visualOrderScratch[wordIdx], continuesVec) &&
             effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
           advance += reorderedJustifyExtra;
         }
@@ -1776,7 +1806,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                                   lineWordStyles[wordIdx], blockStyle.characterSpacing);
           // wordIdx > 0: see the LTR branch — a leading no-break space is not a justifiable gap.
           if (wordIdx > 0 && lineWords[wordIdx] == " " && continuesVec[lastBreakAt + wordIdx] &&
-              effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
+              !isNumberGap(lastBreakAt + wordIdx, continuesVec) && effectiveAlignment == CssTextAlign::Justify &&
+              !isLastLine) {
             advance += justifyExtra;
           }
           xpos -= advance;
@@ -1819,7 +1850,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
           // no-break space must not receive justifyExtra, or the line over-stretches by one
           // gap and the last word is pushed past the right margin (issue #2185).
           if (wordIdx > 0 && lineWords[wordIdx] == " " && continuesVec[lastBreakAt + wordIdx] &&
-              effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
+              !isNumberGap(lastBreakAt + wordIdx, continuesVec) && effectiveAlignment == CssTextAlign::Justify &&
+              !isLastLine) {
             advance += justifyExtra;
           }
           xpos += advance;

@@ -742,6 +742,9 @@ void ChapterHtmlSlimParser::cancelDropCapToWord() {
 
 void ChapterHtmlSlimParser::layoutCurrentBlock(const bool includeLastLine) {
   if (stopRequested) return;
+#if CROSSPOINT_BIBLE
+  markPoetryWrap();
+#endif
   const int layoutFontId = prepareBlockFont(
       *currentTextBlock, inlineSize.valid ? inlineSize.scale : currentTextBlock->getBlockStyle().fontScale);
   const int horizontalInset = currentTextBlock->getBlockStyle().totalHorizontalInset();
@@ -758,7 +761,12 @@ void ChapterHtmlSlimParser::layoutCurrentBlock(const bool includeLastLine) {
   const auto emitLine = [this, &applyTopSpacing](std::unique_ptr<TextBlock> textBlock, const uint32_t offset) {
     if (stopRequested) return;
     applyTopSpacing();
+#if CROSSPOINT_BIBLE
+    // A page that starts at a verse keeps the offset it has with numbers shown.
+    addLineToPage(std::move(textBlock), hideVerseNumbers ? hiddenVerses.lineStart(offset) : offset);
+#else
     addLineToPage(std::move(textBlock), offset);
+#endif
   };
   layoutParagraph = currentTextBlock.get();
   if (dropCap.length > 0 && dropCap.spanDepth < 0 && !currentTextBlock->isEmpty()) {
@@ -911,6 +919,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     if (style.alignment == CssTextAlign::Justify) style.alignment = CssTextAlign::Left;
   }
 
+#if CROSSPOINT_BIBLE
+  hiddenVerses.word(partWordVisibleOffset);
+
+#endif
   // Determine font style from depth-based tracking and CSS effective style
   const bool isBold = boldUntilDepth < depth || effectiveBold;
   const bool isItalic = italicUntilDepth < depth || effectiveItalic;
@@ -995,6 +1007,16 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 }
 
 // start a new text block if needed
+#if CROSSPOINT_BIBLE
+void ChapterHtmlSlimParser::markPoetryWrap() {
+  if (!currentTextBlock) return;
+  currentTextBlock->setWrapIndent(poetryParagraph);
+  currentTextBlock->setTightNumberGap(bibleLayout);
+  // Poetry and Psalm titles ignore the reader's paragraph indent, including Book's Style.
+  currentTextBlock->setParagraphIndentSpaces(noFirstLineIndent ? 0 : paragraphIndentSpaces);
+}
+#endif
+
 void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, const bool paragraphEnd) {
   if (stopRequested) return;
   nextWordContinues = false;  // New block = new paragraph, no continuation
@@ -1048,6 +1070,9 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     LOG_ERR("EHP", "OOM: ParsedText");
     layoutOom = true;  // parseStep() turns this into ParseStatus::Error
   }
+#if CROSSPOINT_BIBLE
+  markPoetryWrap();
+#endif
   wordsExtractedInBlock = 0;
   listItemBulletOnly = false;
 }
@@ -1683,6 +1708,13 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     cssStyle.defined.whiteSpace = 1;
   }
 
+#if CROSSPOINT_BIBLE
+  if (self->hideVerseNumbers && bible::isVerseSpan(name, atts)) {
+    hasHiddenAttr = true;
+    self->inHiddenVerse = true;
+  }
+
+#endif
   // HTML hidden attribute overrides CSS display.
   if (hasHiddenAttr) {
     cssStyle.display = CssDisplay::None;
@@ -2333,11 +2365,22 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     const auto accumulated =
         self->blockStyleStack.back().getCombinedBlockStyle(headerBlockStyle, BlockStyle::CombineAxis::Horizontal);
     self->pushBlockStyle(accumulated);
+#if CROSSPOINT_BIBLE
+    self->poetryParagraph = false;
+    self->noFirstLineIndent = false;
+#endif
     self->startNewTextBlock(accumulated.withoutBottom());
     self->pushBlockTextStyleEntry(cssStyle);
     self->armFirstLetterDropCap(name, classAttr, idAttr);
     self->applyFirstLineStyle(name, classAttr, idAttr);
-    self->boldUntilDepth = std::min(self->boldUntilDepth, self->depth);
+#if CROSSPOINT_BIBLE
+    // A Bible's lower headings are italic, not bold.
+    const bool boldHeading =
+        !self->bibleLayout || !cssStyle.hasFontWeight() || cssStyle.fontWeight == CssFontWeight::Bold;
+#else
+    constexpr bool boldHeading = true;
+#endif
+    if (boldHeading) self->boldUntilDepth = std::min(self->boldUntilDepth, self->depth);
     self->updateEffectiveInlineStyle();
   } else if (matches(name, BLOCK_TAGS, std::size(BLOCK_TAGS))) {
     if (strcmp(name, "br") == 0) {
@@ -2355,8 +2398,27 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       auto blockStyle = userAlignmentBlockStyle;
       self->applyBlockFontScale(blockStyle, cssStyle, name);
       self->openBoxScope(blockStyle, cssStyle);
+#if CROSSPOINT_BIBLE
+      auto accumulated =
+          self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
+      // After inheritance, so the user's setting and the book's style are both covered.
+      if (self->bibleLayout) {
+        self->poetryParagraph = bible::isPoetryParagraph(name, classAttr.c_str());
+        self->noFirstLineIndent = self->poetryParagraph || bible::isPsalmTitleParagraph(name, classAttr.c_str());
+        // A Bible's stylesheet centers only titles and inscriptions, which the user's alignment must not move.
+        if (cssStyle.hasTextAlign()) {
+          accumulated.alignment = cssStyle.textAlign;
+          accumulated.textAlignDefined = true;
+        }
+      }
+      if (self->poetryParagraph && accumulated.alignment == CssTextAlign::Justify) {
+        accumulated.alignment = CssTextAlign::Left;
+        accumulated.textAlignDefined = false;  // so a right-to-left line starts at the right
+      }
+#else
       const auto accumulated =
           self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
+#endif
       self->pushBlockStyle(accumulated);
       self->startNewTextBlock(accumulated.withoutBottom());
       if (!self->currentTextBlock) {
@@ -2559,6 +2621,12 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
 
   // Middle of skip
   if (self->skipUntilDepth < self->depth) {
+#if CROSSPOINT_BIBLE
+    if (self->inHiddenVerse) {
+      self->hiddenVerses.hide(callbackVisibleOffset);
+      self->inHiddenVerse = false;
+    }
+#endif
     return;
   }
 
@@ -2964,6 +3032,9 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   // Leaving skip
   if (self->skipUntilDepth == self->depth) {
     self->skipUntilDepth = INT_MAX;
+#if CROSSPOINT_BIBLE
+    self->inHiddenVerse = false;
+#endif
   }
 
   if (!insideSkippedSubtree && self->tableDepth == 1 && (strcmp(name, "td") == 0 || strcmp(name, "th") == 0)) {
@@ -3527,6 +3598,9 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
   layoutCurrentBlock(includeLastLine);
   if (stopRequested) return;
   if (includeLastLine) {
+#if CROSSPOINT_BIBLE
+    hiddenVerses.clear();
+#endif
     // A heading's lines on this page wait to move with what follows it.
     keepWithNextLines =
         blockStyle.isHeading
@@ -3566,7 +3640,12 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
     }
 
     // Extra paragraph spacing if enabled (default behavior)
-    if (extraParagraphSpacing) {
+    bool addSpacing = extraParagraphSpacing;
+#if CROSSPOINT_BIBLE
+    // A Bible's stylesheet sets the space below its headings.
+    addSpacing = addSpacing && !(bibleLayout && blockStyle.isHeading);
+#endif
+    if (addSpacing) {
       currentPageNextY += lineHeight / 2;
     }
   }
