@@ -703,7 +703,7 @@ struct SectionBin {
     u16 viewportHeight;
     bool hyphenationEnabled;
     bool embeddedStyle;
-    u8 imageRendering;
+    u8 imageRendering; // 0x80 bit: Bible verse numbers hidden (see bible-format.md)
     bool focusReadingEnabled;
     s8 characterSpacing;
     u8 wordSpacingPercent;

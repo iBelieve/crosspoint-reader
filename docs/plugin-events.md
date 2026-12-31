@@ -90,6 +90,12 @@ may report whole-percent steps. The file is hashed only for an emit-worthy
 summary, and only when a subscriber exists or KOSync document matching is
 set to Binary.
 
+In a Bible (see [bible-format.md](bible-format.md)), chapter skips in either
+direction, jumps from the picker, a bookmark, or a clipping, version switches,
+and forward turns from a remote also count as forward turns. The timer pauses
+while the picker or the Bible menu is open. Cancelling keeps the time gathered
+before the pause.
+
 The firmware also appends every emit-worthy summary to its own history,
 `/.crosspoint/reading_sessions.jsonl`, with or without a subscriber. That
 history is what **Sync Progress** uploads to a CrossPoint Sync server. Its

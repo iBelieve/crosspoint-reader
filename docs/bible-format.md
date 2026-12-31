@@ -1,0 +1,144 @@
+# Bible file format
+
+The Bible reader on the X4 Classic shows ordinary EPUB files that carry a small
+index. Each file is one translation. The firmware knows no fixed translation or
+canon: names, order, groups, and chapter counts all come from the file. The
+parser is in `lib/Bible/BibleIndex.cpp`, and `test/bible/fixtures/` holds
+examples.
+
+## Location
+
+Put each translation directly in the `/Bible` folder at the root of the SD card,
+for example `/Bible/bsb.epub`. The folder name matches in any letter case.
+
+- The reader lists up to 8 translations, sorted by `id`. Files in subfolders and
+  files whose names start with a dot are not listed. If two files share an `id`,
+  the first by file name is used.
+- Nothing under `/Bible` appears in the Library or in recent books.
+- An EPUB under `/Bible` without a valid index opens as an ordinary book from
+  Browse Files.
+
+## EPUB layout
+
+- The spine holds exactly one XHTML file per chapter, in the order of the index.
+  Spine item 0 is chapter 1 of the first book. There is no front matter. If the
+  number of spine items differs from the total in the index, the file opens as
+  an ordinary book.
+- The table of contents should have one entry per chapter, titled like
+  `John 3`. The status bar and the sync screen show that title.
+- A cover is optional. Declare it in the manifest with
+  `properties="cover-image"` and with `<meta name="cover" content="..."/>`. Do
+  not add a cover page to the spine. A 480×800 non-interlaced grayscale PNG fits
+  the sleep screen without scaling.
+- File names inside the EPUB are free. The converter uses `c/JHN003.xhtml`.
+
+## Index
+
+`META-INF/crosspoint-bible.txt` is UTF-8 text of at most 8192 bytes. Store it
+right after `mimetype` so that it is found quickly. Each line is a record whose
+fields are separated by one tab:
+
+```
+crosspoint-bible	1
+id	BSB
+title	Berean Standard Bible
+notice	This text is in the public domain.
+group	Law
+book	GEN	50	Genesis	Genesis
+book	EXO	40	Exodus	Exodus
+group	Poetry & Wisdom
+book	PSA	150	Psalms	Psalm
+```
+
+| Record | Fields | Meaning |
+|---|---|---|
+| `crosspoint-bible` | `1` | Format version. Must be the first line. |
+| `id` | id | Short name shown in the menu, at most 12 bytes. Required once. |
+| `title` | title | Full name, at most 64 bytes. Required once. |
+| `notice` | text | Attribution. Optional, and not shown by the firmware. |
+| `group` | name | Starts a heading in the book list for the books that follow. |
+| `book` | code, chapters, name, chapter name | One book, in reading order. |
+
+- `code` is three characters from `A-Z` and `0-9`, unique in the file. Use the
+  standard USFM codes, because switching translations matches books by code.
+- `chapters` is 1 to 200. Chapters always run from 1 without gaps.
+- `name` appears in the book list. `chapter name` goes before a chapter number,
+  as in `Psalm 23`.
+- A file has 1 to 100 books. Books before the first `group` have no heading.
+
+Lines end with LF or CRLF, and empty lines are skipped. The firmware rejects the
+whole index for an unknown version, an unknown record, a wrong number of fields,
+an empty value (except in `notice`), a control character, a repeated `id`,
+`title`, or code, or any exceeded limit. Any change to these rules needs a new
+format version.
+
+## Verse numbers
+
+Each verse number is written like this:
+
+```html
+<p><span class="v"><sup>16</sup>&#160;</span>For God so loved the world.</p>
+```
+
+- The wrapper is a `<span>` whose `class` is exactly `v`. It holds the number
+  and the no-break space after it. Hiding verse numbers hides everything inside.
+- The digits inside are the verse number, in ascending order within a chapter.
+  Switching translations uses them to find the same verse. A verse missing in
+  the other translation resolves to the nearest earlier one.
+- An ordinary space, a line break, or the start of a block comes before the
+  wrapper, so verses stay apart when numbers are hidden.
+- Indentation, such as leading `&#160;`, goes before the wrapper.
+- A verse that continues in a later block does not repeat its number.
+
+All other markup is ordinary XHTML.
+
+## Saved state
+
+The exact page is kept in the book's usual `progress.bin`. Two more files are in
+`/.crosspoint`.
+
+`bible.json` holds the last translation, the last chapter, and the verse number
+choice:
+
+```json
+{"version":1,"bible":"BSB","book":"JHN","chapter":3,"verseNumbers":true}
+```
+
+The chapter is used only when a translation has no `progress.bin`. A missing or
+invalid `verseNumbers` means on. Later firmware must keep reading version 1.
+
+`bible-sync.json` holds one record per translation, at most 8:
+
+```json
+{"version":1,"records":[{"bible":"BSB","account":"user@https://example.com",
+  "document":"<document id>","xpath":"/body/DocFragment[1000]/body/p[1]/text()[1].0",
+  "moved":true,"movedAt":1800000000}]}
+```
+
+`xpath` is the server's position at the last sync, or empty before the first.
+`moved` says whether the reader has moved since, and `movedAt` is the time of
+the last move in Unix seconds, or 0 when unknown. A record for another account
+or document counts as absent.
+
+## Sync rule
+
+In a Bible the most recent reading wins, in either direction. "Moved" covers
+page turns, chapter skips, jumps, and arriving through a version switch. It is
+recorded only while sync is set up.
+
+| Situation | Smart sync | Sync On Sleep |
+|---|---|---|
+| Server has nothing | Upload | Upload |
+| Same place | Nothing | Nothing |
+| Only this device moved | Upload | Upload |
+| Only the server changed | Apply remote | Leave for a manual sync |
+| Neither changed | Nothing | Nothing |
+| Both changed, or no earlier sync and this device moved | The later of `movedAt` and the server timestamp wins; ask if either is missing or they are equal | Upload if `movedAt` is later, else leave for a manual sync |
+| No earlier sync and this device has not moved | Apply remote | Leave for a manual sync |
+
+## Layout cache
+
+A chapter laid out with verse numbers hidden has the high bit of the
+`imageRendering` byte set in its cache header (see
+[file-formats.md](file-formats.md)). Text offsets count hidden numbers too, so
+positions, bookmarks, and clippings mean the same text in both layouts.
