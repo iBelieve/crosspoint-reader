@@ -44,3 +44,7 @@ flake.*
 /sim-site/
 /sim-web-artifacts/
 node_modules/
+
+# Output of scripts/build_bible.py
+/bsb.epub
+/kjv.epub
