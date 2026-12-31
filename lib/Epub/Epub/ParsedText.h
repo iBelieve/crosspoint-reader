@@ -106,6 +106,8 @@ class ParsedText {
   bool droppedWords = false;
   int linesAfterCurrent = -1;
   bool firstLineConsumed = false;
+  bool wrapIndent = false;
+  int continuationIndent = 0;  // kept once the first line is consumed
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
   // new clipping paragraph.
   bool paragraphStartEmitted = false;
@@ -130,6 +132,9 @@ class ParsedText {
   int calculateRubyExtraStartOffset(size_t wordIdx, size_t maxWordIdx, const GfxRenderer& renderer, int fontId) const;
   int calculateRubyExtraEndOffset(size_t lineStartIdx, size_t lineBreakIdx, const GfxRenderer& renderer,
                                   int fontId) const;
+  int measureWrapIndent(const GfxRenderer& renderer, int fontId, const std::vector<uint16_t>& wordWidths) const;
+  int resolveLineIndent(bool firstLine, const GfxRenderer& renderer, int fontId,
+                        const std::vector<uint16_t>& wordWidths) const;
   int resolveFirstLineIndent(bool isFirstLine, const GfxRenderer& renderer, int fontId) const;
   std::vector<size_t> computeLineBreaks(const GfxRenderer& renderer, int fontId, int pageWidth,
                                         std::vector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
@@ -172,6 +177,9 @@ class ParsedText {
   }
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
   void suppressFirstLineIndent() { firstLineConsumed = true; }
+  void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
+  // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
+  void setWrapIndent(const bool on) { wrapIndent = on; }
   // CSS ::first-line font-variant: small-caps for this paragraph.
   void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }

@@ -768,6 +768,24 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
   if (paragraphIndentSpaces == 0) return 0;
   return scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * paragraphIndentSpaces;
 }
+// The width of a line's first-line indent and its leading spaces, which are words of their own.
+int ParsedText::measureWrapIndent(const GfxRenderer& renderer, const int fontId,
+                                  const std::vector<uint16_t>& wordWidths) const {
+  int width = resolveFirstLineIndent(true, renderer, fontId);
+  for (size_t i = 0; i < words.size() && wordAt(i) == " "; ++i) {
+    width += wordWidths[i];
+  }
+  return width;
+}
+
+int ParsedText::resolveLineIndent(const bool firstLine, const GfxRenderer& renderer, const int fontId,
+                                  const std::vector<uint16_t>& wordWidths) const {
+  if (!wrapIndent) return resolveFirstLineIndent(firstLine, renderer, fontId);
+  // The first line keeps its own indent and leading spaces as words.
+  if (!paragraphStartEmitted && firstLine) return resolveFirstLineIndent(true, renderer, fontId);
+  return paragraphStartEmitted ? continuationIndent : measureWrapIndent(renderer, fontId, wordWidths);
+}
+
 // Consumes data to minimize memory usage
 void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fontId, const uint16_t viewportWidth,
                                        const std::function<void(std::unique_ptr<TextBlock>, uint32_t)>& processLine,
@@ -862,6 +880,7 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
   const bool styleFirstLine = firstLineSmallCaps && !paragraphStartEmitted;
   if (styleFirstLine) markFirstLineCandidates(renderer, fontId, pageWidth);
   auto wordWidths = calculateWordWidths(renderer, fontId);
+  if (wrapIndent && !paragraphStartEmitted) continuationIndent = measureWrapIndent(renderer, fontId, wordWidths);
 
   std::vector<size_t> lineBreakIndices;
   if (styleFirstLine) {
@@ -1154,12 +1173,12 @@ std::vector<size_t> ParsedText::computeLineBreaks(const GfxRenderer& renderer, c
     return {};
   }
 
-  const int firstLineIndent = resolveFirstLineIndent(true, renderer, fontId);
+  [[maybe_unused]] const int firstLineIndent = resolveLineIndent(true, renderer, fontId, wordWidths);
 
   // Ensure any word that would overflow even as the first entry on a line is split using fallback hyphenation.
   for (size_t i = 0; i < wordWidths.size(); ++i) {
     // First word needs to fit in reduced width if there's an indent
-    const int effectiveWidth = i == 0 ? pageWidth - firstLineIndent : pageWidth;
+    const int effectiveWidth = pageWidth - resolveLineIndent(i == 0, renderer, fontId, wordWidths);
     while (wordWidths[i] > effectiveWidth) {
       if (!hyphenateWordAtIndex(i, effectiveWidth, renderer, fontId, wordWidths, /*allowFallbackBreaks=*/true)) {
         break;
@@ -1183,7 +1202,7 @@ std::vector<size_t> ParsedText::computeLineBreaks(const GfxRenderer& renderer, c
     dp[i] = MAX_COST;
 
     // First line has reduced width due to text-indent
-    const int effectivePageWidth = i == 0 ? pageWidth - firstLineIndent : pageWidth;
+    const int effectivePageWidth = pageWidth - resolveLineIndent(i == 0, renderer, fontId, wordWidths);
 
     for (size_t j = i; j < totalWordCount; ++j) {
       // Add space before word j, unless it's the first word on the line or a continuation
@@ -1284,7 +1303,7 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
                                                             std::vector<bool>& continuesVec,
                                                             std::vector<bool>& noSpaceBeforeVec,
                                                             const size_t maxLines) {
-  const int firstLineIndent = resolveFirstLineIndent(true, renderer, fontId);
+  [[maybe_unused]] const int firstLineIndent = resolveLineIndent(true, renderer, fontId, wordWidths);
 
   std::vector<size_t> lineBreakIndices;
   size_t currentIndex = 0;
@@ -1296,7 +1315,7 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
     int lineWidth = calculateRubyExtraStartOffset(lineStart, wordWidths.size(), renderer, fontId);
 
     // First line has reduced width due to text-indent
-    const int effectivePageWidth = isFirstLine ? pageWidth - firstLineIndent : pageWidth;
+    const int effectivePageWidth = pageWidth - resolveLineIndent(isFirstLine, renderer, fontId, wordWidths);
 
     // Consume as many words as possible for current line, splitting when prefixes fit
     while (currentIndex < wordWidths.size()) {
@@ -1531,7 +1550,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
   const size_t lineWordCount = lineBreak - lastBreakAt;
   const uint32_t lineVisibleOffset = visibleOffsetAt(lastBreakAt);
 
-  const int firstLineIndent = resolveFirstLineIndent(breakIndex == 0, renderer, fontId);
+  const int firstLineIndent = resolveLineIndent(breakIndex == 0, renderer, fontId, wordWidths);
 
   std::vector<std::string> lineRubyTexts;
   if (!rubyTexts.empty() && lastBreakAt < rubyTexts.size()) {

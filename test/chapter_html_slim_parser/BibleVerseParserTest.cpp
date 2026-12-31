@@ -1,5 +1,6 @@
 #include <Epub.h>
 #include <Epub/Page.h>
+#include <Epub/ReaderRenderSpec.h>
 #include <Epub/parsers/ChapterHtmlSlimParser.h>
 #include <Epub/parsers/VerseTextOffset.h>
 #include <GfxRenderer.h>
@@ -22,6 +23,7 @@ struct Word {
   uint32_t start;
   uint32_t end;
   int x;
+  int y;
   CssTextAlign align;
 };
 
@@ -32,6 +34,16 @@ struct Layout {
   std::string text() const {
     std::string out;
     for (const auto& w : words) out += (out.empty() ? "" : " ") + w.text;
+    return out;
+  }
+  // Words on lines after the one holding `text`.
+  std::vector<Word> after(const std::string& text) const {
+    std::vector<Word> out;
+    bool seen = false;
+    for (const auto& w : words) {
+      if (seen && w.text != " ") out.push_back(w);
+      seen = seen || w.text == text;
+    }
     return out;
   }
   const Word& find(const std::string& text) const {
@@ -69,7 +81,8 @@ class BibleVerseParser : public ::testing::Test {
     std::ofstream(path) << "<html><head><title>Title</title></head><body>" << body << "</body></html>";
   }
 
-  Layout layout(const bool hide, const bool embeddedStyle = true, const uint16_t height = 800) {
+  Layout layout(const bool hide, const bool embeddedStyle = true, const uint16_t height = 800,
+                const uint8_t indent = 0) {
     Layout out;
     const auto collect = [&out](std::unique_ptr<Page> page, uint16_t, uint16_t, const uint32_t offset) {
       out.pageStarts.push_back(offset);
@@ -80,13 +93,13 @@ class BibleVerseParser : public ::testing::Test {
           const auto range = block.wordSourceRange(i);
           if (std::string_view(block.wordText(i)) == " ") continue;  // a no-break space
           out.words.push_back({block.wordText(i), range.start, range.end, element->xPos + block.wordXpos(i),
-                               block.getBlockStyle().alignment});
+                               element->yPos, block.getBlockStyle().alignment});
         }
       }
     };
     ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, alignment, 480, height, false, false, collect,
                                  embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
-    parser.setParagraphIndentSpaces(0);
+    parser.setParagraphIndentSpaces(indent);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
     EXPECT_TRUE(parser.parseAndBuildPages());
@@ -249,6 +262,19 @@ TEST_F(BibleVerseParser, PoetryStaysJustifiedOutsideBibles) {
   EXPECT_EQ(layout(false).find("song").align, CssTextAlign::Justify);
 }
 
+TEST_F(BibleVerseParser, ConvertedPsalmTitleStartsAtTheMargin) {
+  bibleLayout = true;
+  path = std::string(BIBLE_FIXTURE_DIR) + "/bsb-PSA001.xhtml";
+  const Layout out = layout(true, true, 800, 2);
+  const int titleY = out.find("testing.").y;
+  int titleStart = out.find("testing.").x;
+  for (const auto& w : out.words) {
+    if (w.y == titleY && w.x < titleStart) titleStart = w.x;
+  }
+  EXPECT_EQ(titleStart, 0);
+  EXPECT_EQ(out.find("First").x, 0);
+}
+
 TEST_F(BibleVerseParser, AlignsPoetryInConvertedChapters) {
   bibleLayout = true;
   alignment = static_cast<uint8_t>(CssTextAlign::Justify);
@@ -270,4 +296,92 @@ TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
     EXPECT_EQ(findVerseAtTextOffset(path, out.find("two").start), 2);
     EXPECT_EQ(findVerseTextOffset(path, 2), out.find("two").start - 2);
   }
+}
+
+TEST_F(BibleVerseParser, WrappedPoetryLinesKeepTheirIndent) {
+  const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
+  write("<p class=\"poetry\">" + line + "<br/>&#160;&#160;&#160;" + verse(2) + line + "</p><p>" + line + " omega</p>");
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  const auto nth = [](const Layout& out, const std::string& text, const int n) {
+    int seen = 0;
+    for (const auto& w : out.words) {
+      if (w.text == text && ++seen == n) return w;
+    }
+    ADD_FAILURE() << "missing " << text << " #" << n;
+    return out.words.front();
+  };
+  for (const bool hide : {true, false}) {
+    SCOPED_TRACE(hide);
+    const Layout out = layout(hide);
+    const int margin = out.find("alpha").x;
+    EXPECT_EQ(nth(out, "kilo", 1).x, margin);
+
+    const Word& lineStart = hide ? nth(out, "alpha", 2) : out.find("2");
+    EXPECT_GT(lineStart.x, margin);
+    const Word& continued = hide ? nth(out, "kilo", 2) : nth(out, "juliet", 2);
+    EXPECT_EQ(continued.y, lineStart.y + 16);
+    EXPECT_EQ(continued.x, lineStart.x);
+
+    EXPECT_EQ(nth(out, "kilo", 3).x, margin);
+  }
+}
+
+TEST_F(BibleVerseParser, WrappedPoetryIndentSurvivesAPageBreak) {
+  std::string body = "<p class=\"poetry\">&#160;&#160;&#160;";
+  for (int i = 0; i < 40; ++i) body += "word ";
+  write(body + "end</p>");
+  bibleLayout = true;
+  const Layout out = layout(true, true, 40);
+  ASSERT_GT(out.pageStarts.size(), 1u);
+  const int start = out.words.front().x;
+  EXPECT_GT(start, 0);
+  for (const auto& w : out.words) EXPECT_GE(w.x, start) << w.text;
+}
+
+TEST_F(BibleVerseParser, WrappedPoetryStaysAtTheMarginOutsideBibles) {
+  std::string body = "<p class=\"poetry\">&#160;&#160;&#160;";
+  for (int i = 0; i < 20; ++i) body += "word ";
+  write(body + "end</p>");
+  const Layout out = layout(false);
+  EXPECT_GT(out.words.front().x, 0);
+  bool wrapped = false;
+  for (const auto& w : out.words) {
+    if (w.y == out.words.front().y) continue;
+    wrapped = true;
+    EXPECT_LT(w.x, out.words.front().x);
+    break;
+  }
+  EXPECT_TRUE(wrapped);
+}
+
+TEST_F(BibleVerseParser, PoetryAndPsalmTitlesSkipTheFirstLineIndent) {
+  write(
+      "<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p><p>after "
+      "line</p>");
+  bibleLayout = true;
+  const Layout out = layout(false, true, 800, 2);
+  EXPECT_GT(out.find("prose").x, out.find("stanza").x);
+  EXPECT_EQ(out.find("A").x, out.find("stanza").x);
+  EXPECT_EQ(out.find("stanza").x, 0);
+  EXPECT_EQ(out.find("after").x, out.find("prose").x);
+}
+
+TEST_F(BibleVerseParser, FirstLineIndentStaysOutsideBibles) {
+  write("<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p>");
+  const Layout out = layout(false, true, 800, 2);
+  EXPECT_EQ(out.find("stanza").x, out.find("prose").x);
+  EXPECT_EQ(out.find("A").x, out.find("prose").x);
+  EXPECT_GT(out.find("prose").x, 0);
+}
+
+TEST_F(BibleVerseParser, PoetrySkipsTheBooksTextIndent) {
+  loadCss("p { text-indent: 2em; }");
+  write("<p>prose line</p><p class=\"poetry\">stanza line</p><p class=\"psalm-title\">A Psalm of David.</p>");
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Left);
+  const Layout out = layout(false, true, 800, PARAGRAPH_INDENT_BOOK_STYLE);
+  EXPECT_GT(out.find("prose").x, 0);
+  EXPECT_EQ(out.find("stanza").x, 0);
+  EXPECT_EQ(out.find("A").x, 0);
 }

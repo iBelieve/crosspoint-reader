@@ -1,6 +1,6 @@
 crosspoint-bible	1
 id	KJV
 title	King James Version
-notice	King James Version, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph Bible of 1873. Public domain outside the United Kingdom, where rights are vested in the Crown.
+notice	King James Version, translated in 1611, 1769 text, from eBible.org. Paragraphing from the Cambridge Paragraph Bible of 1873. Public domain outside the United Kingdom, where rights are vested in the Crown.
 group	Gospels & Acts
 book	ACT	1	Acts	Acts

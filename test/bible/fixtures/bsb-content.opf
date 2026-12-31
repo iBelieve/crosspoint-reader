@@ -2,8 +2,8 @@
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="bookid">urn:crosspoint-bible:BSB</dc:identifier>
-<dc:title>The Holy Bible, Berean Standard Bible</dc:title>
-<dc:creator>Berean Bible Translation Committee</dc:creator>
+<dc:title>BSB Bible</dc:title>
+<dc:creator>Berean Standard Bible</dc:creator>
 <dc:date>2016</dc:date>
 <dc:language>en</dc:language>
 <dc:rights>The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain.</dc:rights>

@@ -9,6 +9,7 @@ namespace bible {
 bool isVerseSpan(const char* tag, const char** attributes);
 
 bool isPoetryParagraph(const char* tag, const char* className);
+bool isPsalmTitleParagraph(const char* tag, const char* className);
 
 // The layout cache header's imageRendering byte. Its two high bits mark hidden verse
 // numbers and a layout built with the Bible's rules.

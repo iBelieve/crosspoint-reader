@@ -742,6 +742,9 @@ void ChapterHtmlSlimParser::cancelDropCapToWord() {
 
 void ChapterHtmlSlimParser::layoutCurrentBlock(const bool includeLastLine) {
   if (stopRequested) return;
+#if CROSSPOINT_BIBLE
+  markPoetryWrap();
+#endif
   const int layoutFontId = prepareBlockFont(
       *currentTextBlock, inlineSize.valid ? inlineSize.scale : currentTextBlock->getBlockStyle().fontScale);
   const int horizontalInset = currentTextBlock->getBlockStyle().totalHorizontalInset();
@@ -1004,6 +1007,15 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 }
 
 // start a new text block if needed
+#if CROSSPOINT_BIBLE
+void ChapterHtmlSlimParser::markPoetryWrap() {
+  if (!currentTextBlock) return;
+  currentTextBlock->setWrapIndent(poetryParagraph);
+  // Poetry and Psalm titles ignore the reader's paragraph indent, including Book's Style.
+  currentTextBlock->setParagraphIndentSpaces(noFirstLineIndent ? 0 : paragraphIndentSpaces);
+}
+#endif
+
 void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, const bool paragraphEnd) {
   if (stopRequested) return;
   nextWordContinues = false;  // New block = new paragraph, no continuation
@@ -1057,6 +1069,9 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     LOG_ERR("EHP", "OOM: ParsedText");
     layoutOom = true;  // parseStep() turns this into ParseStatus::Error
   }
+#if CROSSPOINT_BIBLE
+  markPoetryWrap();
+#endif
   wordsExtractedInBlock = 0;
   listItemBulletOnly = false;
 }
@@ -2349,6 +2364,10 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     const auto accumulated =
         self->blockStyleStack.back().getCombinedBlockStyle(headerBlockStyle, BlockStyle::CombineAxis::Horizontal);
     self->pushBlockStyle(accumulated);
+#if CROSSPOINT_BIBLE
+    self->poetryParagraph = false;
+    self->noFirstLineIndent = false;
+#endif
     self->startNewTextBlock(accumulated.withoutBottom());
     self->pushBlockTextStyleEntry(cssStyle);
     self->armFirstLetterDropCap(name, classAttr, idAttr);
@@ -2375,8 +2394,11 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       auto accumulated =
           self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
       // After inheritance, so the user's setting and the book's style are both covered.
-      if (self->bibleLayout && accumulated.alignment == CssTextAlign::Justify &&
-          bible::isPoetryParagraph(name, classAttr.c_str())) {
+      if (self->bibleLayout) {
+        self->poetryParagraph = bible::isPoetryParagraph(name, classAttr.c_str());
+        self->noFirstLineIndent = self->poetryParagraph || bible::isPsalmTitleParagraph(name, classAttr.c_str());
+      }
+      if (self->poetryParagraph && accumulated.alignment == CssTextAlign::Justify) {
         accumulated.alignment = CssTextAlign::Left;
         accumulated.textAlignDefined = true;
       }

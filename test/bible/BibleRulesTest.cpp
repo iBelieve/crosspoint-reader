@@ -126,6 +126,13 @@ TEST(BibleVerses, MatchesOnlyPoetryParagraphs) {
   EXPECT_FALSE(isPoetryParagraph("p", "prose"));
 }
 
+TEST(BibleVerses, MatchesOnlyPsalmTitleParagraphs) {
+  EXPECT_TRUE(isPsalmTitleParagraph("p", "psalm-title"));
+  EXPECT_FALSE(isPsalmTitleParagraph("div", "psalm-title"));
+  EXPECT_FALSE(isPsalmTitleParagraph("p", "poetry"));
+  EXPECT_FALSE(isPsalmTitleParagraph("p", ""));
+}
+
 TEST(BibleVerses, MatchesOnlyTheVerseWrapper) {
   const char* verse[] = {"id", "x", "class", "v", nullptr};
   const char* other[] = {"class", "vv", nullptr};
