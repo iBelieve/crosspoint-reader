@@ -3,7 +3,8 @@
 
 Checks that the Bible stays out of recent books, that Home reselects it, that
 switching versions keeps the passage, that verse numbers can be hidden, that
-a jump counts toward reading time, and that sync uploads a backward move. Usage:
+a jump counts toward reading time, that a bookmark can be added from the end
+screen, and that sync uploads a backward move. Usage:
 
     pio run -e simulator_x4c
     python3 test/simulator/bible_smoke.py .pio/build/simulator_x4c/program
@@ -342,6 +343,36 @@ def case_bookmark(program, out):
         card.close()
 
 
+def case_end(program, out):
+    last = page("A", "JHN", 3)
+    # One version, no bookmarks yet: Toggle Bookmark is the fourth row.
+    bookmark = ("DOWN", "DOWN", "DOWN", "ENTER")
+
+    def add_bookmark(script):
+        open_menu(script)
+        for key in bookmark:
+            script.key(key)
+        return script.screen("Bookmark Added")
+
+    card = Card(program, out, "end", bibles=("AAA",), state={"bible": "AAA", "book": "JHN", "chapter": 3})
+    try:
+        # A page turn onto the end screen keeps the last chapter loaded.
+        script = open_from_home(last)
+        script.key("RIGHT").screen("End of book")
+        card.run(go_home(add_bookmark(script)))
+    finally:
+        card.close()
+
+    card = Card(program, out, "end-skip", bibles=("AAA",), state={"bible": "AAA", "book": "JHN", "chapter": 3})
+    try:
+        # A chapter skip onto the end screen drops the layout, so the bookmark waits.
+        script = open_from_home(last)
+        script.key("RIGHT", hold=1000).screen("End of book")
+        card.run(go_home(add_bookmark(script)))
+    finally:
+        card.close()
+
+
 def case_session(program, out):
     card = Card(program, out, "session", bibles=("AAA",))
     try:
@@ -464,6 +495,7 @@ CASES = {
     "switch": case_switch,
     "verses": case_verses,
     "bookmark": case_bookmark,
+    "end": case_end,
     "session": case_session,
     "sync": case_sync,
 }

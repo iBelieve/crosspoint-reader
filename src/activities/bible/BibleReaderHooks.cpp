@@ -346,6 +346,8 @@ bool EpubReaderActivity::handleBibleAction(const Action action) {
   }
   if (!bible::needsLayout(row, isAtEndOfBook())) return false;
   RenderLock lock;
+  // The end screen sits one past the last chapter, which has no page to bookmark or clip.
+  if (isAtEndOfBook()) onReturnFromEndOfBook();
   if (section) return false;
   bibleState->drawn = false;
   bibleState->deferredAction = static_cast<int>(action);
@@ -355,13 +357,11 @@ bool EpubReaderActivity::handleBibleAction(const Action action) {
 
 bool EpubReaderActivity::runDeferredBibleAction() {
   if (!bibleState->drawn) return false;
-  const auto action = static_cast<Action>(std::exchange(bibleState->deferredAction, -1));
-  bool ready;
   {
     RenderLock lock;
-    ready = section != nullptr;
+    if (!section) return false;
   }
-  if (!ready) return false;
+  const auto action = static_cast<Action>(std::exchange(bibleState->deferredAction, -1));
   onReaderMenuConfirm(action);
   return true;
 }

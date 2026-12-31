@@ -52,7 +52,7 @@ bool isVersionFileName(std::string_view name);
 // The path of a file in the Bible folder, spelled as `folderName` is on the card so that
 // it matches the path Browse Files uses.
 std::string versionPath(std::string_view folderName, std::string_view fileName);
-// Keeps the first file by name for each id, sorts by id, and keeps MAX_VERSIONS.
+// Keeps the first path for each id, sorts by id, and keeps MAX_VERSIONS.
 // `keepPath`, when listed, is never dropped by the cap.
 void arrangeVersions(std::vector<Version>& versions, std::string_view keepPath = {});
 // Position of `id`, or 0 when it is absent, or -1 for an empty list.

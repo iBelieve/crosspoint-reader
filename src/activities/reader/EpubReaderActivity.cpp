@@ -601,7 +601,8 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
                                             const ClipSelectionActivity::Mode mode) {
   const auto restoreSelection = pendingLookupSelection;
   pendingLookupSelection = {};
-  if (!section || !epub || section->currentPage < 0 || section->currentPage >= section->pageCount) return;
+  if (!section || !epub || isAtEndOfBook() || section->currentPage < 0 || section->currentPage >= section->pageCount)
+    return;
 
   const int pageNumber = section->currentPage;
   const uint16_t pageCount = section->pageCount;
@@ -4014,7 +4015,7 @@ void EpubReaderActivity::loadCachedBookmarks() {
 }
 
 void EpubReaderActivity::addBookmark() {
-  if (!epub) return;
+  if (!epub || isAtEndOfBook()) return;
   int currentPage;
   int pageCount;
   CrossPointPosition position;
