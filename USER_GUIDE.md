@@ -804,7 +804,7 @@ Local book and folder moves carry clipping data with them. Deleting a local book
 
 ### 5.4 Bible (X4 Classic only)
 
-Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. The older `/Bible` folder still opens. The [Bible file format](docs/bible-format.md) describes these files. Select **Bible** on the Home screen to open it where you stopped. Files in those folders stay out of the Library and recent books, so your regular book keeps its place on Home.
+Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. The older `/Bible` folder still opens. Either folder name matches in any letter case. The [Bible file format](docs/bible-format.md) describes these files. Select **Bible** on the Home screen to open it where you stopped. Files in those folders stay out of the Library and recent books, so your regular book keeps its place on Home. Each chapter opens with its chapter heading, such as "Genesis 1". That heading is drawn smaller than a section heading.
 
 - Press **Confirm** to choose a book and then a chapter. In the book list the side buttons move by group. In the chapter grid they move by five chapters.
 - Hold a page-turn button to skip chapters, whatever **Page turn long press** is set to. Holding next opens the next chapter. Holding previous goes to the start of the current chapter, or to the previous chapter if you are already there. Pages turn when you release the button.

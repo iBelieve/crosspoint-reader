@@ -15,7 +15,8 @@ any letter case.
 
 - The reader lists up to 8 translations from both folders, sorted by `id`. Files
   in subfolders and files whose names start with a dot are not listed. If two
-  files share an `id`, the first by file name is used.
+  files share an `id`, the first path is used. `/Bible` sorts before `/Bibles`,
+  so a copy in the older folder wins.
 - Nothing under `/Bibles` or `/Bible` appears in the Library or in recent books.
 - An EPUB under either folder without a valid index opens as an ordinary book
   from Browse Files.
