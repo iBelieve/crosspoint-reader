@@ -72,6 +72,14 @@ an empty value (except in `notice`), a control character, a repeated `id`,
 `title`, or code, or any exceeded limit. Any change to these rules needs a new
 format version.
 
+## Chapter headings
+
+The converter starts the body of every chapter with an `<h1>` heading whose text
+matches the table of contents entry, such as `<h1>Psalm 119</h1>`. Any section headings follow
+it. The firmware treats it as an ordinary heading. Its digits are not verse
+numbers, and switching versions from the first page of a chapter opens the
+first page in the other version, so the heading stays in view.
+
 ## Verse numbers
 
 Each verse number is written like this:

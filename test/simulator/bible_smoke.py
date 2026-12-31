@@ -36,7 +36,7 @@ def word(number):
     return "v" + "".join("abcdefghij"[int(d)] for d in f"{number:02d}") + "x"
 
 
-def chapter_xhtml(prefix, code, chapter):
+def chapter_xhtml(prefix, name, code, chapter):
     count = VERSES if (code, chapter) == LONG_CHAPTER else 3
     filler = " ".join(["words"] * (14 if prefix == "A" else 22))
     body = "".join(
@@ -46,7 +46,7 @@ def chapter_xhtml(prefix, code, chapter):
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n'
         f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{code} {chapter}</title></head>\n'
-        f"<body>\n{body}</body></html>\n"
+        f"<body>\n<h1>{name} {chapter}</h1>\n{body}</body></html>\n"
     )
 
 
@@ -73,7 +73,7 @@ def make_bible(path, bible_id, prefix, books=BOOKS):
         spine = points = ""
         for i, (code, name, c) in enumerate(chapters):
             href = f"c/{code}{c:03d}.xhtml"
-            epub.writestr(href, chapter_xhtml(prefix, code, c))
+            epub.writestr(href, chapter_xhtml(prefix, name, code, c))
             manifest += f'<item id="c{i}" href="{href}" media-type="application/xhtml+xml"/>'
             spine += f'<itemref idref="c{i}"/>'
             points += (
@@ -261,7 +261,12 @@ def case_switch(program, out):
     card = Card(program, out, "switch", state={"bible": "AAA", "book": "JHN", "chapter": 2})
     try:
         script = open_from_home(mark("A", "JHN", 2))
-        script.key("RIGHT").idle(500).key("RIGHT").idle(500)
+        # From the first page, the other version opens on its first page too.
+        open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
+        script.key("DOWN").key("ENTER").screen(mark("B", "JHN", 2))
+        open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
+        script.key("UP").key("ENTER").screen(mark("A", "JHN", 2))
+        script.key("RIGHT").idle(500)  # this page starts at a verse
         # From the picker, so the layout is unloaded when the switch starts.
         script.key("ENTER").screen("Go to Book")
         open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
@@ -272,7 +277,9 @@ def case_switch(program, out):
         open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
         script.key("DOWN").key("ENTER").screen(page("B", "JHN", 2))
         screens = card.run(go_home(script))
-        arrived = next(i for i, s in enumerate(screens) if page("B", "JHN", 2) in s)
+        first = next(i for i, s in enumerate(screens) if page("B", "JHN", 2) in s)
+        check("John | 2 |" in screens[first], f"no chapter heading: {screens[first]}")
+        arrived = next(i for i, s in enumerate(screens) if page("B", "JHN", 2) in s and mark("B", "JHN", 2) not in s)
         before, after = first_verse(screens[:arrived], "A", "JHN", 2), first_verse(screens, "B", "JHN", 2)
         returned = first_verse(screens[arrived:], "A", "JHN", 2)
         check(returned == before, f"left at verse {before}, came back at verse {returned}")

@@ -170,8 +170,11 @@ TEST_F(BibleVerseParser, AgreesWithLookupInBothLayouts) {
     const Layout hidden = layout(true);
     size_t next = 0;
     int verses = 0;
+    ASSERT_GT(shown.words.size(), 2u);
+    EXPECT_EQ(shown.words[1].text, "1");  // the chapter heading
+    EXPECT_EQ(findVerseAtTextOffset(path, shown.words[1].start), 0);
     for (const auto& w : shown.words) {
-      if (isNumber(w.text)) {
+      if (isNumber(w.text) && &w != &shown.words[1]) {
         const int n = std::stoi(w.text);
         EXPECT_EQ(findVerseTextOffset(path, n), w.start);
         EXPECT_EQ(findVerseAtTextOffset(path, w.start), n);
@@ -254,4 +257,17 @@ TEST_F(BibleVerseParser, AlignsPoetryInConvertedChapters) {
   EXPECT_EQ(out.find("said,").align, CssTextAlign::Justify);
   EXPECT_EQ(out.find("go").align, CssTextAlign::Left);
   EXPECT_EQ(out.find("home.").align, CssTextAlign::Left);
+}
+
+TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
+  write("<h1>Psalm 119</h1><h3>Section 2</h3><p>" + verse(1) + "one " + verse(2) + "two</p>");
+  for (const bool hide : {true, false}) {
+    const Layout out = layout(hide);
+    EXPECT_EQ(out.pageStarts, (std::vector<uint32_t>{0}));
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("Psalm").start), 0);
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("119").start), 0);
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("one").start), 1);
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("two").start), 2);
+    EXPECT_EQ(findVerseTextOffset(path, 2), out.find("two").start - 2);
+  }
 }
