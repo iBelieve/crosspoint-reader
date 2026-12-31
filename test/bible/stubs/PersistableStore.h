@@ -8,4 +8,8 @@ class PersistableStore {
     return instance;
   }
   bool saveToFile() const { return true; }
+
+ private:
+  PersistableStore() = default;
+  friend T;
 };

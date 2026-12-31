@@ -16,10 +16,10 @@ constexpr int READ_SIZE = 1024;
 constexpr int MAX_VERSE = 999;
 
 struct Scanner {
-  XML_Parser parser;
-  bool byVerse;
-  uint32_t targetOffset;
-  int targetVerse;
+  XML_Parser parser = nullptr;
+  bool byVerse = false;
+  uint32_t targetOffset = 0;
+  int targetVerse = 0;
   uint32_t offset = 0;
   VisibleTextUtils::Scope scope{};
   int depth = 0;  // inside a verse wrapper
@@ -50,7 +50,9 @@ void XMLCALL onStart(void* userData, const XML_Char* name, const XML_Char** atts
 void XMLCALL onEnd(void* userData, const XML_Char* name) {
   auto& s = *static_cast<Scanner*>(userData);
   s.scope.leaveElement(name);
-  if (s.depth == 0 || --s.depth > 0 || s.verse == 0 || s.done) return;
+  if (s.depth == 0) return;
+  s.depth--;
+  if (s.depth > 0 || s.verse == 0 || s.done) return;
   if (s.byVerse) {
     if (s.verse > s.targetVerse) {
       s.stop();
