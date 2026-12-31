@@ -108,6 +108,21 @@ VERSIONS = {
     },
 }
 
+# Sizes and styles follow the BSB's own PDF. The Bible reader always applies this
+# stylesheet, so heading tags can say what a heading is instead of how big it is.
+STYLESHEET = """\
+h1 { font-size: 1.5em; text-align: center; margin: 0; }
+p.range { font-size: 1.2em; font-style: italic; text-align: center; margin: 0; }
+h2 { font-size: 1.2em; text-align: center; margin: 0.25em 0 0 0; }
+h3 { font-size: 1em; text-align: left; margin: 0.5em 0 0 0; }
+h3.psalm { font-style: italic; text-align: center; }
+h4 { font-size: 1em; font-style: italic; font-weight: normal; text-align: left; margin: 0.25em 0 0 0; }
+h4.letter { font-style: normal; font-weight: bold; text-align: center; margin: 0.5em 0 0 0; }
+p.psalm-title { font-style: italic; text-align: center; margin: 0; }
+p.note { font-style: italic; text-align: center; margin: 0; }
+p.center { text-align: center; margin: 0; }
+"""
+
 HEBREW = re.compile("[\u0590-\u05ff]")
 
 
@@ -117,8 +132,26 @@ class ConvertError(Exception):
 
 # --- Output model -----------------------------------------------------------
 # A run is a list of items: an int is a verse number, (text, italic) is text.
-# A block is (kind, lines), where kind is "p", "poetry", "list", "note", "h2",
-# "h3", "h4" or "psalm-title" and each line is (indented, run).
+# A block is (kind, lines), where kind is a key of BLOCK_TAGS and each line is
+# (indented, run).
+
+# kind -> (tag, class). The chapter heading, written by Chapter.html, is the h2.
+BLOCK_TAGS = {
+    "division": ("h1", None),  # BOOK I of the Psalter
+    "range": ("p", "range"),  # the Psalms in that book
+    "section": ("h3", None),
+    "psalm-section": ("h3", "psalm"),
+    "subsection": ("h4", None),
+    "letter": ("h4", "letter"),  # Psalm 119
+    "p": ("p", None),
+    "list": ("p", None),
+    "center": ("p", "center"),
+    "note": ("p", "note"),
+    # The firmware finds poetry by this exact markup.
+    "poetry": ("p", "poetry"),
+    "psalm-title": ("p", "psalm-title"),
+}
+ITALIC_KINDS = {"range", "note", "psalm-title"}
 
 
 def plain(run):
@@ -208,21 +241,19 @@ class Chapter:
     def verses(self):
         return [item for run in self.runs() for item in run if isinstance(item, int)]
 
-    def html(self):
+    def html(self, heading=None):
+        chapter = f'<h2 class="chapter">{escape(heading)}</h2>' if heading else None
         out = []
         for kind, lines in self.blocks:
-            if kind in ("poetry", "list"):
-                body = "<br/>\n".join((INDENT if indented else "") + render_run(run) for indented, run in lines)
-                # The firmware finds poetry by this exact markup.
-                start = '<p class="poetry">' if kind == "poetry" else "<p>"
-                out.append(f"{start}{body}</p>")
-            elif kind == "note":
-                out.append(f"<p>{render_run(lines[0][1], all_italic=True)}</p>")
-            elif kind == "psalm-title":
-                # The firmware finds Psalm titles by this exact markup.
-                out.append(f'<p class="psalm-title">{render_run(lines[0][1], all_italic=True)}</p>')
-            else:
-                out.append(f"<{kind}>{render_run(lines[0][1])}</{kind}>")
+            tag, name = BLOCK_TAGS[kind]
+            if chapter and kind not in ("division", "range"):
+                out.append(chapter)
+                chapter = None
+            body = "<br/>\n".join(
+                (INDENT if indented else "") + render_run(run, kind in ITALIC_KINDS) for indented, run in lines
+            )
+            start = f'{tag} class="{name}"' if name else tag
+            out.append(f"<{start}>{body}</{tag}>")
         return "\n".join(out)
 
 
@@ -239,7 +270,16 @@ def strip_hebrew(text):
 # --- BSB (USX) --------------------------------------------------------------
 
 USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "mt1", "r"}
-USX_BLOCKS = {"p": "p", "lf": "p", "pc": "p", "d": "note", "ms": "h2", "s1": "h3", "s2": "h4", "qa": "h4"}
+USX_BLOCKS = {
+    "p": "p",
+    "lf": "p",
+    "pc": "center",
+    "d": "note",
+    "ms": "division",
+    "s1": "section",
+    "s2": "subsection",
+    "qa": "letter",
+}
 USX_LINES = {"q1": False, "q2": True, "qr": True, "li1": False, "li2": True}
 USX_CHARS = {"add", "wj"}
 NOTE_GAP = "\x00"  # marks where a footnote was dropped
@@ -321,9 +361,13 @@ def parse_usx(data, code):
                 pending += item[0]
         if style in USX_LINES:
             chapter.add_line(run, USX_LINES[style], "list" if style.startswith("li") else "poetry")
-        elif style == "d" and code == "PSA" and any(isinstance(i, int) for i in run):
-            # Only the titles of Psalms; the BSB also styles Zechariah 12:1 and the five book labels as "d".
-            chapter.add("psalm-title", run)
+        elif style == "d" and any(isinstance(i, int) for i in run):
+            # The BSB also styles Zechariah 12:1 as "d", but prints it as an ordinary verse.
+            chapter.add("psalm-title" if code == "PSA" else "p", run)
+        elif style == "d" and chapter.blocks and chapter.blocks[-1][0] == "division":
+            chapter.add("range", run)
+        elif style == "s1" and code == "PSA":
+            chapter.add("psalm-section", run)
         else:
             chapter.add(USX_BLOCKS[style], run)
     return chapters
@@ -637,7 +681,7 @@ def convert_kjv_book(code, text_data, layout_data, warn):
             elif marker == "d":
                 chapter.add("note", aside)
             elif marker == "s1":
-                chapter.add("h4", [(strip_hebrew(t), i) for t, i in aside])
+                chapter.add("letter", [(strip_hebrew(t), i) for t, i in aside])
             else:
                 raise ConvertError(f"{code} {c}:{v}: unexpected \\{marker}")
 
@@ -675,10 +719,11 @@ def convert_kjv_book(code, text_data, layout_data, warn):
 XML = '<?xml version="1.0" encoding="UTF-8"?>\n'
 
 
-def xhtml(title, body, extra_ns=""):
+def xhtml(title, body, extra_ns="", stylesheet=None):
+    style = f'<link rel="stylesheet" type="text/css" href="{stylesheet}"/>' if stylesheet else ""
     return (
         f'{XML}<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml"{extra_ns} xml:lang="en" lang="en">\n'
-        f"<head><title>{escape(title)}</title></head>\n<body>\n{body}\n</body>\n</html>\n"
+        f"<head><title>{escape(title)}</title>{style}</head>\n<body>\n{body}\n</body>\n</html>\n"
     )
 
 
@@ -738,6 +783,7 @@ def build_epub(version, books, cover=None):
     )
     manifest = [
         '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
+        '<item id="css" href="style.css" media-type="text/css"/>',
         '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
     ]
     cover_meta = ""
@@ -781,15 +827,11 @@ def build_epub(version, books, cover=None):
         put(INDEX_PATH, build_index(version, books))
         put("META-INF/container.xml", container)
         put("content.opf", opf)
+        put("style.css", STYLESHEET)
         put("nav.xhtml", nav)
         put("toc.ncx", ncx)
         for _, href, label, chapter in entries:
-            put(
-                href,
-                xhtml("", f'<h4 class="chapter">{escape(label)}</h4>\n<br/>\n{chapter.html()}').replace(
-                    "<title></title>", f"<title>{escape(label)}</title>"
-                ),
-            )
+            put(href, xhtml(label, chapter.html(label), stylesheet="../style.css"))
         if cover is not None:
             put("cover.png", cover, stored=True)
     return buffer.getvalue()

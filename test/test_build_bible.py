@@ -43,6 +43,7 @@ def para(style, body):
 
 POETRY = '<p class="poetry">'
 PSALM_TITLE = '<p class="psalm-title">'
+LETTER = '<h4 class="letter">'
 NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
 
 PSA_USX = usx(
@@ -51,6 +52,7 @@ PSA_USX = usx(
     + para("mt1", "Psalms")
     + chapter(1)
     + para("ms", "BOOK I")
+    + para("d", "Psalms 1–2")
     + para("s1", "A Sample Heading")
     + para("r", '(<ref loc="GEN 1:1">Genesis 1:1</ref>)')
     + para("d", verse(1) + "A song of testing.")
@@ -141,7 +143,7 @@ class BsbTest(unittest.TestCase):
         indent = "&#160;" * 3
         self.assertEqual(
             self.psa[0].html(),
-            "<h2>BOOK I</h2>\n<h3>A Sample Heading</h3>\n"
+            '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n<h3 class="psalm">A Sample Heading</h3>\n'
             f"{PSALM_TITLE}{v(1)}<i>A song of testing.</i></p>\n"
             f"{POETRY}First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
             f"{v(2)}Third line,<br/>\n{indent}{v(3)}indented verse.</p>\n"
@@ -149,7 +151,7 @@ class BsbTest(unittest.TestCase):
         )
 
     def test_hebrew_dropped(self):
-        self.assertEqual(self.psa[1].html(), f"<h4>ALEPH</h4>\n{POETRY}{v(1)}Another song.</p>")
+        self.assertEqual(self.psa[1].html(), f"{LETTER}ALEPH</h4>\n{POETRY}{v(1)}Another song.</p>")
 
     def test_prose_and_lists(self):
         self.assertEqual(
@@ -178,14 +180,15 @@ class BsbTest(unittest.TestCase):
             self.assertTrue(html.startswith(f"<p>{v(1)}Item.<br/>\n"), html)
             self.assertTrue(html.endswith(f"Amen.</p>\n{POETRY}Song.</p>"), html)
 
-    def test_only_psalm_titles_marked(self):
-        label = bb.parse_usx(usx("PSA", chapter(1) + para("d", "Psalms 1\u201341")), "PSA")[0].html()
-        self.assertEqual(label, "<p><i>Psalms 1\u201341</i></p>")
-        burden = para("d", verse(1) + "The burden of the word.")
-        self.assertEqual(
-            bb.parse_usx(usx("ZEC", chapter(1) + burden), "ZEC")[0].html(),
-            f"<p>{v(1)}<i>The burden of the word.</i></p>",
-        )
+    def test_kinds_of_title(self):
+        def html(code, body):
+            return bb.parse_usx(usx(code, chapter(1) + body), code)[0].html()
+
+        # The BSB marks these "d" too: the one verse is ordinary text, the other a closing note.
+        self.assertEqual(html("ZEC", para("d", verse(1) + "The burden.")), f"<p>{v(1)}The burden.</p>")
+        self.assertEqual(html("HAB", para("d", "With strings.")), '<p class="note"><i>With strings.</i></p>')
+        self.assertEqual(html("JHN", para("s1", "One") + para("s2", "Two")), "<h3>One</h3>\n<h4>Two</h4>")
+        self.assertEqual(html("ACT", para("pc", "TO A GOD")), '<p class="center">TO A GOD</p>')
 
     def test_ellipsis_kept(self):
         self.assertEqual(bb.tidy_bsb("numbered . . . 40"), "numbered . . . 40")
@@ -263,12 +266,22 @@ class EpubTest(unittest.TestCase):
             nav = ET.fromstring(zipfile.ZipFile(io.BytesIO(epub)).read("nav.xhtml"))
             for link in nav.iterfind(".//x:a", XHTML):
                 body = read(epub, link.get("href")).split("<body>\n", 1)[1]
-                self.assertTrue(body.startswith(f'<h4 class="chapter">{link.text}</h4>\n<br/>\n'), body[:80])
-        # The Psalm 119 letter labels stay plain h4, so the class is what tells them apart.
-        psalm = read(self.epub, "c/PSA002.xhtml")
-        self.assertIn('<h4 class="chapter">Psalm 2</h4>\n<br/>\n', psalm)
-        self.assertIn("<h4>ALEPH</h4>", psalm)
-        self.assertNotIn('<h4 class="chapter">ALEPH', psalm)
+                # The Psalter's book label comes before its first Psalm.
+                start = '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n' if link.text == "Psalm 1" else ""
+                self.assertTrue(body.startswith(f'{start}<h2 class="chapter">{link.text}</h2>\n'), body[:80])
+
+    def test_stylesheet(self):
+        self.assertIn('href="style.css" media-type="text/css"', read(self.epub, "content.opf"))
+        css = read(self.epub, "style.css")
+        for info in self.archive.infolist():
+            if info.filename.startswith("c/"):
+                html = read(self.epub, info.filename)
+                self.assertIn('<link rel="stylesheet" type="text/css" href="../style.css"/>', html)
+        # Every heading level and class gets its size or alignment from the stylesheet.
+        for kind, (tag, name) in bb.BLOCK_TAGS.items():
+            if kind not in ("p", "list", "poetry"):
+                self.assertIn(f"\n{tag}.{name} {{" if name else f"\n{tag} {{", f"\n{css}")
+        self.assertIn("\nh2 {", css)
 
     def test_deterministic(self):
         self.assertEqual(self.epub, bsb_fixture())
@@ -449,8 +462,8 @@ class KjvTest(unittest.TestCase):
             self.convert(text, layout, "PSA"),
             [
                 f"{PSALM_TITLE}<i>A Psalm of David.</i></p>\n{POETRY}{v(1)}One.</p>",
-                f"<h4>ALEPH.</h4>\n{POETRY}{v(1)}Two.</p>\n<h4>BETH.</h4>\n{POETRY}{v(2)}Three.</p>\n"
-                "<p><i>Written from Rome.</i></p>",
+                f"{LETTER}ALEPH.</h4>\n{POETRY}{v(1)}Two.</p>\n{LETTER}BETH.</h4>\n{POETRY}{v(2)}Three.</p>\n"
+                '<p class="note"><i>Written from Rome.</i></p>',
             ],
         )
 
