@@ -75,24 +75,33 @@ an empty value (except in `notice`), a control character, a repeated `id`,
 `title`, or code, or any exceeded limit. Any change to these rules needs a new
 format version.
 
-## Chapter headings
+## Headings and stylesheet
 
-The converter starts the body of every chapter with this heading, whose text
-matches the table of contents entry, such as `Psalm 119`, then a line break:
+Heading tags say what a heading is, not how big it is. Sizes, alignment, and
+italics come from `style.css`, which follows the look of the BSB's own PDF:
 
-```html
-<h4 class="chapter">Psalm 119</h4>
-<br/>
-```
+| Markup | Meaning | Look |
+| --- | --- | --- |
+| `<h1>` | Division of the Psalter, such as `BOOK I` | 1.5 times the text size, bold, centered |
+| `<p class="range">` | Psalms in that division | 1.2 times, italic, centered |
+| `<h2 class="chapter">` | Chapter, such as `Psalm 119` | 1.2 times, bold, centered |
+| `<h3>` | Section, such as `The Creation` | Text size, bold, left |
+| `<h3 class="psalm">` | Heading of a Psalm | Text size, bold italic, centered |
+| `<h4>` | Subsection, such as `The First Day` | Text size, italic, left |
+| `<h4 class="letter">` | Psalm 119 letter, such as `ALEPH` | Text size, bold, centered |
+| `<p class="note">` | Closing note, such as the one after Habakkuk 3 | Text size, italic, centered |
+| `<p class="center">` | Inscription, such as `TO AN UNKNOWN GOD.` | Text size, centered |
 
-BSB section headings follow it. Those use `h2`, `h3`, or a plain `h4`, including
-`The First Day` in Genesis 1 and the Psalm 119 labels. In a Bible, the chapter
-heading is drawn smaller than those section headings. A plain `h4` keeps the
-usual heading size. With Embedded Style off, the Bible firmware adds more space
-above and below the chapter heading. Verse lookup reads only the verse wrapper,
-so digits in the chapter heading are not verse numbers. Switching versions from
-the first page of a chapter opens the first page in the other version, so the
-heading stays in view. An ordinary EPUB ignores the class.
+- Every chapter has one `h2.chapter`, whose text matches its table of contents
+  entry. Only a Psalter division comes before it.
+- The firmware applies a Bible's stylesheet even with Embedded Style off, because
+  the tags alone would give the wrong sizes.
+- In a Bible, `text-align` on a paragraph wins over the Paragraph Alignment
+  setting, so set it only where the text must not follow that setting. A heading
+  with `font-weight: normal` is not bold.
+- Verse lookup reads only the verse wrapper, so digits in a heading are not verse
+  numbers. Switching versions from the first page of a chapter opens the first
+  page in the other version, so the heading stays in view.
 
 ## Verse numbers
 
@@ -143,7 +152,7 @@ A Psalm title is written like this:
 
 - The paragraph is a `<p>` whose `class` is exactly `psalm-title`.
 - In a Bible, the paragraph has no first-line indent, whatever the Paragraph
-  Indentation setting. Alignment follows the usual rules.
+  Indentation setting. The stylesheet centers it.
 - An ordinary EPUB ignores the class.
 
 All other markup is ordinary XHTML.

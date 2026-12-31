@@ -98,9 +98,8 @@ if (parsedSize != fileSize) {
 
 ### Version 85
 
-Binary layout unchanged from Version 77. Invalidates cached Bible layouts so a chapter heading
-`<h4 class="chapter">` is drawn smaller than a section heading, with more space around it when
-Embedded Style is off.
+Binary layout unchanged from Version 77. Invalidates cached Bible layouts so a Bible's
+stylesheet decides the alignment of its paragraphs and the weight of its headings.
 
 ### Version 84
 

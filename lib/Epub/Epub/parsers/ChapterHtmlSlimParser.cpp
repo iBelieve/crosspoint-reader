@@ -2359,17 +2359,6 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       headerBlockStyle.alignment = cssStyle.textAlign;
     }
     self->applyBlockFontScale(headerBlockStyle, cssStyle, name);
-#if CROSSPOINT_BIBLE
-    if (self->bibleLayout && bible::isChapterHeading(name, classAttr.c_str())) {
-      // Smaller than a plain h4 section label, including "The First Day".
-      headerBlockStyle.fontScale = 0.83f;
-      if (!self->embeddedStyle) {
-        const auto gap = static_cast<int16_t>(self->renderer.getLineHeight(self->fontId, self->lineCompression));
-        headerBlockStyle.marginTop = std::max(headerBlockStyle.marginTop, gap);
-        headerBlockStyle.marginBottom = std::max(headerBlockStyle.marginBottom, gap);
-      }
-    }
-#endif
     headerBlockStyle.isHeading = true;
     self->openBoxScope(headerBlockStyle, cssStyle);
     const auto accumulated =
@@ -2383,7 +2372,14 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->pushBlockTextStyleEntry(cssStyle);
     self->armFirstLetterDropCap(name, classAttr, idAttr);
     self->applyFirstLineStyle(name, classAttr, idAttr);
-    self->boldUntilDepth = std::min(self->boldUntilDepth, self->depth);
+#if CROSSPOINT_BIBLE
+    // A Bible's lower headings are italic, not bold.
+    const bool boldHeading =
+        !self->bibleLayout || !cssStyle.hasFontWeight() || cssStyle.fontWeight == CssFontWeight::Bold;
+#else
+    constexpr bool boldHeading = true;
+#endif
+    if (boldHeading) self->boldUntilDepth = std::min(self->boldUntilDepth, self->depth);
     self->updateEffectiveInlineStyle();
   } else if (matches(name, BLOCK_TAGS, std::size(BLOCK_TAGS))) {
     if (strcmp(name, "br") == 0) {
@@ -2408,6 +2404,11 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       if (self->bibleLayout) {
         self->poetryParagraph = bible::isPoetryParagraph(name, classAttr.c_str());
         self->noFirstLineIndent = self->poetryParagraph || bible::isPsalmTitleParagraph(name, classAttr.c_str());
+        // A Bible's stylesheet centers only titles and inscriptions, which the user's alignment must not move.
+        if (cssStyle.hasTextAlign()) {
+          accumulated.alignment = cssStyle.textAlign;
+          accumulated.textAlignDefined = true;
+        }
       }
       if (self->poetryParagraph && accumulated.alignment == CssTextAlign::Justify) {
         accumulated.alignment = CssTextAlign::Left;

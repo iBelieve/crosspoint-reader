@@ -299,7 +299,12 @@ bool EpubReaderActivity::loadBook() {
   {
     std::optional<GfxRenderer::FrameBufferLoan> loan;
     if (uncached) loan.emplace(renderer);
-    loaded = loadedEpub->load(true, SETTINGS.embeddedStyle == 0);
+#if CROSSPOINT_BIBLE
+    const bool skipCss = SETTINGS.embeddedStyle == 0 && !bible::isBiblePath(bookPath);
+#else
+    const bool skipCss = SETTINGS.embeddedStyle == 0;
+#endif
+    loaded = loadedEpub->load(true, skipCss);
   }
   if (!loaded) {
     // Surfaced by handleLoadFailure() as a dialog; loadedEpub dies with this

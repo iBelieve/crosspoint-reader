@@ -47,7 +47,7 @@ def chapter_xhtml(prefix, name, code, chapter):
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n'
         f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{code} {chapter}</title></head>\n'
-        f'<body>\n<h4 class="chapter">{name} {chapter}</h4>\n<br/>\n{body}</body></html>\n'
+        f'<body>\n<h2 class="chapter">{name} {chapter}</h2>\n{body}</body></html>\n'
     )
 
 

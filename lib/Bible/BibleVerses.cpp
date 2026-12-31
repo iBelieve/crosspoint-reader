@@ -21,10 +21,6 @@ bool isPsalmTitleParagraph(const char* tag, const char* className) {
   return strcmp(tag, "p") == 0 && strcmp(className, "psalm-title") == 0;
 }
 
-bool isChapterHeading(const char* tag, const char* className) {
-  return strcmp(tag, "h4") == 0 && strcmp(className, "chapter") == 0;
-}
-
 void HiddenVerses::hide(const uint32_t offset) {
   if (pending) return;
   hiddenAt = offset;

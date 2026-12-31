@@ -135,14 +135,6 @@ TEST(BibleVerses, MatchesOnlyPsalmTitleParagraphs) {
   EXPECT_FALSE(isPsalmTitleParagraph("p", ""));
 }
 
-TEST(BibleVerses, MatchesOnlyTheChapterHeading) {
-  EXPECT_TRUE(isChapterHeading("h4", "chapter"));
-  EXPECT_FALSE(isChapterHeading("h4", ""));
-  EXPECT_FALSE(isChapterHeading("h3", "chapter"));
-  EXPECT_FALSE(isChapterHeading("h4", "Chapter"));
-  EXPECT_FALSE(isChapterHeading("h1", "chapter"));
-}
-
 TEST(BibleVerses, MatchesOnlyTheVerseWrapper) {
   const char* verse[] = {"id", "x", "class", "v", nullptr};
   const char* other[] = {"class", "vv", nullptr};

@@ -26,6 +26,7 @@ struct Word {
   int y;
   CssTextAlign align;
   float scale = 1.0f;
+  EpdFontFamily::Style style = EpdFontFamily::REGULAR;
 };
 
 struct Layout {
@@ -94,7 +95,8 @@ class BibleVerseParser : public ::testing::Test {
           const auto range = block.wordSourceRange(i);
           if (std::string_view(block.wordText(i)) == " ") continue;  // a no-break space
           out.words.push_back({block.wordText(i), range.start, range.end, element->xPos + block.wordXpos(i),
-                               element->yPos, block.getBlockStyle().alignment, block.getBlockStyle().fontScale});
+                               element->yPos, block.getBlockStyle().alignment, block.getBlockStyle().fontScale,
+                               block.wordStyle(i)});
         }
       }
     };
@@ -184,11 +186,11 @@ TEST_F(BibleVerseParser, AgreesWithLookupInBothLayouts) {
     const Layout hidden = layout(true);
     size_t next = 0;
     int verses = 0;
-    ASSERT_GT(shown.words.size(), 2u);
-    EXPECT_EQ(shown.words[1].text, "1");  // the chapter heading
-    EXPECT_EQ(findVerseAtTextOffset(path, shown.words[1].start), 0);
+    // Numbers before the first verse belong to headings.
+    const auto firstVerse = findVerseTextOffset(path, 1);
+    ASSERT_TRUE(firstVerse.has_value());
     for (const auto& w : shown.words) {
-      if (isNumber(w.text) && &w != &shown.words[1]) {
+      if (isNumber(w.text) && w.start >= *firstVerse) {
         const int n = std::stoi(w.text);
         EXPECT_EQ(findVerseTextOffset(path, n), w.start);
         EXPECT_EQ(findVerseAtTextOffset(path, w.start), n);
@@ -287,7 +289,7 @@ TEST_F(BibleVerseParser, AlignsPoetryInConvertedChapters) {
 }
 
 TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
-  write("<h4 class=\"chapter\">Psalm 119</h4><br/><h3>Section 2</h3><p>" + verse(1) + "one " + verse(2) + "two</p>");
+  write("<h2 class=\"chapter\">Psalm 119</h2><h3>Section 2</h3><p>" + verse(1) + "one " + verse(2) + "two</p>");
   bibleLayout = true;
   for (const bool hide : {true, false}) {
     const Layout out = layout(hide);
@@ -377,33 +379,34 @@ TEST_F(BibleVerseParser, FirstLineIndentStaysOutsideBibles) {
   EXPECT_GT(out.find("prose").x, 0);
 }
 
-TEST_F(BibleVerseParser, ChapterHeadingIsSmallerThanSectionHeadings) {
-  write("<h4 class=\"chapter\">Genesis 1</h4><br/><h3>The Creation</h3><h4>The First Day</h4><p>" + verse(1) +
-        "one</p>");
+TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
+  loadCss(
+      "h2 { font-size: 1.2em; } h3 { font-size: 1em; text-align: left; } "
+      "h4 { font-size: 1em; font-style: italic; font-weight: normal; text-align: left; } "
+      "h4.letter { font-style: normal; font-weight: bold; text-align: center; } p.psalm-title { text-align: center; }");
+  write(
+      "<h2 class=\"chapter\">Genesis 1</h2><h3>Creation</h3><h4>First</h4><h4 class=\"letter\">ALEPH</h4>"
+      "<p class=\"psalm-title\">Title</p><p>prose</p>");
   bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
   const Layout bible = layout(false);
-  EXPECT_FLOAT_EQ(bible.find("Genesis").scale, 0.83f);
-  EXPECT_FLOAT_EQ(bible.find("Creation").scale, 1.17f);
-  EXPECT_FLOAT_EQ(bible.find("First").scale, 1.0f);
-  EXPECT_LT(bible.find("Genesis").scale, bible.find("Creation").scale);
-  EXPECT_LT(bible.find("Genesis").scale, bible.find("First").scale);
+  EXPECT_FLOAT_EQ(bible.find("Genesis").scale, 1.2f);
+  EXPECT_EQ(bible.find("Genesis").align, CssTextAlign::Center);
+  EXPECT_EQ(bible.find("Genesis").style, EpdFontFamily::BOLD);
+  EXPECT_FLOAT_EQ(bible.find("Creation").scale, 1.0f);
+  EXPECT_EQ(bible.find("Creation").align, CssTextAlign::Left);
+  EXPECT_EQ(bible.find("Creation").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(bible.find("First").style, EpdFontFamily::ITALIC);
+  EXPECT_EQ(bible.find("ALEPH").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(bible.find("ALEPH").align, CssTextAlign::Center);
+  EXPECT_EQ(bible.find("Title").align, CssTextAlign::Center);
+  EXPECT_EQ(bible.find("prose").align, CssTextAlign::Justify);
 
+  // Other books keep bold headings and the reader's alignment.
   bibleLayout = false;
   const Layout ordinary = layout(false);
-  EXPECT_FLOAT_EQ(ordinary.find("Genesis").scale, 1.0f);
-  EXPECT_FLOAT_EQ(ordinary.find("First").scale, 1.0f);
-}
-
-TEST_F(BibleVerseParser, ChapterHeadingGainsSpaceWhenEmbeddedStyleIsOff) {
-  write("<h4 class=\"chapter\">Genesis 1</h4><br/><h3>The Creation</h3><h4>The First Day</h4><p>one</p>");
-  bibleLayout = true;
-  const Layout styled = layout(false, true);
-  const Layout plain = layout(false, false);
-  const int styledGap = styled.find("Creation").y - styled.find("Genesis").y;
-  const int plainGap = plain.find("Creation").y - plain.find("Genesis").y;
-  EXPECT_GT(plainGap, styledGap);
-  EXPECT_EQ(plain.find("First").y - plain.find("Creation").y, styled.find("First").y - styled.find("Creation").y);
-  EXPECT_FLOAT_EQ(plain.find("First").scale, 1.0f);
+  EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::BOLD_ITALIC);
+  EXPECT_EQ(ordinary.find("Title").align, CssTextAlign::Justify);
 }
 
 TEST_F(BibleVerseParser, PoetrySkipsTheBooksTextIndent) {
