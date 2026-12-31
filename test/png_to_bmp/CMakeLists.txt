@@ -1,7 +1,7 @@
 find_package(ZLIB REQUIRED)
 
 foreach(target IN ITEMS PngToBmpTest PngToBmpScalarTest)
-  add_executable(${target} PngToBmpTest.cpp
+  add_executable(${target} PngToBmpTest.cpp BibleCoverTest.cpp
     ${REPO_ROOT}/lib/PngToBmpConverter/PngToBmpConverter.cpp
     ${REPO_ROOT}/lib/GfxRenderer/BitmapHelpers.cpp
     ${REPO_ROOT}/lib/GfxRenderer/BmpStreamWriter.cpp
@@ -20,6 +20,7 @@ foreach(target IN ITEMS PngToBmpTest PngToBmpScalarTest)
     ${REPO_ROOT}/lib/Memory
     ${REPO_ROOT}/lib/hal
     ${REPO_ROOT}/lib/miniz/src)
+  target_compile_definitions(${target} PRIVATE BIBLE_FIXTURE_DIR="${REPO_ROOT}/test/bible/fixtures")
   target_link_libraries(${target} PRIVATE crosspoint_test_common GTest::gtest_main ZLIB::ZLIB)
   if(target STREQUAL "PngToBmpTest")
     target_sources(${target} PRIVATE
