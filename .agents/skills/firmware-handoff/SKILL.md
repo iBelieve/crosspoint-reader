@@ -90,8 +90,9 @@ pass against the same checklists and say so in the PR.
 Verify each finding against reachable code. Fix the real ones together, explain
 rejected ones, and rerun the checks affected by the fixes. Ask the reviewer to
 re-check only when a fix changes behavior, ownership, resource use, an
-interface, or a stored format. Stop after two review rounds. Do not merge,
-and report to the owner instead of starting a third round, when a verified finding is still open or a fix after round two changed behavior,
+interface, or a stored format. Stop after two review rounds. Convert the PR to
+draft and report to the owner, instead of starting a third round, when a
+verified finding is still open or a fix after round two changed behavior,
 ownership, resource use, an interface, or a stored format without review.
 
 **Done when:** no verified finding is unaddressed and checks pass on the final
@@ -103,8 +104,8 @@ Commit all fixes and push, then run the code review from the
 [verification rules](../../../AGENTS.md#verification-is-not-optional), at the
 effort they give for this change, on the pushed PR head. Fix real findings,
 rerun the checks affected by the fixes, commit, push, and run it again on the
-new head. After two rounds that still find real issues, do not merge; report to
-the owner.
+new head. After two rounds that still find real issues, convert the PR to draft
+and report to the owner.
 
 **Done when:** a code review at that effort has run on the pushed final
 head with no unaddressed real finding. Make no further commits before step 8.
@@ -112,9 +113,15 @@ head with no unaddressed real finding. Make no further commits before step 8.
 ## 8. Merge
 
 Wait for CI on the reviewed head. If CI fails, fix it and go back to step 7 for
-the new head. If a fix since approval changed what the owner approved, tell them
-and wait for approval again. Update the PR description with the review results,
-then merge following the [git rules](../../rules/git-workflow.md).
+the new head. Update the PR description with the review results.
 
-**Done when:** the PR is merged from a reviewed head with green CI, and the
-owner has been told.
+Ask the owner to approve again if a fix since approval changed what the feature
+does, or changed something only a device test can confirm, such as timing, memory
+or task lifetime, stored data, or HAL use. List the device checks to repeat.
+
+Merge following the [git rules](../../rules/git-workflow.md) if the owner asked
+for the merge; "ship it" does. Otherwise tell them that the PR is reviewed and
+ready to merge.
+
+**Done when:** the PR is merged from a reviewed head with green CI, or is waiting
+for the owner to ask for the merge, and the owner has been told.

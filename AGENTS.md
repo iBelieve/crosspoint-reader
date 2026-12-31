@@ -149,7 +149,8 @@ Rules for these checks:
   data, touches flashing or recovery, or merges upstream. In Claude Code this is
   the built-in `code-review` skill. Other agents run an equivalent independent
   correctness review of the whole diff. Fix real findings first. If a fix
-  changes what the owner approved, ask them again before merging.
+  changes what the owner approved, or needs a new device test, ask them again
+  before merging.
 
 ## Firmware handoff
 
