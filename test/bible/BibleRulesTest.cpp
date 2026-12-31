@@ -110,7 +110,16 @@ TEST(BibleVerses, EncodesTheHeaderBit) {
   for (uint8_t value = 0; value <= 2; ++value) {
     EXPECT_EQ(encodeImageRendering(value, false), value);
     EXPECT_EQ(encodeImageRendering(value, true), 0x80 | value);
+    EXPECT_EQ(encodeImageRendering(value, false, true), 0x40 | value);
+    EXPECT_EQ(encodeImageRendering(value, true, true), 0xC0 | value);
   }
+}
+
+TEST(BibleVerses, MatchesOnlyPoetryParagraphs) {
+  EXPECT_TRUE(isPoetryParagraph("p", "poetry"));
+  EXPECT_FALSE(isPoetryParagraph("div", "poetry"));
+  EXPECT_FALSE(isPoetryParagraph("p", ""));
+  EXPECT_FALSE(isPoetryParagraph("p", "prose"));
 }
 
 TEST(BibleVerses, MatchesOnlyTheVerseWrapper) {

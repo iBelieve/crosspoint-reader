@@ -90,6 +90,22 @@ Each verse number is written like this:
 - Indentation, such as leading `&#160;`, goes before the wrapper.
 - A verse that continues in a later block does not repeat its number.
 
+## Poetry
+
+Each paragraph of poetry is written like this:
+
+```html
+<p class="poetry"><span class="v"><sup>1</sup>&#160;</span>The LORD is my shepherd;<br/>
+&#160;&#160;&#160;I shall not want.</p>
+```
+
+- The paragraph is a `<p>` whose `class` is exactly `poetry`.
+- In a Bible, such a paragraph is left-aligned wherever it would otherwise be
+  justified. This holds for every alignment setting, with embedded styles on or
+  off. Centered and right-aligned text keeps its alignment.
+- Prose paragraphs stay plain `<p>` and follow the usual alignment rules. An
+  ordinary EPUB ignores the class.
+
 All other markup is ordinary XHTML.
 
 ## Saved state
@@ -138,7 +154,7 @@ recorded only while sync is set up.
 
 ## Layout cache
 
-A chapter laid out with verse numbers hidden has the high bit of the
-`imageRendering` byte set in its cache header (see
-[file-formats.md](file-formats.md)). Text offsets count hidden numbers too, so
+A chapter laid out as a Bible has bit `0x40` of the `imageRendering` byte set in
+its cache header (see [file-formats.md](file-formats.md)), and bit `0x80` as well
+when verse numbers are hidden. Text offsets count hidden numbers too, so
 positions, bookmarks, and clippings mean the same text in both layouts.

@@ -2371,8 +2371,19 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       auto blockStyle = userAlignmentBlockStyle;
       self->applyBlockFontScale(blockStyle, cssStyle, name);
       self->openBoxScope(blockStyle, cssStyle);
+#if CROSSPOINT_BIBLE
+      auto accumulated =
+          self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
+      // After inheritance, so the user's setting and the book's style are both covered.
+      if (self->bibleLayout && accumulated.alignment == CssTextAlign::Justify &&
+          bible::isPoetryParagraph(name, classAttr.c_str())) {
+        accumulated.alignment = CssTextAlign::Left;
+        accumulated.textAlignDefined = true;
+      }
+#else
       const auto accumulated =
           self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
+#endif
       self->pushBlockStyle(accumulated);
       self->startNewTextBlock(accumulated.withoutBottom());
       if (!self->currentTextBlock) {

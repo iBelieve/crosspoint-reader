@@ -64,6 +64,7 @@ class ChapterHtmlSlimParser {
   PublisherFonts publisherFonts = PublisherFonts::Off;
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
+  bool bibleLayout = false;
   bool inHiddenVerse = false;
   bible::HiddenVerses hiddenVerses;
 #endif
@@ -363,6 +364,7 @@ class ChapterHtmlSlimParser {
   void setPublisherFonts(const PublisherFonts mode) { publisherFonts = mode; }
 #if CROSSPOINT_BIBLE
   void setHideVerseNumbers(const bool hide) { hideVerseNumbers = hide; }
+  void setBibleLayout(const bool bible) { bibleLayout = bible; }
 #endif
 
   // One-shot parse: builds every page before returning (begin + step* + finish).

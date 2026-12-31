@@ -199,6 +199,7 @@ void EpubReaderMenuActivity::switchBibleVersion(const int choice) {
 ReaderRenderSpec EpubReaderActivity::layoutSpec(const uint16_t width, const uint16_t height) const {
   ReaderRenderSpec spec = SETTINGS.readerRenderSpec(width, height);
   spec.hideVerseNumbers = bibleState && bibleState->hideVerses;
+  spec.bibleLayout = bibleState != nullptr;
   return spec;
 }
 

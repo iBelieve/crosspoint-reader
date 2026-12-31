@@ -22,6 +22,7 @@ struct Word {
   uint32_t start;
   uint32_t end;
   int x;
+  CssTextAlign align;
 };
 
 struct Layout {
@@ -49,6 +50,20 @@ class BibleVerseParser : public ::testing::Test {
   std::string path = (tempDir.path() / "chapter.xhtml").string();
   GfxRenderer renderer;
   CssParser css{tempDir.path().string()};
+  uint8_t alignment = static_cast<uint8_t>(CssTextAlign::Left);
+  bool bibleLayout = false;
+
+  void loadCss(const std::string& rules) {
+    const std::string cssPath = (tempDir.path() / "style.css").string();
+    {
+      HalFile output;
+      ASSERT_TRUE(output.open(cssPath.c_str(), "wb"));
+      output.write(rules.data(), rules.size());
+    }
+    HalFile input;
+    ASSERT_TRUE(input.open(cssPath.c_str(), "rb"));
+    ASSERT_EQ(css.loadFromStream(input), CssParser::ParseResult::Complete);
+  }
 
   void write(const std::string& body) {
     std::ofstream(path) << "<html><head><title>Title</title></head><body>" << body << "</body></html>";
@@ -64,14 +79,16 @@ class BibleVerseParser : public ::testing::Test {
         for (uint16_t i = 0; i < block.wordCount(); ++i) {
           const auto range = block.wordSourceRange(i);
           if (std::string_view(block.wordText(i)) == " ") continue;  // a no-break space
-          out.words.push_back({block.wordText(i), range.start, range.end, element->xPos + block.wordXpos(i)});
+          out.words.push_back({block.wordText(i), range.start, range.end, element->xPos + block.wordXpos(i),
+                               block.getBlockStyle().alignment});
         }
       }
     };
-    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, 1, 480, height, false, false, collect,
-                                 embeddedStyle, "", "", 0, {}, nullptr, &css);
+    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, alignment, 480, height, false, false, collect,
+                                 embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
     parser.setParagraphIndentSpaces(0);
     parser.setHideVerseNumbers(hide);
+    parser.setBibleLayout(bibleLayout);
     EXPECT_TRUE(parser.parseAndBuildPages());
     return out;
   }
@@ -171,4 +188,70 @@ TEST_F(BibleVerseParser, AgreesWithLookupInBothLayouts) {
     EXPECT_EQ(next, hidden.words.size());
     EXPECT_GT(verses, 1);
   }
+}
+
+TEST_F(BibleVerseParser, PoetryIsLeftAlignedInsteadOfJustified) {
+  const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november";
+  write("<p>before</p><p class=\"poetry\">" + verse(1) + line + "<br/>after</p><p>prose</p>");
+  bibleLayout = true;
+  for (const auto setting : {CssTextAlign::Justify, CssTextAlign::None}) {
+    alignment = static_cast<uint8_t>(setting);
+    for (const bool styles : {true, false}) {
+      for (const bool hide : {true, false}) {
+        const Layout out = layout(hide, styles);
+        EXPECT_EQ(out.find("before").align, CssTextAlign::Justify);
+        EXPECT_EQ(out.find("alpha").align, CssTextAlign::Left);
+        EXPECT_EQ(out.find("november").align, CssTextAlign::Left);
+        EXPECT_EQ(out.find("after").align, CssTextAlign::Left);
+        EXPECT_EQ(out.find("prose").align, CssTextAlign::Justify);
+      }
+    }
+  }
+}
+
+TEST_F(BibleVerseParser, PoetryKeepsOtherAlignments) {
+  write("<p class=\"poetry\">song</p>");
+  bibleLayout = true;
+  for (const auto setting : {CssTextAlign::Left, CssTextAlign::Center, CssTextAlign::Right}) {
+    alignment = static_cast<uint8_t>(setting);
+    EXPECT_EQ(layout(false).find("song").align, setting);
+  }
+}
+
+TEST_F(BibleVerseParser, PoetryOverridesTheBooksJustification) {
+  loadCss("body { text-align: justify; } p.poetry { text-align: justify; }");
+  write("<p class=\"poetry\">song</p><p>prose</p>");
+  bibleLayout = true;
+  for (const auto setting : {CssTextAlign::Justify, CssTextAlign::None}) {
+    alignment = static_cast<uint8_t>(setting);
+    for (const bool styles : {true, false}) {
+      const Layout out = layout(false, styles);
+      EXPECT_EQ(out.find("song").align, CssTextAlign::Left);
+      EXPECT_EQ(out.find("prose").align, CssTextAlign::Justify);
+    }
+  }
+}
+
+TEST_F(BibleVerseParser, PoetryOverridesInheritedJustification) {
+  loadCss("div { text-align: justify; }");
+  write("<div><p class=\"poetry\">song</p></div>");
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::None);
+  EXPECT_EQ(layout(false).find("song").align, CssTextAlign::Left);
+}
+
+TEST_F(BibleVerseParser, PoetryStaysJustifiedOutsideBibles) {
+  write("<p class=\"poetry\">song</p>");
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  EXPECT_EQ(layout(false).find("song").align, CssTextAlign::Justify);
+}
+
+TEST_F(BibleVerseParser, AlignsPoetryInConvertedChapters) {
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  path = std::string(BIBLE_FIXTURE_DIR) + "/kjv-ACT001.xhtml";
+  const Layout out = layout(false);
+  EXPECT_EQ(out.find("said,").align, CssTextAlign::Justify);
+  EXPECT_EQ(out.find("go").align, CssTextAlign::Left);
+  EXPECT_EQ(out.find("home.").align, CssTextAlign::Left);
 }

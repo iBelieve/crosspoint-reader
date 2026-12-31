@@ -34,6 +34,7 @@ struct ReaderRenderSpec {
   PublisherFonts publisherFonts = PublisherFonts::Off;
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
+  bool bibleLayout = false;  // poetry paragraphs are never justified
 #endif
 };
 

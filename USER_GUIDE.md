@@ -811,6 +811,7 @@ Copy a Bible EPUB made for CrossPoint into the `/Bible` folder on the SD card. T
 - Hold **Confirm** while reading or choosing a chapter to open the Bible menu, whatever **Menu long press** is set to.
 - **Bible Version** appears when more than one Bible is installed. It switches to the same passage in another version.
 - **Verse Numbers** shows or hides verse numbers in every version.
+- Poetry is left-aligned when text would otherwise be justified. Prose follows your alignment setting.
 - The status bar shows the chapter's page count without a whole-book percentage.
 - In a cover sleep mode, sleeping in the Bible shows its cover. Sleeping elsewhere after leaving it shows your regular book's cover.
 

@@ -8,10 +8,14 @@ namespace bible {
 
 bool isVerseSpan(const char* tag, const char** attributes);
 
-// The layout cache header's imageRendering byte; its high bit marks hidden verse numbers.
+bool isPoetryParagraph(const char* tag, const char* className);
+
+// The layout cache header's imageRendering byte. Its two high bits mark hidden verse
+// numbers and a layout built with the Bible's rules.
 constexpr uint8_t HIDDEN_VERSES_BIT = 0x80;
-constexpr uint8_t encodeImageRendering(const uint8_t value, const bool hideVerses) {
-  return hideVerses ? static_cast<uint8_t>(value | HIDDEN_VERSES_BIT) : value;
+constexpr uint8_t BIBLE_LAYOUT_BIT = 0x40;
+constexpr uint8_t encodeImageRendering(const uint8_t value, const bool hideVerses, const bool bibleLayout = false) {
+  return static_cast<uint8_t>(value | (hideVerses ? HIDDEN_VERSES_BIT : 0) | (bibleLayout ? BIBLE_LAYOUT_BIT : 0));
 }
 
 // Offsets of the hidden verse numbers in the paragraph being laid out.
