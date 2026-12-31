@@ -71,17 +71,17 @@ ownership, resource use, an interface, or a stored format without review.
 **Done when:** no verified finding is unaddressed and checks pass on the final
 diff.
 
-## 5. Code review at xhigh
+## 5. Code review
 
-Commit all fixes and push, then run the `xhigh` code review from the
-[verification rules](../../../AGENTS.md#verification-is-not-optional) on the
-pushed PR head (open a draft PR first if none exists). Fix real findings,
-rerun the checks affected by the fixes, commit, push, and run it again on the
-new head. After two `xhigh` rounds that
-still find real issues, leave the PR in draft and report to the owner.
+Commit all fixes and push, then run the code review from the
+[verification rules](../../../AGENTS.md#verification-is-not-optional), at the
+effort they give for this change, on the pushed PR head (open a draft PR first
+if none exists). Fix real findings, rerun the checks affected by the fixes,
+commit, push, and run it again on the new head. After two rounds that still find
+real issues, leave the PR in draft and report to the owner.
 
-**Done when:** an `xhigh` review has run on the pushed final head with no
-unaddressed real finding. Make no further commits before step 6.
+**Done when:** a code review at that effort has run on the pushed final
+head with no unaddressed real finding. Make no further commits before step 6.
 
 ## 6. Mark the PR ready
 
