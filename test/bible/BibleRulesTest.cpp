@@ -14,7 +14,7 @@ std::vector<MenuRow> rowsFor(const MenuRows offered, const size_t versions) {
   return {rows, rows + count};
 }
 
-Version version(const std::string& file, const std::string& id) { return {"/Bible/" + file, id, id + " title"}; }
+Version version(const std::string& file, const std::string& id) { return {"/Bibles/" + file, id, id + " title"}; }
 }  // namespace
 
 TEST(BibleMenu, OrdersEveryRow) {
@@ -47,11 +47,13 @@ TEST(BibleMenu, KnowsWhichActionsNeedTheLayout) {
 }
 
 TEST(BibleVersions, KeepsTheFolderNameOnTheCard) {
+  EXPECT_EQ(versionPath("Bibles", "bsb.epub"), "/Bibles/bsb.epub");
+  EXPECT_EQ(versionPath("bibles", "bsb.epub"), "/bibles/bsb.epub");
   EXPECT_EQ(versionPath("Bible", "bsb.epub"), "/Bible/bsb.epub");
   EXPECT_EQ(versionPath("bible", "bsb.epub"), "/bible/bsb.epub");
   EXPECT_EQ(versionPath("BIBLE", "kjv.epub"), "/BIBLE/kjv.epub");
-  EXPECT_EQ(versionPath("", "bsb.epub"), "/Bible/bsb.epub");
-  EXPECT_EQ(versionPath("other", "bsb.epub"), "/Bible/bsb.epub");
+  EXPECT_EQ(versionPath("", "bsb.epub"), "/Bibles/bsb.epub");
+  EXPECT_EQ(versionPath("other", "bsb.epub"), "/Bibles/bsb.epub");
 }
 
 TEST(BibleVersions, AcceptsOnlyVisibleEpubs) {
@@ -67,7 +69,7 @@ TEST(BibleVersions, SortsAndDropsDuplicates) {
                                    version("c.epub", "V10"), version("d.epub", "V9")};
   arrangeVersions(versions);
   ASSERT_EQ(versions.size(), 4u);
-  EXPECT_EQ(versions[0].path, "/Bible/a.epub");
+  EXPECT_EQ(versions[0].path, "/Bibles/a.epub");
   EXPECT_EQ(versions[1].id, "KJV");
   EXPECT_EQ(versions[2].id, "V9");
   EXPECT_EQ(versionLabel(versions[1]), "KJV \xC2\xB7 KJV title");
@@ -81,7 +83,7 @@ TEST(BibleVersions, CapsTheList) {
   ASSERT_EQ(versions.size(), MAX_VERSIONS);
   EXPECT_EQ(versions.back().id, "V7");
   versions = all;
-  arrangeVersions(versions, "/Bible/9.epub");
+  arrangeVersions(versions, "/Bibles/9.epub");
   ASSERT_EQ(versions.size(), MAX_VERSIONS);
   EXPECT_EQ(versions.back().id, "V9");
 }
@@ -131,6 +133,14 @@ TEST(BibleVerses, MatchesOnlyPsalmTitleParagraphs) {
   EXPECT_FALSE(isPsalmTitleParagraph("div", "psalm-title"));
   EXPECT_FALSE(isPsalmTitleParagraph("p", "poetry"));
   EXPECT_FALSE(isPsalmTitleParagraph("p", ""));
+}
+
+TEST(BibleVerses, MatchesOnlyTheChapterHeading) {
+  EXPECT_TRUE(isChapterHeading("h4", "chapter"));
+  EXPECT_FALSE(isChapterHeading("h4", ""));
+  EXPECT_FALSE(isChapterHeading("h3", "chapter"));
+  EXPECT_FALSE(isChapterHeading("h4", "Chapter"));
+  EXPECT_FALSE(isChapterHeading("h1", "chapter"));
 }
 
 TEST(BibleVerses, MatchesOnlyTheVerseWrapper) {

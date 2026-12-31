@@ -2359,6 +2359,17 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       headerBlockStyle.alignment = cssStyle.textAlign;
     }
     self->applyBlockFontScale(headerBlockStyle, cssStyle, name);
+#if CROSSPOINT_BIBLE
+    if (self->bibleLayout && bible::isChapterHeading(name, classAttr.c_str())) {
+      // Smaller than a plain h4 section label, including "The First Day".
+      headerBlockStyle.fontScale = 0.83f;
+      if (!self->embeddedStyle) {
+        const auto gap = static_cast<int16_t>(self->renderer.getLineHeight(self->fontId, self->lineCompression));
+        headerBlockStyle.marginTop = std::max(headerBlockStyle.marginTop, gap);
+        headerBlockStyle.marginBottom = std::max(headerBlockStyle.marginBottom, gap);
+      }
+    }
+#endif
     headerBlockStyle.isHeading = true;
     self->openBoxScope(headerBlockStyle, cssStyle);
     const auto accumulated =

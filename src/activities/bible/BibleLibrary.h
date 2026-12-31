@@ -12,7 +12,7 @@ namespace bibleLibrary {
 // Reads the index inside an EPUB without loading the book. Logs why it failed.
 bool readIndex(const std::string& path, bible::Index& index);
 
-// The Bibles directly inside /Bible, arranged by bible::arrangeVersions().
+// The Bibles directly inside /Bibles and the older /Bible folder, arranged by bible::arrangeVersions().
 std::vector<bible::Version> findVersions(std::string_view keepPath = {});
 
 // The Bible that Home opens; empty when none is installed.

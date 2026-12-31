@@ -20,12 +20,12 @@ LibraryIndexFile::~LibraryIndexFile() { close(); }
 bool LibraryIndexFile::open(const char* path) {
   if (!openImpl(path, false)) return false;
   if (!holdsBibleFolder()) return true;
-  LOG_INF("LIBIDX", "index rejected: holds books from /Bible");
+  LOG_INF("LIBIDX", "index rejected: holds books from a Bible folder");
   close();
   return false;
 }
 
-// True for an index built before /Bible was left out. Read errors count as false.
+// True for an index built before the Bible folders were left out. Read errors count as false.
 bool LibraryIndexFile::holdsBibleFolder() {
   if (head.folderLen == 0 || head.folderCount > head.bookCount) return false;
   constexpr uint32_t BLOCK_SIZE = CLIX_ALIGN;

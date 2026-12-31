@@ -25,19 +25,30 @@ Index sample() {
 }  // namespace
 
 TEST(BiblePath, MatchesOnlyInsideTheTopLevelFolder) {
+  EXPECT_TRUE(isBiblePath("/Bibles/bsb.epub"));
+  EXPECT_TRUE(isBiblePath("/bibles/bsb.epub"));
+  EXPECT_TRUE(isBiblePath("/BIBLES/more/bsb.epub"));
+  EXPECT_TRUE(isBiblePath("Bibles/bsb.epub"));
   EXPECT_TRUE(isBiblePath("/Bible/bsb.epub"));
   EXPECT_TRUE(isBiblePath("/bible/bsb.epub"));
   EXPECT_TRUE(isBiblePath("/BIBLE/more/bsb.epub"));
   EXPECT_TRUE(isBiblePath("Bible/bsb.epub"));
+  EXPECT_FALSE(isBiblePath("/Bibles"));
   EXPECT_FALSE(isBiblePath("/Bible"));
+  EXPECT_FALSE(isBiblePath("/books/Bibles/bsb.epub"));
   EXPECT_FALSE(isBiblePath("/books/Bible/bsb.epub"));
+  EXPECT_FALSE(isBiblePath("/Bibles-study/a.epub"));
   EXPECT_FALSE(isBiblePath("/Bible-study/a.epub"));
+  EXPECT_FALSE(isBiblePath("/Bibles.epub"));
   EXPECT_FALSE(isBiblePath("/Bible.epub"));
   EXPECT_FALSE(isBiblePath(""));
   EXPECT_FALSE(isBiblePath("/"));
+  EXPECT_TRUE(isBibleFolder("/Bibles"));
+  EXPECT_TRUE(isBibleFolder("/bibles/more"));
   EXPECT_TRUE(isBibleFolder("/Bible"));
   EXPECT_TRUE(isBibleFolder("/bible/more"));
   EXPECT_FALSE(isBibleFolder("/"));
+  EXPECT_FALSE(isBibleFolder("/books/Bibles"));
   EXPECT_FALSE(isBibleFolder("/books/Bible"));
 }
 

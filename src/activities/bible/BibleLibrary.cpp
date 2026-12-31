@@ -44,23 +44,26 @@ bool bibleLibrary::readIndex(const std::string& path, bible::Index& index) {
 
 std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view keepPath) {
   std::vector<bible::Version> versions;
-  if (!Storage.exists(bible::FOLDER)) return versions;
-  auto dir = Storage.open(bible::FOLDER);
-  if (!dir || !dir.isDirectory()) return versions;
   const auto name = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
   if (!name) {
     LOG_ERR("BIBLE", "OOM: file name buffer");
     return versions;
   }
-  const std::string folder(name.get(), dir.getName(name.get(), NAME_BUFFER_SIZE));
   std::vector<std::string> paths;
-  dir.rewindDirectory();
-  for (auto file = dir.openNextFile(); file && paths.size() < MAX_CANDIDATES; file = dir.openNextFile()) {
-    if (file.isDirectory()) continue;
-    file.getName(name.get(), NAME_BUFFER_SIZE);
-    if (bible::isVersionFileName(name.get())) paths.push_back(bible::versionPath(folder, name.get()));
+  // The card may already have the older folder. Scan both, and keep the spelling on the card.
+  for (const char* folderPath : {bible::FOLDER, bible::LEGACY_FOLDER}) {
+    if (paths.size() >= MAX_CANDIDATES || !Storage.exists(folderPath)) continue;
+    auto dir = Storage.open(folderPath);
+    if (!dir || !dir.isDirectory()) continue;
+    const std::string folder(name.get(), dir.getName(name.get(), NAME_BUFFER_SIZE));
+    dir.rewindDirectory();
+    for (auto file = dir.openNextFile(); file && paths.size() < MAX_CANDIDATES; file = dir.openNextFile()) {
+      if (file.isDirectory()) continue;
+      file.getName(name.get(), NAME_BUFFER_SIZE);
+      if (bible::isVersionFileName(name.get())) paths.push_back(bible::versionPath(folder, name.get()));
+    }
+    dir.close();
   }
-  dir.close();
 
   bible::Index index;
   for (auto& path : paths) {

@@ -47,7 +47,7 @@ struct Version {
   std::string title;
 };
 
-// True for a file name in /Bible that may be a Bible.
+// True for a file name in a Bible folder that may be a Bible.
 bool isVersionFileName(std::string_view name);
 // The path of a file in the Bible folder, spelled as `folderName` is on the card so that
 // it matches the path Browse Files uses.

@@ -9,7 +9,8 @@
 // The index inside a Bible EPUB and the rules built on it. See docs/bible-format.md.
 namespace bible {
 
-inline constexpr char FOLDER[] = "/Bible";
+inline constexpr char FOLDER[] = "/Bibles";
+inline constexpr char LEGACY_FOLDER[] = "/Bible";
 inline constexpr char INDEX_ENTRY[] = "META-INF/crosspoint-bible.txt";
 inline constexpr size_t MAX_INDEX_BYTES = 8192;
 inline constexpr size_t MAX_BOOKS = 100;
@@ -17,9 +18,9 @@ inline constexpr int MAX_CHAPTERS = 200;
 inline constexpr size_t MAX_ID_BYTES = 12;
 inline constexpr size_t MAX_TITLE_BYTES = 64;
 
-// True for a path inside the top-level /Bible folder, in any letter case.
+// True for a path inside the top-level /Bibles folder, or the older /Bible folder, in any letter case.
 bool isBiblePath(std::string_view path);
-// True for /Bible itself or a folder inside it.
+// True for /Bibles or /Bible, or a folder inside either.
 bool isBibleFolder(std::string_view folder);
 
 struct Book {

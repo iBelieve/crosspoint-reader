@@ -46,7 +46,7 @@ def chapter_xhtml(prefix, name, code, chapter):
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n'
         f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{code} {chapter}</title></head>\n'
-        f"<body>\n<h1>{name} {chapter}</h1>\n{body}</body></html>\n"
+        f'<body>\n<h4 class="chapter">{name} {chapter}</h4>\n<br/>\n{body}</body></html>\n'
     )
 
 
@@ -141,15 +141,16 @@ def check(condition, message):
 
 
 class Card:
-    def __init__(self, program, out, name, bibles=("AAA", "BBB"), state=None):
+    def __init__(self, program, out, name, bibles=("AAA", "BBB"), state=None, folder="Bibles"):
         self.program = program
         self.out = out
         self.name = name
+        self.folder = folder
         self.temp = tempfile.TemporaryDirectory(prefix="crosspoint-bible-")
         self.sd = Path(self.temp.name) / "sd"
         self.cache = self.sd / ".crosspoint"
         self.cache.mkdir(parents=True)
-        (self.sd / "Bible").mkdir()
+        (self.sd / folder).mkdir()
         (self.sd / "Regular.txt").write_text("Regularbook text.\n")
         recent = {"books": [{"path": "/Regular.txt", "title": "Regular", "author": "", "coverBmpPath": ""}]}
         self.save("recent.json", recent)
@@ -157,7 +158,7 @@ class Card:
         if state:
             self.save("bible.json", {"version": 1, **state})
         for bible_id in bibles:
-            make_bible(self.sd / "Bible" / f"{bible_id.lower()}.epub", bible_id, bible_id[0])
+            make_bible(self.sd / folder / f"{bible_id.lower()}.epub", bible_id, bible_id[0])
         self.runs = 0
 
     def save(self, name, value):
@@ -229,12 +230,23 @@ def case_missing(program, out):
 def case_fixture(program, out):
     card = Card(program, out, "fixture", bibles=())
     try:
-        shutil.copy(FIXTURE, card.sd / "Bible" / "bsb.epub")
+        shutil.copy(FIXTURE, card.sd / "Bibles" / "bsb.epub")
         script = open_from_home("Psalm 1")
         script.key("ENTER").screen("Go to Book")
         script.key("DOWN").key("ENTER").screen("John 1")
         card.run(go_home(script))
         check(card.load("bible.json")["book"] == "JHN", "the one-chapter book did not open")
+    finally:
+        card.close()
+
+
+def case_legacy(program, out):
+    card = Card(program, out, "legacy", bibles=("AAA",), folder="Bible")
+    try:
+        start = page("A", "GEN", 1)
+        screens = card.run(go_home(open_from_home(start)))
+        check(card.load("state.json")["openEpubPath"] == "/Bible/aaa.epub", "the older folder did not open")
+        check(any(start in s for s in screens), "the Bible in /Bible did not open")
     finally:
         card.close()
 
@@ -250,7 +262,7 @@ def case_home(program, out):
         script.key("LEFT", hold=1000).screen(start)
         screens = card.run(script)
         check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the Bible entered recent books")
-        check(card.load("state.json")["openEpubPath"] == "/Bible/aaa.epub", "state.json does not name the Bible")
+        check(card.load("state.json")["openEpubPath"] == "/Bibles/aaa.epub", "state.json does not name the Bible")
         reading = [s for s in screens if start in s]
         check(all("%" not in s.split(" | ")[-1] for s in reading), f"percentage shown: {reading[0]}")
     finally:
@@ -312,7 +324,7 @@ def case_verses(program, out):
 def case_bookmark(program, out):
     card = Card(program, out, "bookmark", bibles=("AAA",))
     try:
-        make_bible(card.sd / "Bible" / "bbb.epub", "BBB", "B", BOOKS[2:])
+        make_bible(card.sd / "Bibles" / "bbb.epub", "BBB", "B", BOOKS[2:])
         script = open_from_home(page("A", "GEN", 1))
         # The picker unloads the layout, so the bookmark waits for the page.
         script.key("ENTER").screen("Go to Book")
@@ -448,6 +460,7 @@ CASES = {
     "missing": case_missing,
     "fixture": case_fixture,
     "home": case_home,
+    "legacy": case_legacy,
     "switch": case_switch,
     "verses": case_verses,
     "bookmark": case_bookmark,

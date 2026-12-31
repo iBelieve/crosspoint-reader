@@ -207,8 +207,8 @@ std::string_view normalizeLibraryRootAliases(std::string_view path) {
 bool isLibrarySkipped(const std::string_view path, const bool isDirectory, const bool isNormalizedPath = false) {
   // Library-only exclusions: these paths must remain accessible in file managers.
 #if CROSSPOINT_BIBLE
-  constexpr std::string_view skippedDirectories[] = {"fonts", "dictionaries",  "plugins",
-                                                     "sleep", "sleep-overlay", "bible"};
+  constexpr std::string_view skippedDirectories[] = {"fonts",         "dictionaries", "plugins", "sleep",
+                                                     "sleep-overlay", "bible",        "bibles"};
 #else
   constexpr std::string_view skippedDirectories[] = {"fonts", "dictionaries", "plugins", "sleep", "sleep-overlay"};
 #endif

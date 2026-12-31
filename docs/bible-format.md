@@ -8,15 +8,17 @@ examples.
 
 ## Location
 
-Put each translation directly in the `/Bible` folder at the root of the SD card,
-for example `/Bible/bsb.epub`. The folder name matches in any letter case.
+Put each translation directly in the `/Bibles` folder at the root of the SD card,
+for example `/Bibles/bsb.epub`. The older `/Bible` folder is still read, so a
+card that already has that folder keeps working. Either folder name matches in
+any letter case.
 
-- The reader lists up to 8 translations, sorted by `id`. Files in subfolders and
-  files whose names start with a dot are not listed. If two files share an `id`,
-  the first by file name is used.
-- Nothing under `/Bible` appears in the Library or in recent books.
-- An EPUB under `/Bible` without a valid index opens as an ordinary book from
-  Browse Files.
+- The reader lists up to 8 translations from both folders, sorted by `id`. Files
+  in subfolders and files whose names start with a dot are not listed. If two
+  files share an `id`, the first by file name is used.
+- Nothing under `/Bibles` or `/Bible` appears in the Library or in recent books.
+- An EPUB under either folder without a valid index opens as an ordinary book
+  from Browse Files.
 
 ## EPUB layout
 
@@ -74,21 +76,22 @@ format version.
 
 ## Chapter headings
 
-The converter starts the body of every chapter with a heading whose text matches
-the table of contents entry, such as `Psalm 119`. Any section headings follow it.
-The heading is smaller than a BSB section heading, with more space around it.
-The element and class are whatever the converter names; until that name is
-fixed, current files still use `<h1>`. The firmware treats the heading as an
-ordinary heading. Verse lookup reads only the verse wrapper, so digits in the
-heading are not verse numbers, whichever heading tag the converter uses.
-Switching versions from the first page of a chapter opens the first page in the
-other version, so the heading stays in view.
+The converter starts the body of every chapter with this heading, whose text
+matches the table of contents entry, such as `Psalm 119`, then a line break:
 
-The current Bible files have no stylesheet, so they carry no heading margins.
-The reader applies a stylesheet margin only when Embedded Style is on. With
-Embedded Style off, that margin is ignored. Extra space that must show in both
-settings belongs in the Bible firmware, behind the Bible build flag, once the
-converter names the heading.
+```html
+<h4 class="chapter">Psalm 119</h4>
+<br/>
+```
+
+BSB section headings follow it. Those use `h2`, `h3`, or a plain `h4`, including
+`The First Day` in Genesis 1 and the Psalm 119 labels. In a Bible, the chapter
+heading is drawn smaller than those section headings. A plain `h4` keeps the
+usual heading size. With Embedded Style off, the Bible firmware adds more space
+above and below the chapter heading. Verse lookup reads only the verse wrapper,
+so digits in the chapter heading are not verse numbers. Switching versions from
+the first page of a chapter opens the first page in the other version, so the
+heading stays in view. An ordinary EPUB ignores the class.
 
 ## Verse numbers
 

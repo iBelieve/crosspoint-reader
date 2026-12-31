@@ -31,14 +31,14 @@ void build() {
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
 }
 
-// Turns the indexed folder /Biblx into /Bible, as an index from older firmware would hold it.
-void renameToBible() {
+// Turns an indexed dummy folder into a Bible folder, as an index from older firmware would hold it.
+void renameIndexedFolder(const std::string& from, const std::string& to) {
   auto& bytes = fake::files[INDEX]->bytes;
-  const std::string from = "/Biblx";
   const auto at = std::search(bytes.begin(), bytes.end(), from.begin(), from.end());
   ASSERT_NE(at, bytes.end());
-  at[5] = 'e';
-  ASSERT_TRUE(Storage.rename("/Biblx", "/Bible"));
+  ASSERT_EQ(from.size(), to.size());
+  std::copy(to.begin(), to.end(), at);
+  ASSERT_TRUE(Storage.rename(from.c_str(), to.c_str()));
 }
 
 class BibleLibrary : public ::testing::Test {
@@ -50,31 +50,45 @@ class BibleLibrary : public ::testing::Test {
 };
 }  // namespace
 
-TEST_F(BibleLibrary, SkipsOnlyTheTopLevelFolder) {
+TEST_F(BibleLibrary, SkipsOnlyTheTopLevelFolders) {
+  EXPECT_FALSE(isLibraryBookFile("/Bibles/bsb.epub"));
+  EXPECT_FALSE(isLibraryBookFile("/bibles/bsb.epub"));
   EXPECT_FALSE(isLibraryBookFile("/Bible/bsb.epub"));
   EXPECT_FALSE(isLibraryBookFile("/bible/bsb.epub"));
-  for (const char* path : {"/Bible/a.epub", "/bible/b.epub", "/books/Bible/c.epub", "/Bible-study/d.epub"}) {
+  for (const char* path : {"/Bibles/a.epub", "/bibles/b.epub", "/Bible/c.epub", "/bible/d.epub", "/books/Bibles/e.epub",
+                           "/books/Bible/f.epub", "/Bibles-study/g.epub", "/Bible-study/h.epub"}) {
     fake::add(path, path);
   }
   build();
   auto found = paths(SortOrder::TitleAsc);
   std::sort(found.begin(), found.end());
-  EXPECT_EQ(found, (std::vector<std::string>{"/Bible-study/d.epub", "/books/Bible/c.epub"}));
+  EXPECT_EQ(found, (std::vector<std::string>{"/Bible-study/h.epub", "/Bibles-study/g.epub", "/books/Bible/f.epub",
+                                             "/books/Bibles/e.epub"}));
 }
 
 TEST_F(BibleLibrary, ReplacesAnOlderIndexAndKeepsArrivalOrder) {
   fake::add("/z.epub", "first");
-  fake::add("/Biblx/bsb.epub", "bible text");
+  fake::add("/Biblex/bsb.epub", "bible text");
   build();
   fake::add("/a.epub", "second one");
   build();
-  renameToBible();
+  renameIndexedFolder("/Biblex", "/Bibles");
 
   LibraryIndexFile index;
   EXPECT_FALSE(index.open(INDEX));
   EXPECT_FALSE(index.isOpen());
   build();
   EXPECT_EQ(paths(SortOrder::RecentAsc), (std::vector<std::string>{"/z.epub", "/a.epub"}));
+}
+
+TEST_F(BibleLibrary, RejectsAnOlderIndexThatHoldsTheLegacyFolder) {
+  fake::add("/z.epub", "first");
+  fake::add("/Biblx/bsb.epub", "bible text");
+  build();
+  renameIndexedFolder("/Biblx", "/Bible");
+
+  LibraryIndexFile index;
+  EXPECT_FALSE(index.open(INDEX));
 }
 
 TEST_F(BibleLibrary, FindsTheFolderLateInALongTable) {
@@ -84,9 +98,9 @@ TEST_F(BibleLibrary, FindsTheFolderLateInALongTable) {
   }
   build();
   EXPECT_EQ(paths(SortOrder::TitleAsc).size(), 40u);
-  fake::add("/Biblx/more/bsb.epub", "bible text");
+  fake::add("/Biblex/more/bsb.epub", "bible text");
   build();
-  renameToBible();
+  renameIndexedFolder("/Biblex", "/Bibles");
   LibraryIndexFile index;
   EXPECT_FALSE(index.open(INDEX));
 }

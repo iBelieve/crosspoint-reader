@@ -96,6 +96,12 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 85
+
+Binary layout unchanged from Version 77. Invalidates cached Bible layouts so a chapter heading
+`<h4 class="chapter">` is drawn smaller than a section heading, with more space around it when
+Embedded Style is off.
+
 ### Version 84
 
 Binary layout unchanged from Version 77. Invalidates cached completed and partial section anchor maps

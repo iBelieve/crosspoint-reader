@@ -25,6 +25,7 @@ struct Word {
   int x;
   int y;
   CssTextAlign align;
+  float scale = 1.0f;
 };
 
 struct Layout {
@@ -93,7 +94,7 @@ class BibleVerseParser : public ::testing::Test {
           const auto range = block.wordSourceRange(i);
           if (std::string_view(block.wordText(i)) == " ") continue;  // a no-break space
           out.words.push_back({block.wordText(i), range.start, range.end, element->xPos + block.wordXpos(i),
-                               element->yPos, block.getBlockStyle().alignment});
+                               element->yPos, block.getBlockStyle().alignment, block.getBlockStyle().fontScale});
         }
       }
     };
@@ -286,7 +287,8 @@ TEST_F(BibleVerseParser, AlignsPoetryInConvertedChapters) {
 }
 
 TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
-  write("<h1>Psalm 119</h1><h3>Section 2</h3><p>" + verse(1) + "one " + verse(2) + "two</p>");
+  write("<h4 class=\"chapter\">Psalm 119</h4><br/><h3>Section 2</h3><p>" + verse(1) + "one " + verse(2) + "two</p>");
+  bibleLayout = true;
   for (const bool hide : {true, false}) {
     const Layout out = layout(hide);
     EXPECT_EQ(out.pageStarts, (std::vector<uint32_t>{0}));
@@ -373,6 +375,35 @@ TEST_F(BibleVerseParser, FirstLineIndentStaysOutsideBibles) {
   EXPECT_EQ(out.find("stanza").x, out.find("prose").x);
   EXPECT_EQ(out.find("A").x, out.find("prose").x);
   EXPECT_GT(out.find("prose").x, 0);
+}
+
+TEST_F(BibleVerseParser, ChapterHeadingIsSmallerThanSectionHeadings) {
+  write("<h4 class=\"chapter\">Genesis 1</h4><br/><h3>The Creation</h3><h4>The First Day</h4><p>" + verse(1) +
+        "one</p>");
+  bibleLayout = true;
+  const Layout bible = layout(false);
+  EXPECT_FLOAT_EQ(bible.find("Genesis").scale, 0.83f);
+  EXPECT_FLOAT_EQ(bible.find("Creation").scale, 1.17f);
+  EXPECT_FLOAT_EQ(bible.find("First").scale, 1.0f);
+  EXPECT_LT(bible.find("Genesis").scale, bible.find("Creation").scale);
+  EXPECT_LT(bible.find("Genesis").scale, bible.find("First").scale);
+
+  bibleLayout = false;
+  const Layout ordinary = layout(false);
+  EXPECT_FLOAT_EQ(ordinary.find("Genesis").scale, 1.0f);
+  EXPECT_FLOAT_EQ(ordinary.find("First").scale, 1.0f);
+}
+
+TEST_F(BibleVerseParser, ChapterHeadingGainsSpaceWhenEmbeddedStyleIsOff) {
+  write("<h4 class=\"chapter\">Genesis 1</h4><br/><h3>The Creation</h3><h4>The First Day</h4><p>one</p>");
+  bibleLayout = true;
+  const Layout styled = layout(false, true);
+  const Layout plain = layout(false, false);
+  const int styledGap = styled.find("Creation").y - styled.find("Genesis").y;
+  const int plainGap = plain.find("Creation").y - plain.find("Genesis").y;
+  EXPECT_GT(plainGap, styledGap);
+  EXPECT_EQ(plain.find("First").y - plain.find("Creation").y, styled.find("First").y - styled.find("Creation").y);
+  EXPECT_FLOAT_EQ(plain.find("First").scale, 1.0f);
 }
 
 TEST_F(BibleVerseParser, PoetrySkipsTheBooksTextIndent) {

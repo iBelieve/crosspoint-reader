@@ -21,14 +21,17 @@ std::string_view fromRoot(std::string_view path) {
   return path;
 }
 
-bool isFolderName(const std::string_view name) {
-  constexpr std::string_view FOLDER_NAME = "bible";
-  if (name.size() != FOLDER_NAME.size()) return false;
+bool equalsAsciiCase(const std::string_view name, const std::string_view folded) {
+  if (name.size() != folded.size()) return false;
   for (size_t i = 0; i < name.size(); ++i) {
     const char c = name[i] >= 'A' && name[i] <= 'Z' ? static_cast<char>(name[i] - 'A' + 'a') : name[i];
-    if (c != FOLDER_NAME[i]) return false;
+    if (c != folded[i]) return false;
   }
   return true;
+}
+
+bool isFolderName(const std::string_view name) {
+  return equalsAsciiCase(name, "bibles") || equalsAsciiCase(name, "bible");
 }
 
 bool isCode(const std::string_view code) {
