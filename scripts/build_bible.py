@@ -17,16 +17,17 @@ card. Only the Python standard library is needed.
 
 import argparse
 import difflib
+import http.client
 import io
 import os
 import posixpath
 import re
 import sys
 import tempfile
-import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -224,11 +225,17 @@ USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "mt1", "r"}
 USX_BLOCKS = {"p": "p", "lf": "p", "pc": "p", "d": "note", "ms": "h2", "s1": "h3", "s2": "h4", "qa": "h4"}
 USX_LINES = {"q1": False, "q2": True, "qr": True, "li1": False, "li2": True}
 USX_CHARS = {"add", "wj"}
+NOTE_GAP = "\x00"  # marks where a footnote was dropped
 
 
 def tidy_bsb(text):
-    """Remove stray spaces the source leaves where markup was dropped."""
+    """Repair spacing the USX source gets wrong, mostly around dropped markup."""
+    # A footnote between two words can hold the only space.
+    text = re.sub(rf"(?<=\S){NOTE_GAP}+(?=[\w“‘(])", " ", text).replace(NOTE_GAP, "")
     text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"(?<=[A-Za-z][,;:])(?=[A-Za-z“‘])", " ", text)
+    text = text.replace("evenif", "even if")  # Jeremiah 22:24
+    text = re.sub(r" ?— ?", "—", text)  # closed up, as in the published text
     text = re.sub(r"(?<! \.) (?=[,;:!?”)]|\.(?! ?\.))", "", text)
     return re.sub(r"([“‘(]) ", r"\1", text)
 
@@ -242,7 +249,7 @@ def usx_run(element, where, run):
             if child.get("number") is not None:
                 run.append(number(child.get("number"), f"{where} verse"))
         elif child.tag == "note" and style == "f":
-            pass
+            run.append((NOTE_GAP, False))
         elif child.tag == "char" and style in USX_CHARS:
             usx_run(child, where, run)
         else:
@@ -775,7 +782,7 @@ def load_source(path, url):
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             return response.read()
-    except (urllib.error.URLError, OSError) as error:
+    except (OSError, http.client.HTTPException) as error:
         raise ConvertError(f"cannot download {url}: {error}") from error
 
 
@@ -791,8 +798,8 @@ def read_books(data, pattern):
                     if match.group(1) in found:
                         raise ConvertError(f"two files for {match.group(1)} in the source")
                     found[match.group(1)] = archive.read(name)
-    except zipfile.BadZipFile as error:
-        raise ConvertError(f"source is not a zip file: {error}") from error
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
+        raise ConvertError(f"source is not a readable zip file: {error}") from error
     missing = [code for _, code, _, _ in BOOKS if code not in found]
     if missing:
         raise ConvertError(f"source is missing books: {' '.join(missing)}")
@@ -828,8 +835,8 @@ def load_cover(name):
 
 
 def write_atomic(path, data):
-    path = Path(path)
-    handle, temp = tempfile.mkstemp(dir=str(path.resolve().parent), suffix=".tmp")
+    path = Path(path).resolve()
+    handle, temp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     try:
         with os.fdopen(handle, "wb") as out:
             out.write(data)

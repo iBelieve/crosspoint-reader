@@ -1,6 +1,7 @@
 """Tests for scripts/build_bible.py, using small synthetic sources."""
 
 import contextlib
+import http.client
 import importlib.util
 import io
 import struct
@@ -163,6 +164,11 @@ class BsbTest(unittest.TestCase):
         self.assertEqual(bb.tidy_bsb("numbered . . . 40"), "numbered . . . 40")
         self.assertEqual(bb.tidy_bsb("said, ‘ I go"), "said, ‘I go")
 
+    def test_spacing_repairs(self):
+        body = para("p", f"{verse(1)}web.{NOTE}Then said,{NOTE}“Go{NOTE}.” sons:This — evenif so")
+        html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
+        self.assertEqual(html, f"<p>{v(1)}web. Then said, “Go.” sons: This—even if so</p>")
+
     def test_unknown_markup_fails(self):
         for body in (para("zz", "x"), para("p", '<char style="zz">x</char>'), "<table/>"):
             with self.assertRaises(bb.ConvertError):
@@ -263,6 +269,13 @@ class EpubTest(unittest.TestCase):
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
             width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", data[16:29])
             self.assertEqual((width, height, depth, color, interlace), (480, 800, 8, 0, 0))
+
+    def test_input_errors(self):
+        dropped = mock.patch("urllib.request.urlopen", side_effect=http.client.IncompleteRead(b""))
+        with dropped, self.assertRaises(bb.ConvertError), contextlib.redirect_stderr(io.StringIO()):
+            bb.load_source(None, "https://example.invalid/x.zip")
+        with self.assertRaises(bb.ConvertError):
+            bb.read_books(b"not a zip", bb.USX_NAME)
 
     def test_command_line(self):
         with tempfile.TemporaryDirectory() as temp:
