@@ -248,6 +248,13 @@ class EpubTest(unittest.TestCase):
             if info.filename.endswith((".xhtml", ".opf", ".ncx", ".xml")):
                 ET.fromstring(self.archive.read(info))
 
+    def test_chapter_headings(self):
+        for epub in (self.epub, kjv_fixture()):
+            nav = ET.fromstring(zipfile.ZipFile(io.BytesIO(epub)).read("nav.xhtml"))
+            for link in nav.iterfind(".//x:a", XHTML):
+                body = read(epub, link.get("href")).split("<body>\n", 1)[1]
+                self.assertTrue(body.startswith(f"<h1>{link.text}</h1>\n"), body[:60])
+
     def test_deterministic(self):
         self.assertEqual(self.epub, bsb_fixture())
 

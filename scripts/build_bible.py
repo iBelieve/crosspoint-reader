@@ -774,7 +774,12 @@ def build_epub(version, books, cover=None):
         put("nav.xhtml", nav)
         put("toc.ncx", ncx)
         for _, href, label, chapter in entries:
-            put(href, xhtml("", chapter.html()).replace("<title></title>", f"<title>{escape(label)}</title>"))
+            put(
+                href,
+                xhtml("", f"<h1>{escape(label)}</h1>\n{chapter.html()}").replace(
+                    "<title></title>", f"<title>{escape(label)}</title>"
+                ),
+            )
         if cover is not None:
             put("cover.png", cover, stored=True)
     return buffer.getvalue()
