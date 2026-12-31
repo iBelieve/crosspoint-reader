@@ -41,7 +41,7 @@ def para(style, body):
     return f'<para style="{style}">{body}</para>'
 
 
-DIVISION = '<h1><b>BOOK I</b><br/>\n<span class="range">Psalms 1–2</span></h1>\n'
+DIVISION = '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n'
 INDENT = "&#160;" * 5
 POETRY = '<p class="poetry">'
 PSALM_TITLE = '<p class="psalm-title">'
@@ -284,7 +284,6 @@ class EpubTest(unittest.TestCase):
                 self.assertIn(f"\n{tag}.{name} {{" if name else f"\n{tag} {{", f"\n{css}")
         self.assertIn("\nh2 {", css)
         self.assertIn("\nh2.psalm {", css)
-        self.assertIn("\nspan.range {", css)
 
     def test_deterministic(self):
         self.assertEqual(self.epub, bsb_fixture())
