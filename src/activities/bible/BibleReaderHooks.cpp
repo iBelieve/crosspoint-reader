@@ -1,0 +1,411 @@
+#if CROSSPOINT_BIBLE
+
+#include <I18n.h>
+#include <KOReaderCredentialStore.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <cstdio>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "BibleLibrary.h"
+#include "BiblePickerActivity.h"
+#include "BibleReaderState.h"
+#include "BibleStore.h"
+#include "ClippingStore.h"
+#include "CrossPointSettings.h"
+#include "SettingLabels.h"
+#include "activities/reader/EpubReaderActivity.h"
+#include "components/UITheme.h"
+#include "sync/ReadingSessionLog.h"
+#include "sync/SyncEngine.h"
+
+namespace fui = freeink::ui;
+using Action = EpubReaderMenuActivity::MenuAction;
+using bible::MenuRow;
+
+namespace {
+struct RowAction {
+  MenuRow row;
+  Action action;
+};
+constexpr RowAction ROW_ACTIONS[] = {
+    {MenuRow::GoToChapter, Action::SELECT_CHAPTER},
+    {MenuRow::Version, Action::BIBLE_VERSION},
+    {MenuRow::VerseNumbers, Action::BIBLE_VERSE_NUMBERS},
+    {MenuRow::TextSettings, Action::TEXT_SETTINGS},
+    {MenuRow::ToggleBookmark, Action::TOGGLE_BOOKMARK},
+    {MenuRow::Bookmarks, Action::BOOKMARKS},
+    {MenuRow::LookUp, Action::DICTIONARY},
+    {MenuRow::CreateClipping, Action::SAVE_CLIPPING},
+    {MenuRow::ViewClippings, Action::VIEW_CLIPPINGS},
+    {MenuRow::Orientation, Action::ROTATE_SCREEN},
+    {MenuRow::NightMode, Action::NIGHT_MODE},
+    {MenuRow::Bluetooth, Action::BLUETOOTH},
+    {MenuRow::Sync, Action::SYNC},
+    {MenuRow::GoHome, Action::GO_HOME},
+};
+static_assert(std::size(ROW_ACTIONS) == static_cast<size_t>(MenuRow::Count));
+
+MenuRow rowOf(const Action action) {
+  for (const auto& entry : ROW_ACTIONS) {
+    if (entry.action == action) return entry.row;
+  }
+  return MenuRow::Count;
+}
+
+Action actionOf(const MenuRow row) {
+  for (const auto& entry : ROW_ACTIONS) {
+    if (entry.row == row) return entry.action;
+  }
+  return Action::SELECT_CHAPTER;
+}
+
+// A version switch on its way from one reader to the next.
+struct PendingSwitch {
+  std::string path;
+  int spine = 0;
+  int verse = 0;
+  bool keepVerse = false;
+};
+PendingSwitch pendingSwitch;
+}  // namespace
+
+void EpubReaderMenuActivity::setBible(BibleReaderState& state, const int spineIndex) {
+  bibleState = &state;
+  bibleSpine = spineIndex;
+  bible::MenuRows offered = 0;
+  StrId labels[static_cast<size_t>(MenuRow::Count)] = {};
+  for (const auto& item : menuItems) {
+    const MenuRow row = rowOf(item.action);
+    if (row == MenuRow::Count) continue;
+    offered |= bible::rowBit(row);
+    labels[static_cast<size_t>(row)] = item.labelId;
+  }
+  labels[static_cast<size_t>(MenuRow::GoToChapter)] = StrId::STR_BIBLE_GO_TO_CHAPTER;
+  labels[static_cast<size_t>(MenuRow::Version)] = StrId::STR_BIBLE_VERSION;
+  labels[static_cast<size_t>(MenuRow::VerseNumbers)] = StrId::STR_BIBLE_VERSE_NUMBERS;
+  MenuRow rows[static_cast<size_t>(MenuRow::Count)];
+  const size_t count = bible::selectMenuRows(offered, state.versions.size(), rows);
+  menuItems.clear();
+  for (size_t i = 0; i < count; ++i) menuItems.push_back({actionOf(rows[i]), labels[static_cast<size_t>(rows[i])]});
+  buildMenuRowItems();
+}
+
+void EpubReaderMenuActivity::buildBibleScreen(UiScreen& screen) {
+  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  for (size_t i = 0; i < menuItems.size(); i++) {
+    switch (menuItems[i].action) {
+      case MenuAction::BIBLE_VERSION:
+        menuRowItems[i].value = bibleState->index.id();
+        break;
+      case MenuAction::BIBLE_VERSE_NUMBERS:
+        GUI.setCheckboxRow(menuRowItems[i], bibleStore::state().verseNumbers);
+        break;
+      case MenuAction::ROTATE_SCREEN:
+        menuRowItems[i].value = I18N.get(ORIENTATION_IDS[pendingOrientation]);
+        break;
+      case MenuAction::NIGHT_MODE:
+        GUI.setCheckboxRow(menuRowItems[i], SETTINGS.screenInverted);
+        break;
+      case MenuAction::BLUETOOTH:
+        GUI.setCheckboxRow(menuRowItems[i], SETTINGS.ble.enabled);
+        break;
+      default:
+        break;
+    }
+  }
+  fui::ListProps props = makeListProps();
+  props.items = menuRowItems;
+  props.count = static_cast<uint16_t>(menuItems.size());
+  props.action = ACTION_ROW;
+  props.valueInset = 8;
+  props.labelText = screen.theme().smallText;
+  props.labelText.maxLines = 2;
+  syncListViewport(screen, props);
+  screen.list(props);
+}
+
+bool EpubReaderMenuActivity::handleBibleAction(const MenuAction action) {
+  if (action == MenuAction::BIBLE_VERSION) {
+    chooseBibleVersion();
+    return true;
+  }
+  if (action == MenuAction::BIBLE_VERSE_NUMBERS) {
+    bibleStore::setVerseNumbers(!bibleStore::state().verseNumbers);
+    requestUpdate();
+    return true;
+  }
+  return false;
+}
+
+void EpubReaderMenuActivity::chooseBibleVersion() {
+  const auto& versions = bibleState->versions;
+  std::vector<std::string> labels;
+  labels.reserve(versions.size());
+  for (const auto& version : versions) labels.push_back(bible::versionLabel(version));
+  optionPopup.show(StrId::STR_BIBLE_VERSION, std::move(labels), bible::chooseVersion(versions, bibleState->index.id()),
+                   [this](const int choice) { switchBibleVersion(choice); });
+  requestUpdate();
+}
+
+void EpubReaderMenuActivity::switchBibleVersion(const int choice) {
+  const auto& versions = bibleState->versions;
+  const bible::Index& from = bibleState->index;
+  if (choice < 0 || choice >= static_cast<int>(versions.size()) || versions[choice].id == from.id()) {
+    requestUpdate();
+    return;
+  }
+  bible::Index to;
+  if (!bibleLibrary::readIndex(versions[choice].path, to)) {
+    requestUpdate();
+    return;
+  }
+  const bible::Chapter at = from.chapterAt(bibleSpine);
+  const bible::Target target = bible::resolveTarget(from, at, to);
+  pendingSwitch = {versions[choice].path, to.spineIndex(target.at), 0, target.match == bible::Match::Same};
+  const auto leave = [this] {
+    setResult(MenuResult{static_cast<int>(MenuAction::BIBLE_VERSION), pendingOrientation, 0});
+    finish();
+  };
+  if (pendingSwitch.keepVerse) {
+    leave();
+    return;
+  }
+  const bool wholeBook = target.match == bible::Match::OtherBook;
+  const std::string missing = wholeBook ? std::string(from.name(at.book)) : from.reference(at);
+  char message[256];
+  snprintf(message, sizeof(message), tr(STR_BIBLE_UNAVAILABLE_PROMPT), to.id(), missing.c_str(),
+           to.reference(target.at).c_str());
+  const char* options[] = {tr(STR_OPEN), tr(STR_CANCEL)};
+  optionPopup.showMessage(wholeBook ? tr(STR_BIBLE_BOOK_UNAVAILABLE) : tr(STR_BIBLE_CHAPTER_UNAVAILABLE), message,
+                          options, 2, 0, [this, leave](const int answer) {
+                            if (answer == 0) {
+                              leave();
+                            } else {
+                              pendingSwitch = {};
+                              requestUpdate();
+                            }
+                          });
+  requestUpdate();
+}
+
+ReaderRenderSpec EpubReaderActivity::layoutSpec(const uint16_t width, const uint16_t height) const {
+  ReaderRenderSpec spec = SETTINGS.readerRenderSpec(width, height);
+  spec.hideVerseNumbers = bibleState && bibleState->hideVerses;
+  return spec;
+}
+
+void EpubReaderActivity::loadBible(const bool progressLoaded) {
+  PendingSwitch arrival = std::move(pendingSwitch);
+  pendingSwitch = {};
+  if (!bible::isBiblePath(bookPath)) return;
+  auto state = makeUniqueNoThrow<BibleReaderState>();
+  if (!state) {
+    LOG_ERR("BIBLE", "OOM: Bible state");
+    return;
+  }
+  if (!bibleLibrary::readIndex(bookPath, state->index)) return;
+  if (state->index.chapterCount() != epub->getSpineItemsCount()) {
+    LOG_ERR("BIBLE", "Index lists %d chapters but %s has %d", state->index.chapterCount(), bookPath.c_str(),
+            static_cast<int>(epub->getSpineItemsCount()));
+    return;
+  }
+  const bible::State& saved = bibleStore::state();
+  state->hideVerses = !saved.verseNumbers;
+  bibleState = std::move(state);
+
+  if (arrival.path == bookPath) {
+    clearDeferredReposition();
+    currentSpineIndex = bibleState->index.spineIndex(bibleState->index.chapterAt(arrival.spine));
+    cachedSpineIndex = currentSpineIndex;
+    nextPageNumber = 0;
+    fallbackSpineIndex = -1;
+    if (arrival.verse > 0) {
+      const Section chapter(epub, currentSpineIndex, renderer);
+      pendingOffsetJump = chapter.findVerseOffset(arrival.verse);
+      if (pendingOffsetJump) bibleState->carried.verse = arrival.verse;
+    }
+    noteBibleMove(false);
+  } else if (!progressLoaded) {
+    currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
+    cachedSpineIndex = currentSpineIndex;
+    fallbackSpineIndex = currentSpineIndex;
+  }
+  LOG_INF("BIBLE", "Opened %s at spine %d", bibleState->index.id(), currentSpineIndex);
+}
+
+void EpubReaderActivity::saveBible() {
+  if (!bibleState) return;
+  if (pageRendered.load(std::memory_order_acquire)) {
+    bibleStore::rememberPlace(bibleState->index, bibleState->index.chapterAt(currentSpineIndex));
+  }
+  if (bibleState->moved && KOREADER_STORE.hasCredentials()) {
+    bibleStore::noteMoved(bibleState->index.id(), bookPath, bibleState->movedAt);
+  }
+  bibleState->moved = false;
+}
+
+void EpubReaderActivity::noteBibleMove(const bool counted) {
+  bibleState->moved = true;
+  bibleState->movedAt = readingSessionLog::clockNow();
+  bibleState->carried = {};
+  if (counted) readerSession.noteTurn(true, true);
+}
+
+void EpubReaderActivity::noteBibleDrawn() {
+  if (section && !isAtEndOfBook()) bibleState->carried.landed(currentSpineIndex, section->currentPage);
+  bibleState->drawn = true;
+}
+
+void EpubReaderActivity::pauseForBibleScreen() {
+  pendingManualTurn = 0;
+  RenderLock lock;
+  readerSession.pause(millis());
+}
+
+void EpubReaderActivity::releaseLayoutForBible() {
+  RenderLock lock;
+  if (!section) return;
+  rememberCurrentContentOffset();
+  cachedSpineIndex = currentSpineIndex;
+  cachedChapterTotalPageCount = section->pageCount;
+  nextPageNumber = section->currentPage;
+  section.reset();
+}
+
+void EpubReaderActivity::openBiblePicker() {
+  const bible::Index& index = bibleState->index;
+  auto picker =
+      makeUniqueNoThrow<BiblePickerActivity>(renderer, mappedInput, &index, index.chapterAt(currentSpineIndex));
+  if (!picker) {
+    LOG_ERR("BIBLE", "OOM: Bible picker");
+    return;
+  }
+  pauseForBibleScreen();
+  releaseLayoutForBible();
+  startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
+    if (result.isCancelled) {
+      if (std::holds_alternative<MenuResult>(result.data)) openReaderMenu();
+      return;
+    }
+    RenderLock lock;
+    clearDeferredReposition();
+    pendingPageJump.reset();
+    pendingOffsetJump.reset();
+    bookFinished = false;
+    currentSpineIndex = std::get<ChapterResult>(result.data).spineIndex;
+    nextPageNumber = 0;
+    section.reset();
+    noteBibleMove(true);
+  });
+}
+
+void EpubReaderActivity::openBibleMenu() {
+  pauseForBibleScreen();
+  if (!bibleState->versionsScanned) {
+    bibleState->versions = bibleLibrary::findVersions(bookPath);
+    bibleState->versionsScanned = true;
+  }
+  const bible::Index& index = bibleState->index;
+  auto menu = makeUniqueNoThrow<EpubReaderMenuActivity>(
+      renderer, mappedInput, index.reference(index.chapterAt(currentSpineIndex)), 0, 0, 0, SETTINGS.orientation, false,
+      !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction);
+  if (!menu) {
+    LOG_ERR("BIBLE", "OOM: Bible menu");
+    return;
+  }
+  menu->setBible(*bibleState, currentSpineIndex);
+  startActivityForResult(std::move(menu), [this](const ActivityResult& result) {
+    const auto& chosen = std::get<MenuResult>(result.data);
+    if (SETTINGS.orientation != chosen.orientation) applyOrientation(chosen.orientation);
+    const bool hide = !bibleStore::state().verseNumbers;
+    if (hide != bibleState->hideVerses) {
+      releaseLayoutForBible();
+      RenderLock lock;
+      bibleState->hideVerses = hide;
+    }
+    if (!result.isCancelled) onReaderMenuConfirm(static_cast<Action>(chosen.action));
+  });
+}
+
+bool EpubReaderActivity::handleBibleAction(const Action action) {
+  const MenuRow row = rowOf(action);
+  if (row == MenuRow::GoToChapter) {
+    openBiblePicker();
+    return true;
+  }
+  if (row == MenuRow::Version) {
+    switchBibleVersion();
+    return true;
+  }
+  if (!bible::needsLayout(row)) return false;
+  RenderLock lock;
+  if (section) return false;
+  bibleState->drawn = false;
+  bibleState->deferredAction = static_cast<int>(action);
+  requestUpdate();
+  return true;
+}
+
+bool EpubReaderActivity::runDeferredBibleAction() {
+  if (!bibleState->drawn) return false;
+  const auto action = static_cast<Action>(std::exchange(bibleState->deferredAction, -1));
+  bool ready;
+  {
+    RenderLock lock;
+    ready = section != nullptr;
+  }
+  if (!ready) return false;
+  onReaderMenuConfirm(action);
+  return true;
+}
+
+void EpubReaderActivity::switchBibleVersion() {
+  if (pendingSwitch.path.empty()) return;
+  {
+    RenderLock lock;
+    const int page = chapterPosition().pageIndex;
+    const bible::CarriedVerse& carried = bibleState->carried;
+    if (!pendingSwitch.keepVerse || isAtEndOfBook()) {
+      pendingSwitch.verse = 0;
+    } else if (carried.holds(currentSpineIndex, page) || (carried.verse > 0 && carried.page < 0)) {
+      pendingSwitch.verse = carried.verse;
+    } else if (page > 0) {
+      const std::optional<uint32_t> offset =
+          section ? section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page)) : cachedVisibleTextOffset;
+      if (offset) {
+        const Section chapter(epub, currentSpineIndex, renderer);
+        pendingSwitch.verse = chapter.findVerseAtOffset(*offset);
+      }
+    }
+    // This reader draws no further page, so close the current one's time here.
+    readerSession.noteTurn(true, true);
+    bool fromChip = false;
+    const int64_t epoch = readingSessionLog::clockNow(&fromChip);
+    readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
+  }
+  if (!activityManager.goToReader(pendingSwitch.path)) pendingSwitch = {};
+}
+
+void EpubReaderActivity::noteBibleForSleep(CrossPointPosition position) {
+  saveBible();
+  if (!section && !isAtEndOfBook()) {
+    const std::optional<uint32_t> offset = pendingOffsetJump                       ? pendingOffsetJump
+                                           : cachedSpineIndex == currentSpineIndex ? cachedVisibleTextOffset
+                                                                                   : std::nullopt;
+    if (offset) {
+      position.visibleTextOffset = *offset;
+      position.hasVisibleTextOffset = true;
+    }
+  }
+  syncEngine::noteSleepBible(epub->getPath(), position, bibleState->index.id());
+}
+
+#endif  // CROSSPOINT_BIBLE

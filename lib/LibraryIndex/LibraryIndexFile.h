@@ -98,6 +98,9 @@ class LibraryIndexFile {
 
  private:
   bool openImpl(const char* path, bool acceptStaleFold);
+#if CROSSPOINT_BIBLE
+  bool holdsBibleFolder();
+#endif
   bool readAt(uint32_t offset, void* dst, size_t len);
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);
 

@@ -21,6 +21,9 @@
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
+#if CROSSPOINT_BIBLE
+#include "activities/bible/BibleReaderState.h"
+#endif
 
 class EpubReaderActivity final : public ReaderActivity {
 #ifdef BOARD_HAS_PSRAM
@@ -304,6 +307,26 @@ class EpubReaderActivity final : public ReaderActivity {
   // failed Epub itself does not outlive loadBook().
   std::string loadProtectionError;
 
+#if CROSSPOINT_BIBLE
+  // Bible reader behavior, in activities/bible/BibleReaderHooks.cpp. Null for ordinary books.
+  std::unique_ptr<BibleReaderState> bibleState;
+  ReaderRenderSpec layoutSpec(uint16_t width, uint16_t height) const;
+  void loadBible(bool progressLoaded);
+  void saveBible();
+  void noteBibleMove(bool counted);
+  void pauseForBibleScreen();
+  void releaseLayoutForBible();
+  void openBiblePicker();
+  void openBibleMenu();
+  // True when the action was handled or deferred.
+  bool handleBibleAction(EpubReaderMenuActivity::MenuAction action);
+  bool runDeferredBibleAction();
+  void switchBibleVersion();
+  void noteBibleDrawn();
+  void noteBibleForSleep(CrossPointPosition position);
+  bool skipChapter(int amount);
+
+#endif
   bool loadBook() override;
   bool handleLoadFailure() override;
   // Wi-Fi join + SNTP for a loan whose date could not be verified, then a

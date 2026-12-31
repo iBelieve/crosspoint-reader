@@ -15,6 +15,9 @@
 
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
+#if CROSSPOINT_BIBLE
+#include "components/icons/bible.h"
+#endif
 #include "components/icons/blocks.h"
 #include "components/icons/book.h"
 #include "components/icons/bookmark.h"
@@ -64,6 +67,10 @@ const uint8_t* iconForName(UIIcon icon) {
 #if CROSSPOINT_FLASHCARDS
     case UIIcon::Flashcards:
       return FlashcardsIcon;
+#endif
+#if CROSSPOINT_BIBLE
+    case UIIcon::Bible:
+      return BibleIcon;
 #endif
     default:
       return nullptr;

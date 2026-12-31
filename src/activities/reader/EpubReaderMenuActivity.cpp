@@ -137,6 +137,9 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
   nav.selected = index;
 
   const auto selectedAction = menuItems[index].action;
+#if CROSSPOINT_BIBLE
+  if (handleBibleAction(selectedAction)) return;
+#endif
   if (selectedAction == MenuAction::ROTATE_SCREEN) {
     optionPopup.show(StrId::STR_ORIENTATION, ORIENTATION_IDS, static_cast<int>(std::size(ORIENTATION_IDS)),
                      pendingOrientation, [this](int idx) {
@@ -207,6 +210,12 @@ bool EpubReaderMenuActivity::handleButtons() {
 }
 
 void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
+#if CROSSPOINT_BIBLE
+  if (bibleState) {
+    buildBibleScreen(screen);
+    return;
+  }
+#endif
   const auto& metrics = UITheme::getInstance().getMetrics();
   // The sub-header band touches the header, so remove the gap below it.
   auto margin = safeAreaContentMargin(renderer);

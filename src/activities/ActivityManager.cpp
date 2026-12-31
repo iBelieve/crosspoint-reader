@@ -44,6 +44,12 @@
 #if CROSSPOINT_FLASHCARDS
 #include "flashcards/FlashcardDecksActivity.h"
 #endif
+#if CROSSPOINT_BIBLE
+#include <BibleIndex.h>
+
+#include "bible/BibleLibrary.h"
+#include "bible/BiblePickerActivity.h"
+#endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -236,13 +242,21 @@ void ActivityManager::loop() {
 
       // A missing book can pop the reader before it paints over the A4 splash.
       const bool cleanHome = BoardConfig::isEegoA4() && stackActivities.empty() && currentActivity->isReaderActivity();
+#if CROSSPOINT_BIBLE
+      const HomeMenuItem homeItem =
+          stackActivities.empty() && leavingBible() ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+#endif
       exitActivity(lock);
       pendingAction = PendingAction::None;
 
       if (stackActivities.empty()) {
         LOG_DBG("ACT", "No more activities on stack, going home");
         lock.unlock();  // goHome may acquire its own lock
+#if CROSSPOINT_BIBLE
+        goHome(homeItem, cleanHome);
+#else
         goHome(HomeMenuItem::NONE, cleanHome);
+#endif
         continue;  // Will launch goHome immediately
 
       } else {
@@ -406,6 +420,29 @@ void ActivityManager::goToFlashcards(const int32_t deck) {
 }
 #endif
 
+#if CROSSPOINT_BIBLE
+void ActivityManager::goToBible() {
+  std::string path = bibleLibrary::homePath();
+  if (!path.empty()) {
+    goToReader(std::move(path));
+    return;
+  }
+  auto message = makeUniqueNoThrow<BiblePickerActivity>(renderer, mappedInput);
+  if (!message) {
+    LOG_ERR("ACT", "OOM: Bible message");
+    return;
+  }
+  replaceActivity(std::move(message));
+}
+
+bool ActivityManager::leavingBible() const {
+  const Activity* root = stackActivities.empty() ? currentActivity.get() : stackActivities.front().get();
+  if (!root) return false;
+  if (root->isReaderActivity()) return bible::isBiblePath(static_cast<const ReaderActivity*>(root)->bookPath);
+  return root->name == BiblePickerActivity::NAME;
+}
+
+#endif
 bool ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {
     goToFileBrowser("/");
@@ -459,6 +496,10 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::FILE_TRANSFER;
     } else if (activityName == "Settings" || activityName == "SettingsList") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
+#if CROSSPOINT_BIBLE
+    } else if (leavingBible()) {
+      initialMenuItem = HomeMenuItem::BIBLE;
+#endif
     }
   }
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS

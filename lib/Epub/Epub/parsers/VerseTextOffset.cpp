@@ -1,0 +1,128 @@
+#if CROSSPOINT_BIBLE
+
+#include "VerseTextOffset.h"
+
+#include <BibleVerses.h>
+#include <HalStorage.h>
+#include <Logging.h>
+#include <XmlParserUtils.h>
+#include <expat.h>
+
+#include "Epub/VisibleTextUtils.h"
+
+namespace {
+
+constexpr int READ_SIZE = 1024;
+constexpr int MAX_VERSE = 999;
+
+struct Scanner {
+  XML_Parser parser;
+  bool byVerse;
+  uint32_t targetOffset;
+  int targetVerse;
+  uint32_t offset = 0;
+  VisibleTextUtils::Scope scope{};
+  int depth = 0;  // inside a verse wrapper
+  int verse = 0;
+  uint32_t verseOffset = 0;
+  int found = 0;
+  uint32_t foundOffset = 0;
+  bool done = false;
+
+  void stop() {
+    done = true;
+    XML_StopParser(parser, XML_FALSE);
+  }
+};
+
+void XMLCALL onStart(void* userData, const XML_Char* name, const XML_Char** atts) {
+  auto& s = *static_cast<Scanner*>(userData);
+  s.scope.enterElement(name);
+  if (s.depth > 0) {
+    s.depth++;
+  } else if (s.scope.counts() && bible::isVerseSpan(name, atts)) {
+    s.depth = 1;
+    s.verse = 0;
+    s.verseOffset = s.offset;
+  }
+}
+
+void XMLCALL onEnd(void* userData, const XML_Char* name) {
+  auto& s = *static_cast<Scanner*>(userData);
+  s.scope.leaveElement(name);
+  if (s.depth == 0 || --s.depth > 0 || s.verse == 0 || s.done) return;
+  if (s.byVerse) {
+    if (s.verse > s.targetVerse) {
+      s.stop();
+      return;
+    }
+  } else if (s.verseOffset > s.targetOffset) {
+    s.stop();
+    return;
+  }
+  s.found = s.verse;
+  s.foundOffset = s.verseOffset;
+  if (s.byVerse && s.verse == s.targetVerse) s.stop();
+}
+
+void XMLCALL onText(void* userData, const XML_Char* text, const int len) {
+  auto& s = *static_cast<Scanner*>(userData);
+  if (!s.scope.counts() || s.done) return;
+  if (s.depth == 0) {
+    s.offset += VisibleTextUtils::countCodepoints(text, len);
+    if (!s.byVerse && s.offset > s.targetOffset) s.stop();
+    return;
+  }
+  const auto* ptr = reinterpret_cast<const unsigned char*>(text);
+  const auto* const end = ptr + len;
+  while (ptr < end) {
+    const uint32_t cp = utf8NextCodepoint(&ptr);
+    if (cp >= '0' && cp <= '9' && s.verse <= MAX_VERSE) {
+      if (s.verse == 0) s.verseOffset = s.offset;
+      s.verse = s.verse * 10 + static_cast<int>(cp - '0');
+    }
+    s.offset++;
+  }
+}
+
+void XMLCALL onDefault(void* userData, const XML_Char* text, const int len) {
+  const auto value = VisibleTextUtils::entityText(text, len);
+  if (!value.empty()) onText(userData, value.data(), static_cast<int>(value.size()));
+}
+
+void scan(const std::string& htmlPath, Scanner& scanner) {
+  HalFile file;
+  if (!Storage.openFileForRead("VTO", htmlPath, file)) return;
+  XML_Parser parser = XML_ParserCreate(nullptr);
+  if (!parser) {
+    LOG_ERR("VTO", "OOM: XML parser");
+    return;
+  }
+  scanner.parser = parser;
+  XML_SetUserData(parser, &scanner);
+  XML_SetElementHandler(parser, onStart, onEnd);
+  XML_SetCharacterDataHandler(parser, onText);
+  XML_SetDefaultHandlerExpand(parser, onDefault);
+  while (!scanner.done && file.available() > 0) {
+    void* const buffer = XML_GetBuffer(parser, READ_SIZE);
+    const int len = buffer ? static_cast<int>(file.read(buffer, READ_SIZE)) : 0;
+    if (len <= 0 || XML_ParseBuffer(parser, len, file.available() == 0) != XML_STATUS_OK) break;
+  }
+  destroyXmlParser(parser);
+}
+
+}  // namespace
+
+int findVerseAtTextOffset(const std::string& htmlPath, const uint32_t offset) {
+  Scanner scanner{nullptr, false, offset, 0};
+  scan(htmlPath, scanner);
+  return scanner.found;
+}
+
+std::optional<uint32_t> findVerseTextOffset(const std::string& htmlPath, const int verse) {
+  Scanner scanner{nullptr, true, 0, verse};
+  scan(htmlPath, scanner);
+  return scanner.found > 0 ? std::optional<uint32_t>(scanner.foundOffset) : std::nullopt;
+}
+
+#endif  // CROSSPOINT_BIBLE

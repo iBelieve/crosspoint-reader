@@ -758,7 +758,12 @@ void ChapterHtmlSlimParser::layoutCurrentBlock(const bool includeLastLine) {
   const auto emitLine = [this, &applyTopSpacing](std::unique_ptr<TextBlock> textBlock, const uint32_t offset) {
     if (stopRequested) return;
     applyTopSpacing();
+#if CROSSPOINT_BIBLE
+    // A page that starts at a verse keeps the offset it has with numbers shown.
+    addLineToPage(std::move(textBlock), hideVerseNumbers ? hiddenVerses.lineStart(offset) : offset);
+#else
     addLineToPage(std::move(textBlock), offset);
+#endif
   };
   layoutParagraph = currentTextBlock.get();
   if (dropCap.length > 0 && dropCap.spanDepth < 0 && !currentTextBlock->isEmpty()) {
@@ -911,6 +916,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     if (style.alignment == CssTextAlign::Justify) style.alignment = CssTextAlign::Left;
   }
 
+#if CROSSPOINT_BIBLE
+  hiddenVerses.word(partWordVisibleOffset);
+
+#endif
   // Determine font style from depth-based tracking and CSS effective style
   const bool isBold = boldUntilDepth < depth || effectiveBold;
   const bool isItalic = italicUntilDepth < depth || effectiveItalic;
@@ -1683,6 +1692,13 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     cssStyle.defined.whiteSpace = 1;
   }
 
+#if CROSSPOINT_BIBLE
+  if (self->hideVerseNumbers && bible::isVerseSpan(name, atts)) {
+    hasHiddenAttr = true;
+    self->inHiddenVerse = true;
+  }
+
+#endif
   // HTML hidden attribute overrides CSS display.
   if (hasHiddenAttr) {
     cssStyle.display = CssDisplay::None;
@@ -2559,6 +2575,12 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
 
   // Middle of skip
   if (self->skipUntilDepth < self->depth) {
+#if CROSSPOINT_BIBLE
+    if (self->inHiddenVerse) {
+      self->hiddenVerses.hide(callbackVisibleOffset);
+      self->inHiddenVerse = false;
+    }
+#endif
     return;
   }
 
@@ -2964,6 +2986,9 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   // Leaving skip
   if (self->skipUntilDepth == self->depth) {
     self->skipUntilDepth = INT_MAX;
+#if CROSSPOINT_BIBLE
+    self->inHiddenVerse = false;
+#endif
   }
 
   if (!insideSkippedSubtree && self->tableDepth == 1 && (strcmp(name, "td") == 0 || strcmp(name, "th") == 0)) {
@@ -3527,6 +3552,9 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
   layoutCurrentBlock(includeLastLine);
   if (stopRequested) return;
   if (includeLastLine) {
+#if CROSSPOINT_BIBLE
+    hiddenVerses.clear();
+#endif
     // A heading's lines on this page wait to move with what follows it.
     keepWithNextLines =
         blockStyle.isHeading

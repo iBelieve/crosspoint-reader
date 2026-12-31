@@ -1,0 +1,80 @@
+#include "BibleRules.h"
+
+#include <FsHelpers.h>
+
+#include <algorithm>
+#include <utility>
+
+namespace bible {
+
+size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow* out) {
+  MenuRows rows = static_cast<MenuRows>(offered | rowBit(MenuRow::VerseNumbers));
+  rows = static_cast<MenuRows>(rows & ~rowBit(MenuRow::Version));
+  if (versionCount >= 2) rows = static_cast<MenuRows>(rows | rowBit(MenuRow::Version));
+  size_t count = 0;
+  for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) {
+    const auto row = static_cast<MenuRow>(i);
+    if (rows & rowBit(row)) out[count++] = row;
+  }
+  return count;
+}
+
+bool needsLayout(const MenuRow row) {
+  switch (row) {
+    case MenuRow::ToggleBookmark:
+    case MenuRow::LookUp:
+    case MenuRow::CreateClipping:
+    case MenuRow::Sync:
+      return true;
+    case MenuRow::GoToChapter:
+    case MenuRow::Version:
+    case MenuRow::VerseNumbers:
+    case MenuRow::TextSettings:
+    case MenuRow::Bookmarks:
+    case MenuRow::ViewClippings:
+    case MenuRow::Orientation:
+    case MenuRow::NightMode:
+    case MenuRow::Bluetooth:
+    case MenuRow::GoHome:
+    case MenuRow::Count:
+      return false;
+  }
+  return false;
+}
+
+bool isVersionFileName(const std::string_view name) {
+  return !name.empty() && name.front() != '.' && FsHelpers::hasEpubExtension(name);
+}
+
+void arrangeVersions(std::vector<Version>& versions, const std::string_view keepPath) {
+  std::sort(versions.begin(), versions.end(), [](const Version& a, const Version& b) {
+    if (a.id != b.id) {
+      if (FsHelpers::naturalLess(a.id, b.id)) return true;
+      if (FsHelpers::naturalLess(b.id, a.id)) return false;
+      return a.id < b.id;
+    }
+    if (FsHelpers::naturalLess(a.path, b.path)) return true;
+    if (FsHelpers::naturalLess(b.path, a.path)) return false;
+    return a.path < b.path;
+  });
+  versions.erase(
+      std::unique(versions.begin(), versions.end(), [](const Version& a, const Version& b) { return a.id == b.id; }),
+      versions.end());
+  if (versions.size() <= MAX_VERSIONS) return;
+  const auto kept = std::find_if(versions.begin() + MAX_VERSIONS, versions.end(),
+                                 [keepPath](const Version& v) { return v.path == keepPath; });
+  if (kept != versions.end()) versions[MAX_VERSIONS - 1] = std::move(*kept);
+  versions.resize(MAX_VERSIONS);
+}
+
+int chooseVersion(const std::vector<Version>& versions, const std::string_view id) {
+  if (versions.empty()) return -1;
+  for (size_t i = 0; i < versions.size(); ++i) {
+    if (versions[i].id == id) return static_cast<int>(i);
+  }
+  return 0;
+}
+
+std::string versionLabel(const Version& version) { return version.id + " \xC2\xB7 " + version.title; }
+
+}  // namespace bible

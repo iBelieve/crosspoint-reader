@@ -66,8 +66,13 @@ struct PageTurnResult {
   bool fromTilt;
 };
 
+#if CROSSPOINT_BIBLE
+inline PageTurnResult detectPageTurn(const MappedInputManager& input, const bool holdSkips = false) {
+  const bool usePress = !holdSkips && SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
+#else
 inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
   const bool usePress = SETTINGS.longPressButtonBehavior == SETTINGS.OFF;
+#endif
   const bool tiltNext = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedForward();
   const bool tiltPrev = SETTINGS.tiltPageTurn && halTiltSensor.wasTiltedBack();
   const auto frontButtons = getFrontPageTurnButtons(input);

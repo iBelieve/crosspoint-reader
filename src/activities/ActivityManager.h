@@ -19,7 +19,7 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU };
+enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, BIBLE };
 
 /**
  * ActivityManager
@@ -47,6 +47,9 @@ class ActivityManager {
   EdgeLightSlide edgeLightSlide;
 #endif
 
+#if CROSSPOINT_BIBLE
+  bool leavingBible() const;
+#endif
   void exitActivity(const RenderLock& lock);
 
   // Pending activity to be launched on next loop iteration
@@ -100,6 +103,9 @@ class ActivityManager {
 #if CROSSPOINT_FLASHCARDS
   // `deck`: opens this deck at once, or -1.
   void goToFlashcards(int32_t deck = -1);
+#endif
+#if CROSSPOINT_BIBLE
+  void goToBible();
 #endif
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);
   bool goToSleep(bool fromTimeout = false);

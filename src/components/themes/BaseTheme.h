@@ -140,7 +140,8 @@ enum UIIcon {
   Bookmark,
   Usb,
   Blocks,
-  Flashcards
+  Flashcards,
+  Bible
 };
 
 // Default theme implementation (Classic Theme)
@@ -292,7 +293,11 @@ class BaseTheme {
   static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
                             std::string title, const int paddingBottom = 0, const int textYOffset = 0,
                             const bool fillMargin = true, const bool isPageBookmarked = false,
+#if CROSSPOINT_BIBLE
+                            const bool pageCountEstimated = false, const bool chapterProgressOnly = false);
+#else
                             const bool pageCountEstimated = false);
+#endif
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;

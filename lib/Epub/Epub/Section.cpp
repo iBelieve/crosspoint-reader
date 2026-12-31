@@ -16,6 +16,9 @@
 #include "hyphenation/Hyphenator.h"
 #include "parsers/AnchorTextOffset.h"
 #include "parsers/ChapterHtmlSlimParser.h"
+#if CROSSPOINT_BIBLE
+#include "parsers/VerseTextOffset.h"
+#endif
 
 namespace {
 // v28: text decoration bits now include line-through in serialized wordStyles.
@@ -182,7 +185,11 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.viewportHeight);
   serialization::writePod(file, spec.hyphenationEnabled);
   serialization::writePod(file, spec.embeddedStyle);
+#if CROSSPOINT_BIBLE
+  serialization::writePod(file, bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers));
+#else
   serialization::writePod(file, spec.imageRendering);
+#endif
   serialization::writePod(file, spec.focusReadingEnabled);
   serialization::writePod(file, spec.characterSpacing);
   serialization::writePod(file, spec.wordSpacingPercent);
@@ -241,6 +248,14 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     serialization::readPod(file, fileCharacterSpacing);
     serialization::readPod(file, fileWordSpacingPercent);
     serialization::readPod(file, filePublisherFonts);
+#if CROSSPOINT_BIBLE
+    // The high bit marks hidden verse numbers. Undo it when it matches; a mismatch fails below.
+    if (fileImageRendering == bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers)) {
+      fileImageRendering = spec.imageRendering;
+    } else if (fileImageRendering == spec.imageRendering) {
+      fileImageRendering = bible::encodeImageRendering(fileImageRendering, true);
+    }
+#endif
 
     if (spec.fontId != fileFontId || spec.lineCompression != fileLineCompression ||
         spec.extraParagraphSpacing != fileExtraParagraphSpacing ||
@@ -505,6 +520,9 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
   ctx->parser->setPublisherFonts(spec.publisherFonts);
+#if CROSSPOINT_BIBLE
+  ctx->parser->setHideVerseNumbers(spec.hideVerseNumbers);
+#endif
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
   build_ = std::move(ctx);
@@ -551,6 +569,32 @@ std::string Section::htmlCachePath() const {
 }
 
 bool Section::hasHtmlCache() const { return Storage.exists(htmlCachePath().c_str()); }
+
+#if CROSSPOINT_BIBLE
+namespace {
+// Runs a lookup on the cached XHTML, or on a temporary copy when there is none yet.
+template <typename Lookup>
+auto withChapterHtml(const Epub& epub, const int spineIndex, const std::string& cached, Lookup lookup) {
+  if (Storage.exists(cached.c_str())) return lookup(cached);
+  const std::string temp = epub.getCachePath() + "/.verse.html";
+  const bool extracted = epub.extractItemToFile(epub.getSpineItem(spineIndex).href, temp);
+  if (!extracted) LOG_ERR("SCT", "Could not extract chapter %d for a verse lookup", spineIndex);
+  auto result = lookup(temp);
+  if (extracted) Storage.remove(temp.c_str());
+  return result;
+}
+}  // namespace
+
+int Section::findVerseAtOffset(const uint32_t offset) const {
+  return withChapterHtml(*epub, spineIndex, htmlCachePath(),
+                         [offset](const std::string& path) { return findVerseAtTextOffset(path, offset); });
+}
+
+std::optional<uint32_t> Section::findVerseOffset(const int verse) const {
+  return withChapterHtml(*epub, spineIndex, htmlCachePath(),
+                         [verse](const std::string& path) { return findVerseTextOffset(path, verse); });
+}
+#endif
 
 std::optional<uint16_t> Section::findUnindexedAnchor(const std::string& anchor) const {
   const auto offset = findAnchorTextOffset(htmlCachePath(), anchor);
