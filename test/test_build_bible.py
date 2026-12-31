@@ -349,6 +349,15 @@ class KjvTest(unittest.TestCase):
         self.assertEqual(self.convert(text, layout), [f"{POETRY}{v(1)}alpha beta gamma delta epsilon. {v(2)}Next.</p>"])
         self.assertEqual(len(self.warnings), 1)
 
+    def test_fallback_keeps_break_order(self):
+        text = "\\c 1\n\\p\n\\v 1 one two aa bb four five six seven.\n\\v 2 Next.\n"
+        layout = "\\c 1\n\\p\n\\v 1 one\n\\q1 two xx\n\\p yy four five six seven.\n\\v 2 Next.\n"
+        self.assertEqual(
+            self.convert(text, layout),
+            [f"<p>{v(1)}one</p>\n<p>two aa bb four five six seven. {v(2)}Next.</p>"],
+        )
+        self.assertEqual(len(self.warnings), 1)
+
     def test_break_inside_italics(self):
         text = "\\c 1\n\\p\n\\v 1 He \\add was very glad\\add* then.\n"
         layout = "\\c 1\n\\p\n\\v 1 He was\n\\p very glad then.\n"
@@ -370,7 +379,7 @@ class KjvTest(unittest.TestCase):
 
     def test_poetry_continues_into_next_chapter(self):
         text = "\\c 1\n\\p\n\\v 1 One.\n\\c 2\n\\p\n\\v 1 Two. He left.\n"
-        layout = "\\c 1\n\\q1\n\\v 1 One.\n\\c 2\n\\q1\n\\v 1 Two.\n\\m He left.\n"
+        layout = "\\c 1\n\\q1\n\\v 1 One.\n\\c 2\n\\v 1 Two.\n\\m He left.\n"
         self.assertEqual(
             self.convert(text, layout), [f"{POETRY}{v(1)}One.</p>", f"{POETRY}{v(1)}Two.</p>\n<p>He left.</p>"]
         )

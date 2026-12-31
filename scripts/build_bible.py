@@ -537,6 +537,7 @@ def transfer_breaks(code, text_book, layout_book, warn):
         source = [align_key(w) for _, w in words(layout_book.verses[key])]
         offsets = [o for o, _ in words(layout_book.verses[key])]
         target = [align_key(w) for _, w in words(text_book.verses[key])]
+        last = 0
         for offset, kind in layout_book.breaks.get(key, []):
             index = sum(1 for o in offsets if o < offset)
             if index == 0:
@@ -552,6 +553,8 @@ def transfer_breaks(code, text_book, layout_book, warn):
                         continue
                     pos = 0 if index * 2 < len(source) else len(target)
                     warn(f"{where}: could not place a paragraph break; moved to the nearer end of the verse")
+            # A moved break must not pass an earlier one, or prose and poetry swap.
+            pos = last = max(pos, last)
             if pos >= len(target) and pos > 0:
                 if n + 1 < len(keys) and keys[n + 1][0] == key[0]:
                     carry = stronger(carry, kind)
