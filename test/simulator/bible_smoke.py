@@ -2,8 +2,8 @@
 """Drive the Bible reader in the headless X4 Classic simulator.
 
 Checks that the Bible stays out of recent books, that Home reselects it, that
-switching versions keeps the passage, that verse numbers can be hidden, and
-that a jump counts toward reading time. Usage:
+switching versions keeps the passage, that verse numbers can be hidden, that
+a jump counts toward reading time, and that sync uploads a backward move. Usage:
 
     pio run -e simulator_x4c
     python3 test/simulator/bible_smoke.py .pio/build/simulator_x4c/program
@@ -17,7 +17,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WAIT_TIMEOUT_MS = 20000
@@ -325,6 +328,95 @@ def case_session(program, out):
         card.close()
 
 
+class SyncServer:
+    """A stand-in KOSync server that keeps the last uploaded position."""
+
+    def __init__(self):
+        self.progress = None
+        self.uploads = []
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def reply(self, status, body):
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                document = self.path.split("?")[0].rsplit("/", 1)[-1]
+                if server.progress and server.progress["document"] == document:
+                    self.reply(200, server.progress)
+                else:
+                    self.reply(404, {})
+
+            def do_PUT(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                body["timestamp"] = int(time.time())
+                server.progress = body
+                server.uploads.append(body)
+                self.reply(200, {"document": body["document"], "timestamp": body["timestamp"]})
+
+            def log_message(self, *args):
+                pass
+
+        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.http.server_address[1]}"
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.http.shutdown()
+        self.http.server_close()
+
+
+def sync_now(script, target):
+    # Sync Progress is the row above Go Home.
+    open_menu(script).key("UP").key("UP").key("ENTER")
+    return script.wait("Update progress response").wait("Silent restart").screen(target)
+
+
+def case_sync(program, out):
+    card = Card(program, out, "sync", bibles=("AAA",), state={"bible": "AAA", "book": "JHN", "chapter": 1})
+    server = SyncServer()
+    try:
+        ssid = "Simulator WiFi (fake)"
+        card.save("wifi.json", {"lastConnectedSsid": ssid, "credentials": [{"ssid": ssid, "password": ""}]})
+        # Strict KOSync, Smart sync, Sync On Sleep.
+        card.save(
+            "koreader.json",
+            {
+                "cfgVersion": 3,
+                "username": "reader",
+                "password": "test",
+                "serverUrl": server.url,
+                "serverType": 1,
+                "syncBehavior": 1,
+                "syncOnSleep": True,
+            },
+        )
+        script = sync_now(open_from_home(page("A", "JHN", 1)), page("A", "JHN", 1))
+        script.key("LEFT", hold=1000).screen(page("A", "EXO", 2))
+        card.run(go_home(sync_now(script, page("A", "EXO", 2))))
+        check(len(server.uploads) == 2, f"{len(server.uploads)} uploads")
+        later, earlier = server.uploads
+        check("DocFragment[6]" in later["progress"], later["progress"])
+        check("DocFragment[5]" in earlier["progress"], earlier["progress"])
+        check(earlier["percentage"] < later["percentage"], "the second upload is not earlier")
+
+        # Sync On Sleep, with the picker open.
+        script = open_from_home(page("A", "EXO", 2))
+        script.key("LEFT", hold=1000).screen(page("A", "EXO", 1))
+        script.key("ENTER").screen("Go to Book")
+        card.run(script.key("SLEEP").wait("Sync on sleep: progress upload"))
+        check(len(server.uploads) == 3, f"{len(server.uploads)} uploads after sleep")
+        check("DocFragment[4]" in server.uploads[2]["progress"], server.uploads[2]["progress"])
+    finally:
+        server.close()
+        card.close()
+
+
 CASES = {
     "missing": case_missing,
     "fixture": case_fixture,
@@ -333,6 +425,7 @@ CASES = {
     "verses": case_verses,
     "bookmark": case_bookmark,
     "session": case_session,
+    "sync": case_sync,
 }
 
 
