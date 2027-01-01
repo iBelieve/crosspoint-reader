@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,6 +67,20 @@ struct CarriedVerse {
   int spine = -1;
   bool holds(const int atSpine) const { return verse > 0 && spine == atSpine; }
 };
+
+// A bookmark or the start of a page. Without `offset`, a bookmark's place is known only by `progress`.
+struct PagePlace {
+  int spine = -1;
+  int page = 0;
+  int pageCount = 0;
+  std::optional<uint32_t> offset;  // of the first character, within the chapter
+  float progress = 0.0f;           // of the whole Bible
+};
+
+// True when the bookmark is on this page and no other. `next` is where the next page starts, or
+// empty on the chapter's last page. `progressStart` and `progressEnd` are the page's share of the Bible.
+bool bookmarkOnPage(const PagePlace& bookmark, const PagePlace& page, std::optional<uint32_t> next, float progressStart,
+                    float progressEnd);
 
 // Which recent book supplies the sleep cover. -1 keeps `openPath`.
 // `available(i)` says whether recent book i can be used.

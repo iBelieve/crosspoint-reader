@@ -323,6 +323,10 @@ class EpubReaderActivity final : public ReaderActivity {
   bool runDeferredBibleAction();
   void switchBibleVersion();
   void noteBibleDrawn();
+  void saveFirstBibleMove();
+  std::optional<uint32_t> nextBiblePageOffset() const;
+  static bool bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,
+                                  std::optional<uint32_t> next, float progressStart, float progressEnd);
   void noteBibleForSleep(CrossPointPosition position);
   bool skipChapter(int amount);
 
@@ -366,4 +370,6 @@ class EpubReaderActivity final : public ReaderActivity {
 
   ScreenshotInfo getScreenshotInfo() const override;
   CrossPointPosition getCurrentPosition() const;
+  // As above, but the end-of-book screen counts as the end of the last chapter.
+  CrossPointPosition positionToSync() const;
 };

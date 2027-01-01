@@ -113,6 +113,8 @@ Each verse number is written like this:
 
 - The wrapper is a `<span>` whose `class` is exactly `v`. It holds the number
   and the no-break space after it. Hiding verse numbers hides everything inside.
+- In a Bible, that space is half as wide as an ordinary one, and justified lines
+  do not stretch it.
 - The digits inside are the verse number, in ascending order within a chapter.
   Switching translations uses them to find the same verse. A verse missing in
   the other translation resolves to the nearest earlier one.
@@ -182,14 +184,16 @@ invalid `verseNumbers` means on. Later firmware must keep reading version 1.
 
 `xpath` is the server's position at the last sync, or empty before the first.
 `moved` says whether the reader has moved since, and `movedAt` is the time of
-the last move in Unix seconds, or 0 when unknown. A record for another account
-or document counts as absent.
+the last move in Unix seconds, or 0 when unknown. The first move after opening
+a Bible is saved as soon as its page shows, and the last one when the Bible
+closes. A record for another account or document counts as absent.
 
 ## Sync rule
 
 In a Bible the most recent reading wins, in either direction. "Moved" covers
-page turns, chapter skips, jumps, and arriving through a version switch. It is
-recorded only while sync is set up.
+page turns, chapter skips, jumps, and arriving through a version switch. While
+sync is not set up, a move is recorded only in a record that already exists. The
+end-of-book screen syncs as the end of the last chapter.
 
 | Situation | Smart sync | Sync On Sleep |
 |---|---|---|

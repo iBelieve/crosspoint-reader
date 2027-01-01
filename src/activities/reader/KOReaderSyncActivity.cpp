@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 #include "Epub/Section.h"
 #include "EpubReaderUtils.h"
@@ -280,8 +281,10 @@ void KOReaderSyncActivity::performSync() {
   }
 
 #if CROSSPOINT_BIBLE
-  ProgressComparison comparison =
-      compareProgress(localPosition, localProgress.percentage, remotePosition, remoteProgress.percentage);
+  // A Bible chapter is so small a share of the book that close percentages do not mean the same place.
+  const bool usePercentages = bibleId.empty();
+  ProgressComparison comparison = compareProgress(localPosition, usePercentages ? localProgress.percentage : NAN,
+                                                  remotePosition, usePercentages ? remoteProgress.percentage : NAN);
   if (!bibleId.empty()) {
     // The switch below acts on the choice: LocalAhead uploads and RemoteAhead applies.
     switch (bibleStore::decide(bibleId, documentHash, remoteProgress.progress, remoteProgress.timestamp,

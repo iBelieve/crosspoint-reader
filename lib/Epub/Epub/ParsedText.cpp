@@ -768,6 +768,11 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
   if (paragraphIndentSpaces == 0) return 0;
   return scaleSpace(renderer.getSpaceWidth(fontId, EpdFontFamily::REGULAR), wordSpacingPercent) * paragraphIndentSpaces;
 }
+bool ParsedText::isNumberGap(const size_t wordIndex, const std::vector<bool>& continuesVec) const {
+  return tightNumberGap && wordIndex > 0 && wordAt(wordIndex) == " " && continuesVec[wordIndex] &&
+         (getWordStyleAt(wordIndex - 1) & EpdFontFamily::SUP) != 0;
+}
+
 // The width of a line's first-line indent and its leading spaces, which are words of their own.
 int ParsedText::measureWrapIndent(const GfxRenderer& renderer, const int fontId,
                                   const std::vector<uint16_t>& wordWidths) const {
@@ -1056,6 +1061,7 @@ std::vector<uint16_t> ParsedText::calculateWordWidths(const GfxRenderer& rendere
   for (size_t i = 0; i < words.size(); ++i) {
     wordWidths.push_back(measureFocusWordWidth(renderer, wordFontId(i, fontId), wordAt(i), getWordStyleAt(i),
                                                wordFocusBoundary[i], blockStyle.characterSpacing, wordSpacingPercent));
+    if (isNumberGap(i, wordContinues)) wordWidths.back() = (wordWidths.back() + 1) / 2;
   }
 
   // Adjust widths for ruby groups to comply with JLReq standards
@@ -1591,8 +1597,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     lineWordWidthSum += wordWidths[lastBreakAt + wordIdx];
     if (wordIdx == 0) continue;
     const size_t boundaryIdx = lastBreakAt + wordIdx;
-    const bool isStretchableSpace =
-        lineWords[wordIdx] == " " && wordIdx + 1 < lineWordCount && continuesVec[boundaryIdx + 1];
+    const bool isStretchableSpace = lineWords[wordIdx] == " " && wordIdx + 1 < lineWordCount &&
+                                    continuesVec[boundaryIdx + 1] && !isNumberGap(boundaryIdx, continuesVec);
     if (TokenBoundary::isJustifiableGap(continuesVec[boundaryIdx], isStretchableSpace)) {
       actualGapCount++;
     }
@@ -1699,7 +1705,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                        wordSpacingPercent);
       } else if (wordIdx > 0 && reorderedContinuesScratch[wordIdx]) {
         if (reorderedWordsScratch[wordIdx] == " " && wordIdx + 1 < reorderedWidthsScratch.size() &&
-            reorderedContinuesScratch[wordIdx + 1]) {
+            reorderedContinuesScratch[wordIdx + 1] &&
+            !isNumberGap(lastBreakAt + visualOrderScratch[wordIdx], continuesVec)) {
           reorderedGapCount++;
         }
         reorderedNaturalGaps += renderer.getKerning(fontId, lastCodepoint(reorderedWordsScratch[wordIdx - 1]),
@@ -1749,6 +1756,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
         // no-break space must not receive justifyExtra, or the line over-stretches by one
         // gap and the last word is pushed past the right margin (issue #2185).
         if (wordIdx > 0 && reorderedWordsScratch[wordIdx] == " " && reorderedContinuesScratch[wordIdx] &&
+            !isNumberGap(lastBreakAt + visualOrderScratch[wordIdx], continuesVec) &&
             effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
           advance += reorderedJustifyExtra;
         }
@@ -1795,7 +1803,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
                                   lineWordStyles[wordIdx], blockStyle.characterSpacing);
           // wordIdx > 0: see the LTR branch — a leading no-break space is not a justifiable gap.
           if (wordIdx > 0 && lineWords[wordIdx] == " " && continuesVec[lastBreakAt + wordIdx] &&
-              effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
+              !isNumberGap(lastBreakAt + wordIdx, continuesVec) && effectiveAlignment == CssTextAlign::Justify &&
+              !isLastLine) {
             advance += justifyExtra;
           }
           xpos -= advance;
@@ -1838,7 +1847,8 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
           // no-break space must not receive justifyExtra, or the line over-stretches by one
           // gap and the last word is pushed past the right margin (issue #2185).
           if (wordIdx > 0 && lineWords[wordIdx] == " " && continuesVec[lastBreakAt + wordIdx] &&
-              effectiveAlignment == CssTextAlign::Justify && !isLastLine) {
+              !isNumberGap(lastBreakAt + wordIdx, continuesVec) && effectiveAlignment == CssTextAlign::Justify &&
+              !isLastLine) {
             advance += justifyExtra;
           }
           xpos += advance;

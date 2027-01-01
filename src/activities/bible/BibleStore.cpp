@@ -2,6 +2,7 @@
 
 #include "BibleStore.h"
 
+#include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <PersistableStore.h>
 
@@ -34,11 +35,15 @@ std::vector<bible::SyncRecord> loadRecords() {
   return bible::readSyncRecords(doc.as<JsonVariantConst>());
 }
 
-void saveRecord(std::vector<bible::SyncRecord>& records, bible::SyncRecord record) {
-  bible::storeSyncRecord(records, std::move(record));
+void saveRecords(const std::vector<bible::SyncRecord>& records) {
   JsonDocument doc;
   bible::writeSyncRecords(records, doc);
   write(SYNC_PATH, doc);
+}
+
+void saveRecord(std::vector<bible::SyncRecord>& records, bible::SyncRecord record) {
+  bible::storeSyncRecord(records, std::move(record));
+  saveRecords(records);
 }
 
 bible::SyncRecord recordFor(const std::string_view bible, const std::string_view document) {
@@ -67,6 +72,11 @@ void bibleStore::setVerseNumbers(const bool shown) {
 }
 
 void bibleStore::noteMoved(const std::string_view bible, const std::string& path, const int64_t now) {
+  if (!KOREADER_STORE.hasCredentials()) {
+    auto records = loadRecords();
+    if (bible::markVersionMoved(records, bible, now)) saveRecords(records);
+    return;
+  }
   const std::string document = syncEngine::documentId(path);
   if (document.empty()) return;
   auto records = loadRecords();

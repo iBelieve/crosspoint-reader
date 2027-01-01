@@ -497,23 +497,33 @@ def case_sync(program, out):
         check("DocFragment[5]" in earlier["progress"], earlier["progress"])
         check(earlier["percentage"] < later["percentage"], "the second upload is not earlier")
 
-        # Sync On Sleep, with the picker open.
+        # A move is on the card before the reader closes, in case the battery dies.
+        check(not card.load("bible-sync.json")["records"][0]["moved"], "moved right after a sync")
         script = open_from_home(page("A", "EXO", 2))
-        script.key("LEFT", hold=1000).screen(page("A", "EXO", 1))
+        card.run(script.key("LEFT", hold=1000).screen(page("A", "EXO", 1)).idle(500))
+        check(card.load("bible-sync.json")["records"][0]["moved"], "the move was not saved while reading")
+
+        # Sync On Sleep, with the picker open.
+        script = open_from_home(page("A", "EXO", 1))
         script.key("ENTER").screen("Go to Book")
         card.run(script.key("SLEEP").wait("Sync on sleep: progress upload"))
         check(len(server.uploads) == 3, f"{len(server.uploads)} uploads after sleep")
         check("DocFragment[4]" in server.uploads[2]["progress"], server.uploads[2]["progress"])
 
-        # Skipping past the last chapter leaves no layout, and sync still runs.
-        card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 3})
-        for progress in card.cache.glob("*/progress.bin"):
-            progress.unlink()
-        script = Script().screen(page("A", "JHN", 3))  # wakes in the reader
-        script.key("RIGHT", hold=1000).screen("End of book")
-        open_menu(script).key("UP").key("UP").key("ENTER")
-        card.run(script.wait("Update progress response").wait("Silent restart"))
-        check(len(server.uploads) == 4, f"{len(server.uploads)} uploads after the end of the book")
+        # The end screen syncs the end of the last chapter. Skipping to it leaves no layout; a page turn keeps it.
+        for count, hold in ((4, 1000), (5, 0)):
+            card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 3})
+            for progress in card.cache.glob("*/progress.bin"):
+                progress.unlink()
+            server.progress = None
+            script = Script().screen(page("A", "JHN", 3))  # wakes in the reader
+            script.key("RIGHT", hold=hold).screen("End of book")
+            open_menu(script).key("UP").key("UP").key("ENTER")
+            card.run(script.wait("Update progress response").wait("Silent restart"))
+            check(len(server.uploads) == count, f"{len(server.uploads)} uploads after the end of the book")
+            end = server.uploads[-1]
+            check("DocFragment[8]" in end["progress"], end["progress"])
+            check(end["percentage"] > 0.99, f"the end of the book is at {end['percentage']}")
     finally:
         server.close()
         card.close()

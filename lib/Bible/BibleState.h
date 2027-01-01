@@ -48,6 +48,8 @@ SyncRecord findSyncRecord(const std::vector<SyncRecord>& records, std::string_vi
 // Replaces the version's record and drops the oldest beyond MAX_SYNC_RECORDS.
 void storeSyncRecord(std::vector<SyncRecord>& records, SyncRecord record);
 void markMoved(SyncRecord& record, int64_t now);
+// For a move made while signed out. False when the version has no record.
+bool markVersionMoved(std::vector<SyncRecord>& records, std::string_view bible, int64_t now);
 void markSynced(SyncRecord& record, std::string_view xpath);
 
 enum class SyncChoice : uint8_t { Upload, Apply, Nothing, Ask };

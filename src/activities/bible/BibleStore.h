@@ -15,6 +15,7 @@ void rememberPlace(const bible::Index& index, bible::Chapter at);
 void setVerseNumbers(bool shown);
 
 // Sync records for the configured account. `document` is the id progress syncs under.
+// Signed out, a move is noted in the version's existing record, for the next sign-in.
 void noteMoved(std::string_view bible, const std::string& path, int64_t now);
 bible::SyncChoice decide(std::string_view bible, std::string_view document, std::string_view remoteXpath,
                          int64_t remoteTime, bool same);

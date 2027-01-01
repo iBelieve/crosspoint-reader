@@ -1011,6 +1011,7 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 void ChapterHtmlSlimParser::markPoetryWrap() {
   if (!currentTextBlock) return;
   currentTextBlock->setWrapIndent(poetryParagraph);
+  currentTextBlock->setTightNumberGap(bibleLayout);
   // Poetry and Psalm titles ignore the reader's paragraph indent, including Book's Style.
   currentTextBlock->setParagraphIndentSpaces(noFirstLineIndent ? 0 : paragraphIndentSpaces);
 }

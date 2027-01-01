@@ -250,20 +250,48 @@ void EpubReaderActivity::saveBible() {
   if (pageRendered.load(std::memory_order_acquire)) {
     bibleStore::rememberPlace(bibleState->index, bibleState->index.chapterAt(currentSpineIndex));
   }
-  if (bibleState->moved && KOREADER_STORE.hasCredentials()) {
+  if (bibleState->moved) {
     bibleStore::noteMoved(bibleState->index.id(), bookPath, bibleState->movedAt);
   }
   bibleState->moved = false;
 }
 
 void EpubReaderActivity::noteBibleMove(const bool counted) {
+  bibleState->moveDrawn = false;
   bibleState->moved = true;
   bibleState->movedAt = readingSessionLog::clockNow();
   bibleState->carried = {};
   if (counted) readerSession.noteTurn(true, true);
 }
 
-void EpubReaderActivity::noteBibleDrawn() { bibleState->drawn = true; }
+void EpubReaderActivity::noteBibleDrawn() {
+  bibleState->drawn = true;
+  bibleState->moveDrawn = true;
+}
+
+void EpubReaderActivity::saveFirstBibleMove() {
+  if (bibleState->firstMoveSaved || !bibleState->moved || !bibleState->moveDrawn) return;
+  bibleState->firstMoveSaved = true;
+  bibleStore::noteMoved(bibleState->index.id(), bookPath, bibleState->movedAt);
+}
+
+std::optional<uint32_t> EpubReaderActivity::nextBiblePageOffset() const {
+  if (!bibleState || !section || section->currentPage + 1 >= section->pageCount) return std::nullopt;
+  return section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage + 1));
+}
+
+bool EpubReaderActivity::bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,
+                                             const std::optional<uint32_t> next, const float progressStart,
+                                             const float progressEnd) {
+  const auto offset = [](const bool known, const uint32_t value) {
+    return known ? std::optional<uint32_t>(value) : std::nullopt;
+  };
+  return bible::bookmarkOnPage(
+      {bookmark.computedSpineIndex, bookmark.computedChapterProgress, bookmark.computedChapterPageCount,
+       offset(bookmark.hasVisibleTextOffset, bookmark.visibleTextOffset), bookmark.percentage},
+      {page.spineIndex, page.pageNumber, page.totalPages, offset(page.hasVisibleTextOffset, page.visibleTextOffset)},
+      next, progressStart, progressEnd);
+}
 
 void EpubReaderActivity::pauseForBibleScreen() {
   pendingManualTurn = 0;

@@ -107,6 +107,7 @@ class ParsedText {
   int linesAfterCurrent = -1;
   bool firstLineConsumed = false;
   bool wrapIndent = false;
+  bool tightNumberGap = false;
   int continuationIndent = 0;  // kept once the first line is consumed
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
   // new clipping paragraph.
@@ -121,6 +122,7 @@ class ParsedText {
 
   std::string_view wordAt(const size_t i) const { return wordStore.view(words[i]); }
   bool storeWord(std::string_view text, WordStore::StoredWord& out);
+  bool isNumberGap(size_t wordIndex, const std::vector<bool>& continuesVec) const;
   uint32_t visibleOffsetBaseAt(size_t wordIndex) const;
   uint32_t visibleOffsetAt(size_t wordIndex) const;
   uint32_t sourceOffsetAfter(uint32_t start, uint32_t renderedLength) const;
@@ -180,6 +182,8 @@ class ParsedText {
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
   // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
   void setWrapIndent(const bool on) { wrapIndent = on; }
+  // A no-break space after a superscript number is half as wide and never stretched.
+  void setTightNumberGap(const bool on) { tightNumberGap = on; }
   // CSS ::first-line font-variant: small-caps for this paragraph.
   void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }

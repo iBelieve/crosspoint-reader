@@ -98,6 +98,18 @@ TEST(BibleSyncRecords, KeepsOnePerVersionAndDropsTheOldest) {
   EXPECT_EQ(record.movedAt, 0);
 }
 
+TEST(BibleSyncRecords, MovesMadeSignedOutCountAfterSigningInAgain) {
+  std::vector<SyncRecord> records;
+  EXPECT_FALSE(markVersionMoved(records, "BSB", 200));
+  EXPECT_TRUE(records.empty());
+  storeSyncRecord(records, synced());
+  EXPECT_FALSE(markVersionMoved(records, "KJV", 200));
+  EXPECT_TRUE(markVersionMoved(records, "BSB", 200));
+  const SyncRecord record = findSyncRecord(records, "BSB", "acct", "doc");
+  EXPECT_EQ(record.movedAt, 200);
+  EXPECT_EQ(decideSync(record, "/old", 100, false), SyncChoice::Upload);
+}
+
 TEST(BibleSync, DecidesManualSync) {
   EXPECT_EQ(decideSync(synced(true, 100), "/new", 50, true), SyncChoice::Nothing);
   // Only this device moved. The rule ignores direction, so a backward move uploads too.

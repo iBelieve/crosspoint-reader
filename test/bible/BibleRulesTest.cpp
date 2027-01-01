@@ -161,3 +161,30 @@ TEST(BibleVerses, MovesLineStartsBackToTheHiddenNumber) {
   hidden.clear();
   EXPECT_EQ(hidden.lineStart(13), 13u);
 }
+
+TEST(BibleBookmarks, BelongToOnePage) {
+  // Pages of 100 characters in chapter 4, each a tiny share of the Bible.
+  const auto page = [](const int n) { return PagePlace{4, n, 3, static_cast<uint32_t>(n * 100)}; };
+  const auto next = [](const int n) { return n < 2 ? std::optional<uint32_t>((n + 1) * 100) : std::nullopt; };
+  const auto on = [&](const PagePlace& bookmark) {
+    std::vector<int> pages;
+    for (int n = 0; n < 3; ++n) {
+      const float start = 0.5f + static_cast<float>(n) * 0.0001f;
+      if (bookmarkOnPage(bookmark, page(n), next(n), start, start + 0.0001f)) pages.push_back(n);
+    }
+    return pages;
+  };
+  EXPECT_EQ(on({4, 1, 3, 100, 0.5001f}), std::vector<int>{1});
+  // Laid out differently, so only the text's place counts.
+  EXPECT_EQ(on({4, 1, 9, 199, 0.5f}), std::vector<int>{1});
+  EXPECT_EQ(on({4, 8, 9, 950, 0.5f}), std::vector<int>{2});
+  EXPECT_EQ(on({5, 1, 3, 100, 0.5001f}), std::vector<int>{});
+  // Bookmarks without an offset.
+  EXPECT_EQ(on({4, 2, 3, std::nullopt, 0.6f}), std::vector<int>{2});
+  EXPECT_EQ(on({4, 4, 9, std::nullopt, 0.50015f}), std::vector<int>{1});
+}
+
+TEST(BibleBookmarks, WaitForTheNextPageOfAChapterStillBeingLaidOut) {
+  EXPECT_FALSE(bookmarkOnPage({4, 3, 9, 350}, {4, 1, 5, 100}, std::nullopt, 0.0f, 0.0f));
+  EXPECT_TRUE(bookmarkOnPage({4, 1, 9, 100}, {4, 1, 5, 100}, std::nullopt, 0.0f, 0.0f));
+}

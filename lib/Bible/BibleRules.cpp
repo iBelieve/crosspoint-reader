@@ -45,6 +45,18 @@ bool needsLayout(const MenuRow row, const bool atEndOfBook) {
   return false;
 }
 
+bool bookmarkOnPage(const PagePlace& bookmark, const PagePlace& page, const std::optional<uint32_t> next,
+                    const float progressStart, const float progressEnd) {
+  if (bookmark.spine != page.spine) return false;
+  if (bookmark.offset && page.offset) {
+    if (*bookmark.offset == *page.offset) return true;
+    const bool last = page.page + 1 >= page.pageCount;
+    return *bookmark.offset > *page.offset && (next ? *bookmark.offset < *next : last);
+  }
+  if (bookmark.page == page.page && bookmark.pageCount == page.pageCount) return true;
+  return bookmark.progress >= progressStart && bookmark.progress < progressEnd;
+}
+
 bool isVersionFileName(const std::string_view name) {
   return !name.empty() && name.front() != '.' && FsHelpers::hasEpubExtension(name);
 }

@@ -109,6 +109,14 @@ void markMoved(SyncRecord& record, const int64_t now) {
   record.movedAt = std::max<int64_t>(now, 0);
 }
 
+bool markVersionMoved(std::vector<SyncRecord>& records, const std::string_view bible, const int64_t now) {
+  const auto record =
+      std::find_if(records.begin(), records.end(), [bible](const SyncRecord& r) { return r.bible == bible; });
+  if (record == records.end()) return false;
+  markMoved(*record, now);
+  return true;
+}
+
 void markSynced(SyncRecord& record, const std::string_view xpath) {
   record.xpath = xpath;
   record.moved = false;

@@ -16,6 +16,9 @@ struct BibleReaderState {
   bible::CarriedVerse carried;
   bool moved = false;
   int64_t movedAt = 0;
+  // The first move is saved once its page shows, so a crash or an empty battery cannot hide it from sync.
+  bool firstMoveSaved = false;
+  std::atomic<bool> moveDrawn{false};
   // A menu action waiting for the page to be drawn again.
   int deferredAction = -1;
   std::atomic<bool> drawn{false};

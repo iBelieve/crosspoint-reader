@@ -25,6 +25,7 @@ struct Scanner {
   int depth = 0;  // inside a verse wrapper
   int verse = 0;
   uint32_t verseOffset = 0;
+  int headingDepth = 0;
   int found = 0;
   uint32_t foundOffset = 0;
   bool done = false;
@@ -35,9 +36,16 @@ struct Scanner {
   }
 };
 
+bool isHeading(const XML_Char* name) {
+  return (name[0] == 'h' || name[0] == 'H') && name[1] >= '1' && name[1] <= '6' && name[2] == '\0';
+}
+
+bool isSpace(const uint32_t cp) { return cp == ' ' || (cp >= '\t' && cp <= '\r') || cp == 0xA0; }
+
 void XMLCALL onStart(void* userData, const XML_Char* name, const XML_Char** atts) {
   auto& s = *static_cast<Scanner*>(userData);
   s.scope.enterElement(name);
+  if (s.headingDepth > 0 || isHeading(name)) s.headingDepth++;
   if (s.depth > 0) {
     s.depth++;
   } else if (s.scope.counts() && bible::isVerseSpan(name, atts)) {
@@ -50,6 +58,7 @@ void XMLCALL onStart(void* userData, const XML_Char* name, const XML_Char** atts
 void XMLCALL onEnd(void* userData, const XML_Char* name) {
   auto& s = *static_cast<Scanner*>(userData);
   s.scope.leaveElement(name);
+  if (s.headingDepth > 0) s.headingDepth--;
   if (s.depth == 0) return;
   s.depth--;
   if (s.depth > 0 || s.verse == 0 || s.done) return;
@@ -58,25 +67,32 @@ void XMLCALL onEnd(void* userData, const XML_Char* name) {
       s.stop();
       return;
     }
-  } else if (s.verseOffset > s.targetOffset) {
-    s.stop();
-    return;
   }
   s.found = s.verse;
   s.foundOffset = s.verseOffset;
-  if (s.byVerse && s.verse == s.targetVerse) s.stop();
+  // No text of the verse before came between the offset and this one, or the scan would have stopped.
+  if (s.byVerse ? s.verse == s.targetVerse : s.verseOffset > s.targetOffset) s.stop();
 }
 
 void XMLCALL onText(void* userData, const XML_Char* text, const int len) {
   auto& s = *static_cast<Scanner*>(userData);
   if (!s.scope.counts() || s.done) return;
-  if (s.depth == 0) {
-    s.offset += VisibleTextUtils::countCodepoints(text, len);
-    if (!s.byVerse && s.offset > s.targetOffset) s.stop();
-    return;
-  }
   const auto* ptr = reinterpret_cast<const unsigned char*>(text);
   const auto* const end = ptr + len;
+  if (s.depth == 0) {
+    if (s.byVerse || s.headingDepth > 0) {
+      s.offset += VisibleTextUtils::countCodepoints(text, len);
+      return;
+    }
+    while (ptr < end) {
+      const uint32_t cp = utf8NextCodepoint(&ptr);
+      if (s.offset++ >= s.targetOffset && !isSpace(cp)) {
+        s.stop();
+        return;
+      }
+    }
+    return;
+  }
   while (ptr < end) {
     const uint32_t cp = utf8NextCodepoint(&ptr);
     if (cp >= '0' && cp <= '9' && s.verse <= MAX_VERSE) {

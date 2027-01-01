@@ -146,12 +146,7 @@ ProgressRange getPageProgressRange(const std::shared_ptr<Epub>& epub, const int 
 }
 
 bool bookmarkMatchesProgress(const BookmarkEntry& bookmark, const int spineIndex, const int page, const int pageCount,
-#if CROSSPOINT_BIBLE
-                             const ProgressRange& pageRange, const bool sameChapterOnly = false) {
-  if (sameChapterOnly && bookmark.computedSpineIndex != spineIndex) return false;
-#else
                              const ProgressRange& pageRange) {
-#endif
   if (bookmark.computedSpineIndex == spineIndex && bookmark.computedChapterPageCount == pageCount &&
       bookmark.computedChapterProgress == page) {
     return true;
@@ -842,7 +837,10 @@ void EpubReaderActivity::loop() {
   rememberBookOnceRendered();
 
 #if CROSSPOINT_BIBLE
-  if (bibleState && bibleState->deferredAction >= 0 && runDeferredBibleAction()) return;
+  if (bibleState) {
+    saveFirstBibleMove();
+    if (bibleState->deferredAction >= 0 && runDeferredBibleAction()) return;
+  }
 
 #endif
   // The radio stopped for a chapter build: once the render task has let go of the lock, that page
@@ -1648,7 +1646,7 @@ bool EpubReaderActivity::launchKOReaderSync() {
   const int currentPage = section ? section->currentPage : nextPageNumber;
   const int totalPages = section ? section->estimatedTotalPages() : cachedChapterTotalPageCount;
 
-  CrossPointPosition localPos = getCurrentPosition();
+  CrossPointPosition localPos = positionToSync();
   SavedProgressPosition localKoPos;
   const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
   std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
@@ -3990,13 +3988,7 @@ void EpubReaderActivity::prepareForSleep() {
   if (!epub || !KOREADER_STORE.getSyncOnSleep() || !KOREADER_STORE.hasCredentials()) return;
   // Sync On Sleep runs after this activity is gone, so hand over the position now.
   // ActivityManager already holds the render lock here; taking it again would deadlock.
-  CrossPointPosition position = getCurrentPosition();
-  if (isAtEndOfBook() && epub->getSpineItemsCount() > 0) {
-    // The finished screen sits one past the last chapter, which has no size or XPath.
-    // Hand over the end of the last chapter instead.
-    position = {epub->getSpineItemsCount() - 1, 1, 2};
-    position.hasResolvedSpineIndex = true;
-  }
+  const CrossPointPosition position = positionToSync();
 #if CROSSPOINT_BIBLE
   if (bibleState) {
     noteBibleForSleep(position);
@@ -4035,18 +4027,21 @@ void EpubReaderActivity::addBookmark() {
     currentPage = section->currentPage;
     position = getCurrentPosition();
     const ProgressRange pageRange = getPageProgressRange(epub, currentSpineIndex, currentPage, pageCount);
-    const size_t bookmarkCountBeforeToggle = cachedBookmarks.size();
-    cachedBookmarks.erase(std::remove_if(cachedBookmarks.begin(), cachedBookmarks.end(),
-                                         [&](const BookmarkEntry& b) {
 #if CROSSPOINT_BIBLE
-                                           return bookmarkMatchesProgress(b, currentSpineIndex, currentPage, pageCount,
-                                                                          pageRange, bibleState != nullptr);
-#else
-                                           return bookmarkMatchesProgress(b, currentSpineIndex, currentPage, pageCount,
-                                                                          pageRange);
+    const auto next = nextBiblePageOffset();
 #endif
-                                         }),
-                          cachedBookmarks.end());
+    const size_t bookmarkCountBeforeToggle = cachedBookmarks.size();
+    cachedBookmarks.erase(
+        std::remove_if(cachedBookmarks.begin(), cachedBookmarks.end(),
+                       [&](const BookmarkEntry& b) {
+#if CROSSPOINT_BIBLE
+                         if (bibleState) {
+                           return bookmarkOnBiblePage(b, position, next, pageRange.start, pageRange.end);
+                         }
+#endif
+                         return bookmarkMatchesProgress(b, currentSpineIndex, currentPage, pageCount, pageRange);
+                       }),
+        cachedBookmarks.end());
     removing = cachedBookmarks.size() != bookmarkCountBeforeToggle;
     if (!removing) {
       if (currentPage >= 0 && currentPage < pageCount) {
@@ -4099,13 +4094,25 @@ void EpubReaderActivity::updateBookmarkFlag() {
   }
   const int pageCount = section->estimatedTotalPages();
   const ProgressRange pageRange = getPageProgressRange(epub, currentSpineIndex, section->currentPage, pageCount);
-  currentPageBookmarked = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [&](const BookmarkEntry& b) {
 #if CROSSPOINT_BIBLE
-    return bookmarkMatchesProgress(b, currentSpineIndex, section->currentPage, pageCount, pageRange,
-                                   bibleState != nullptr);
-#else
-    return bookmarkMatchesProgress(b, currentSpineIndex, section->currentPage, pageCount, pageRange);
+  if (bibleState) {
+    const bool inChapter = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [this](const BookmarkEntry& b) {
+      return b.computedSpineIndex == currentSpineIndex;
+    });
+    if (!inChapter) {
+      currentPageBookmarked = false;
+      return;
+    }
+    const CrossPointPosition position = getCurrentPosition();
+    const auto next = nextBiblePageOffset();
+    currentPageBookmarked = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [&](const BookmarkEntry& b) {
+      return bookmarkOnBiblePage(b, position, next, pageRange.start, pageRange.end);
+    });
+    return;
+  }
 #endif
+  currentPageBookmarked = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [&](const BookmarkEntry& b) {
+    return bookmarkMatchesProgress(b, currentSpineIndex, section->currentPage, pageCount, pageRange);
   });
 }
 
@@ -4163,6 +4170,14 @@ int EpubReaderActivity::getProgressBasisPoints() const {
   const int basisPoints =
       static_cast<int>(epub->calculateProgress(currentSpineIndex, chapterProgress) * 10000.0f + 0.5f);
   return std::clamp(basisPoints, 0, 10000);
+}
+
+CrossPointPosition EpubReaderActivity::positionToSync() const {
+  if (!isAtEndOfBook() || epub->getSpineItemsCount() <= 0) return getCurrentPosition();
+  // The finished screen sits one past the last chapter, which has no size or XPath.
+  CrossPointPosition position = {epub->getSpineItemsCount() - 1, 1, 2};
+  position.hasResolvedSpineIndex = true;
+  return position;
 }
 
 CrossPointPosition EpubReaderActivity::getCurrentPosition() const {

@@ -6,9 +6,11 @@
 #include <GfxRenderer.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -126,14 +128,24 @@ TEST_F(BibleVerseParser, MapsOffsetsToVersesAndBack) {
   EXPECT_EQ(findVerseTextOffset(path, 99), 15u);
   EXPECT_FALSE(findVerseTextOffset(path, 0).has_value());
 
-  EXPECT_EQ(findVerseAtTextOffset(path, 0), 0);
-  EXPECT_EQ(findVerseAtTextOffset(path, 3), 0);
+  EXPECT_EQ(findVerseAtTextOffset(path, 0), 1);
+  EXPECT_EQ(findVerseAtTextOffset(path, 3), 1);
   EXPECT_EQ(findVerseAtTextOffset(path, 4), 1);
   EXPECT_EQ(findVerseAtTextOffset(path, 7), 1);
   EXPECT_EQ(findVerseAtTextOffset(path, 10), 2);
   EXPECT_EQ(findVerseAtTextOffset(path, 13), 2);
   EXPECT_EQ(findVerseAtTextOffset(path, 15), 4);
   EXPECT_EQ(findVerseAtTextOffset(path, 1000), 4);
+}
+
+TEST_F(BibleVerseParser, HeadingsAndIndentsBelongToTheNextVerse) {
+  write("<p>" + verse(1) + "one</p><h3>Head</h3><p>&#160; " + verse(2) + "two</p><p>&#160;more</p><h3>End</h3>");
+  const Layout out = layout(false);
+  EXPECT_EQ(findVerseAtTextOffset(path, out.find("one").start), 1);
+  EXPECT_EQ(findVerseAtTextOffset(path, out.find("Head").start), 2);
+  EXPECT_EQ(findVerseAtTextOffset(path, out.find("2").start - 2), 2);
+  EXPECT_EQ(findVerseAtTextOffset(path, out.find("more").start - 1), 2);
+  EXPECT_EQ(findVerseAtTextOffset(path, out.find("End").start), 2);
 }
 
 TEST_F(BibleVerseParser, LookupIgnoresOtherMarkupAndMissingFiles) {
@@ -204,7 +216,10 @@ TEST_F(BibleVerseParser, AgreesWithLookupInBothLayouts) {
       EXPECT_EQ(h.text, w.text);
       EXPECT_EQ(h.start, w.start);
       EXPECT_EQ(h.end, w.end);
-      EXPECT_EQ(findVerseAtTextOffset(path, h.start), verses);
+      if (verses == 0) continue;  // chapter titles mix headings and plain paragraphs
+      // A page that starts with a heading shows the verse below it first.
+      const bool heading = (h.style & EpdFontFamily::BOLD) != 0;
+      EXPECT_EQ(findVerseAtTextOffset(path, h.start), heading ? verses + 1 : verses) << h.text;
     }
     EXPECT_EQ(next, hidden.words.size());
     EXPECT_GT(verses, 1);
@@ -296,8 +311,8 @@ TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
   for (const bool hide : {true, false}) {
     const Layout out = layout(hide);
     EXPECT_EQ(out.pageStarts, (std::vector<uint32_t>{0}));
-    EXPECT_EQ(findVerseAtTextOffset(path, out.find("Psalm").start), 0);
-    EXPECT_EQ(findVerseAtTextOffset(path, out.find("119").start), 0);
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("Psalm").start), 1);
+    EXPECT_EQ(findVerseAtTextOffset(path, out.find("119").start), 1);
     EXPECT_EQ(findVerseAtTextOffset(path, out.find("one").start), 1);
     EXPECT_EQ(findVerseAtTextOffset(path, out.find("two").start), 2);
     EXPECT_EQ(findVerseTextOffset(path, 2), out.find("two").start - 2);
@@ -331,6 +346,31 @@ TEST_F(BibleVerseParser, WrappedPoetryLinesKeepTheirIndent) {
 
     EXPECT_EQ(nth(out, "kilo", 3).x, margin);
   }
+}
+
+TEST_F(BibleVerseParser, JustifiedLinesKeepTheSameGapAfterEveryVerseNumber) {
+  std::string body = "<p>";
+  for (int i = 1; i <= 30; ++i)
+    body += verse(i) + "alpha be gamma" + std::string(static_cast<size_t>(i % 7), 'x') + " ";
+  write(body + "</p>");
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  const auto gaps = [this] {
+    std::set<int> found;
+    const Layout out = layout(false);
+    for (size_t i = 0; i + 1 < out.words.size(); ++i) {
+      const Word& number = out.words[i];
+      if (!isNumber(number.text) || out.words[i + 1].y != number.y) continue;
+      const int width = renderer.getTextAdvanceX(0, number.text.c_str(), number.style);
+      found.insert(out.words[i + 1].x - number.x - width);
+    }
+    return found;
+  };
+  EXPECT_GT(gaps().size(), 1u);  // other books stretch them
+  bibleLayout = true;
+  const std::set<int> fixed = gaps();
+  ASSERT_EQ(fixed.size(), 1u);
+  EXPECT_GT(*fixed.begin(), 0);
+  EXPECT_LE(*fixed.begin(), 4);
 }
 
 TEST_F(BibleVerseParser, WrappedPoetryIndentSurvivesAPageBreak) {
