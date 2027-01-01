@@ -96,6 +96,11 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 88
+
+Binary layout unchanged from Version 77. Invalidates cached layouts because text that is not
+justified is no longer hyphenated, unless the reader aligns all text left.
+
 ### Version 87
 
 Binary layout unchanged from Version 77. Invalidates cached Bible layouts because lists are now
