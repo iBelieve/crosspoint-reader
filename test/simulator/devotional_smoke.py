@@ -155,6 +155,9 @@ def case_years(program, out):
         # The calendar shows the next year, and opens a day in it.
         script.key("ENTER").screen(f"{this}.*Sun.*Sat").key("RIGHT").screen(f"January.*{following}")
         script.key("RIGHT").idle(500).key("ENTER").screen(f"0102.*of.*{following}")
+        # Holding moves by a month: one repeat for each half second after the first.
+        script.key("ENTER").screen(f"January.*{following}").key("DOWN", hold=800).screen(f"February.*{following}")
+        script.key("LEFT", hold=800).screen(f"January.*{following}").key("ENTER").screen(f"0102.*of.*{following}")
         script.key("ENTER").screen(f"January.*{following}").key("ENTER", hold=700).screen(here)
         script.key("RIGHT", hold=1000).screen(f"0101.*of.*{following}")
         card.run(go_home(script))

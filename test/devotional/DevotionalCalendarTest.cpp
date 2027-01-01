@@ -170,6 +170,21 @@ TEST(Devotional, AWeekStepStopsAtTheLastEntry) {
   EXPECT_EQ(step(days, 2027, {1, 3}, -7), (Day{1, 3}));
 }
 
+TEST(Devotional, StepsByMonth) {
+  const DayMap days = fullYear(2027);
+  EXPECT_EQ(stepMonth(days, 2027, {1, 15}, 1), (Day{2, 15}));
+  EXPECT_EQ(stepMonth(days, 2027, {1, 31}, 1), (Day{2, 28}));
+  EXPECT_EQ(stepMonth(days, 2027, {3, 31}, -1), (Day{2, 28}));
+  EXPECT_EQ(stepMonth(days, 2027, {12, 5}, 1), (Day{12, 5}));
+  EXPECT_EQ(stepMonth(days, 2027, {1, 5}, -1), (Day{1, 5}));
+  DayMap sparse;
+  sparse.add(0, "day-01-05.xhtml");
+  sparse.add(1, "day-06-10.xhtml");
+  EXPECT_EQ(stepMonth(sparse, 2027, {1, 5}, 1), (Day{6, 10}));
+  EXPECT_EQ(stepMonth(sparse, 2027, {6, 10}, -1), (Day{1, 5}));
+  EXPECT_EQ(stepMonth(sparse, 2027, {6, 10}, 1), (Day{6, 10}));
+}
+
 TEST(Devotional, SkipsWholeDays) {
   DayMap days;  // a title page, then January 1 in two files
   days.add(1, "day-01-01.xhtml");

@@ -23,6 +23,8 @@ class DevotionalCalendarActivity final : public Activity, private UiAppHost {
   static void screenTrampoline(UiScreen& screen, void* user);
   void buildScreen(UiScreen& screen);
   void move(int delta);
+  void moveMonth(int delta);
+  void drawHoldHints();
   void showYear(int newYear);
   const devotional::DayMap& days() const { return year == state.year ? state.days : otherDays; }
   bool hasToday() const;

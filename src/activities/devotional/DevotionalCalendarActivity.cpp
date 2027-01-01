@@ -124,12 +124,27 @@ void DevotionalCalendarActivity::render(RenderLock&&) {
   renderUi();
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), "-1", "+1");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  if (hasToday() && !mappedInput.hasTouch() && renderer.getOrientation() == GfxRenderer::Orientation::Portrait) {
-    const auto roles = mappedInput.frontRolesInPhysicalOrder();
-    const size_t index = std::find(roles.begin(), roles.end(), Button::Confirm) - roles.begin();
-    if (index < roles.size()) drawAboveButton(renderer, index, TINY_FONT_ID, tr(STR_DEVOTIONAL_HOLD_TODAY));
-  }
+  drawHoldHints();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+void DevotionalCalendarActivity::drawHoldHints() {
+  if (mappedInput.hasTouch() || renderer.getOrientation() != GfxRenderer::Orientation::Portrait) return;
+  const auto roles = mappedInput.frontRolesInPhysicalOrder();
+  const auto indexOf = [&roles](const Button button) {
+    return static_cast<size_t>(std::find(roles.begin(), roles.end(), button) - roles.begin());
+  };
+  const size_t confirm = indexOf(Button::Confirm);
+  if (hasToday() && confirm < roles.size()) {
+    drawAboveButtons(renderer, buttonHintCenter(confirm), SMALL_FONT_ID, tr(STR_DEVOTIONAL_HOLD_TODAY));
+  }
+  // One hint between -1 and +1, which fits only when they are side by side.
+  const size_t left = std::min(indexOf(Button::Left), indexOf(Button::Right));
+  const size_t right = std::max(indexOf(Button::Left), indexOf(Button::Right));
+  if (right < roles.size() && right == left + 1) {
+    drawAboveButtons(renderer, (buttonHintCenter(left) + buttonHintCenter(right)) / 2, SMALL_FONT_ID,
+                     tr(STR_DEVOTIONAL_HOLD_MONTH));
+  }
 }
 
 void DevotionalCalendarActivity::move(const int delta) {
@@ -141,6 +156,22 @@ void DevotionalCalendarActivity::move(const int delta) {
     if (file) {
       showYear(file->year);
       chosen = days().dayAt(delta < 0 ? INT_MAX : -1);
+    }
+  }
+  requestUpdate();
+}
+
+void DevotionalCalendarActivity::moveMonth(const int delta) {
+  {
+    RenderLock lock;
+    const bool crosses = chosen.month == (delta < 0 ? 1 : 12);
+    const devotional::YearFile* file = crosses ? devotional::nextYear(state.files, year, delta) : nullptr;
+    if (file) {
+      showYear(file->year);
+      chosen.month = delta < 0 ? 12 : 1;
+      if (days().spineOf(chosen) < 0) chosen = days().dayAt(delta < 0 ? INT_MAX : -1);
+    } else {
+      chosen = devotional::stepMonth(days(), year, chosen, delta);
     }
   }
   requestUpdate();
@@ -177,10 +208,15 @@ void DevotionalCalendarActivity::loop() {
   // A remote's clicks keep their direction in every orientation.
   const int forward = mappedInput.isNavDirectionSwapped() && !mappedInput.hasRemoteClick() ? -1 : 1;
   const int down = mappedInput.isNavDirectionSwapped() ? -1 : 1;
-  buttonNavigator.onPressAndContinuous({Button::Left}, [this, forward] { move(-forward); });
-  buttonNavigator.onPressAndContinuous({Button::Right}, [this, forward] { move(forward); });
-  buttonNavigator.onPressAndContinuous({Button::Up}, [this, down] { move(-down * COLUMNS); });
-  buttonNavigator.onPressAndContinuous({Button::Down}, [this, down] { move(down * COLUMNS); });
+  // A press moves by a day or a week, and holding any of them by a month.
+  const auto navigate = [this](const Button button, const int step, const int direction) {
+    buttonNavigator.onRelease({button}, [this, step, direction] { move(step * direction); });
+    buttonNavigator.onContinuous({button}, [this, direction] { moveMonth(direction); });
+  };
+  navigate(Button::Left, 1, -forward);
+  navigate(Button::Right, 1, forward);
+  navigate(Button::Up, COLUMNS, -down);
+  navigate(Button::Down, COLUMNS, down);
 }
 
 #endif  // CROSSPOINT_BIBLE

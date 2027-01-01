@@ -355,7 +355,9 @@ void FlashcardStudyActivity::loop() {
 }
 
 void FlashcardStudyActivity::drawAboveButtons(const std::array<const char*, 4>& texts, const int font, const int lift) {
-  for (size_t i = 0; i < texts.size(); ++i) drawAboveButton(renderer, i, font, texts[i], lift);
+  for (size_t i = 0; i < texts.size(); ++i) {
+    ::drawAboveButtons(renderer, buttonHintCenter(i), font, texts[i], lift);
+  }
 }
 
 void FlashcardStudyActivity::drawHoldHints() {

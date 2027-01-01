@@ -168,6 +168,15 @@ Day step(const DayMap& days, const int year, const Day from, const int delta) {
   return from;
 }
 
+Day stepMonth(const DayMap& days, const int year, const Day from, const int delta) {
+  Day target{from.month + (delta < 0 ? -1 : 1), from.day};
+  if (target.month < 1 || target.month > 12) return from;
+  target.day = std::min(target.day, daysInMonth(year, target.month));
+  if (days.spineOf(target) >= 0) return target;
+  target = step(days, year, target, delta < 0 ? -1 : 1);
+  return days.spineOf(target) >= 0 ? target : from;
+}
+
 int skipDay(const DayMap& days, const int year, const int spine, const bool atStart, const int delta) {
   const Day day = days.dayAt(spine);
   const int start = days.spineOf(day);

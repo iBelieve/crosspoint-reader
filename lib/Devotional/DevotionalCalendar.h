@@ -89,6 +89,9 @@ class DayMap {
 // Moves `delta` days through the days that have an entry, and stops at the first and last of them.
 Day step(const DayMap& days, int year, Day from, int delta);
 
+// The same day in the next or previous month, or the closest entry to it. `from` past either end of the year.
+Day stepMonth(const DayMap& days, int year, Day from, int delta);
+
 // The spine position one day on or back from `spine`, or -1 past the first or last day. Going back
 // first returns to the start of the entry, unless `atStart` says its file already shows the first
 // page. The map must not be empty.
