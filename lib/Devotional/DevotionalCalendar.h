@@ -45,7 +45,7 @@ class DayMap {
 
  private:
   int first() const;
-  std::array<int16_t, 366> spines;  // by day of a leap year
+  std::array<int16_t, 366> spines{};  // by day of a leap year
 };
 
 // Moves `delta` days through the days that have an entry. A single step wraps at both ends of the
