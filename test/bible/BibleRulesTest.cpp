@@ -187,7 +187,7 @@ TEST(BibleBookmarks, BelongToOnePage) {
   EXPECT_EQ(on({4, 4, 9, std::nullopt, 0.50015f}), std::vector<int>{1});
 }
 
-TEST(BibleBookmarks, WaitForTheNextPageOfAChapterStillBeingLaidOut) {
+TEST(BibleBookmarks, MatchOnlyThePageStartWhenItsEndIsUnknown) {
   EXPECT_FALSE(bookmarkOnPage({4, 3, 9, 350}, {4, 1, 5, 100}, std::nullopt, 0.0f, 0.0f));
   EXPECT_TRUE(bookmarkOnPage({4, 1, 9, 100}, {4, 1, 5, 100}, std::nullopt, 0.0f, 0.0f));
 }

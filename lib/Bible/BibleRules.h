@@ -78,7 +78,8 @@ struct PagePlace {
 };
 
 // True when the bookmark is on this page and no other. `next` is where the next page starts, or
-// empty on the chapter's last page. `progressStart` and `progressEnd` are the page's share of the Bible.
+// where this one ends when that is not laid out yet; empty on the chapter's last page. `progressStart` and
+// `progressEnd` are the page's share of the Bible.
 bool bookmarkOnPage(const PagePlace& bookmark, const PagePlace& page, std::optional<uint32_t> next, float progressStart,
                     float progressEnd);
 

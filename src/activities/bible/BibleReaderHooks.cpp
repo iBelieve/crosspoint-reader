@@ -1,5 +1,6 @@
 #if CROSSPOINT_BIBLE
 
+#include <Epub/Page.h>
 #include <I18n.h>
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
@@ -246,6 +247,8 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
 }
 
 void EpubReaderActivity::saveBible() {
+  // A version that did not open leaves its switch behind, which must not move a later opening.
+  if (pendingSwitch.path == bookPath) pendingSwitch = {};
   if (!bibleState) return;
   if (pageRendered.load(std::memory_order_acquire)) {
     bibleStore::rememberPlace(bibleState->index, bibleState->index.chapterAt(currentSpineIndex));
@@ -276,8 +279,20 @@ void EpubReaderActivity::saveFirstBibleMove() {
 }
 
 std::optional<uint32_t> EpubReaderActivity::nextBiblePageOffset() const {
-  if (!bibleState || !section || section->currentPage + 1 >= section->pageCount) return std::nullopt;
-  return section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage + 1));
+  if (!bibleState || !section) return std::nullopt;
+  if (section->currentPage + 1 < section->pageCount) {
+    return section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage + 1));
+  }
+  if (!section->isBuilding() && !section->isPartial()) return std::nullopt;
+  // The next page is not laid out yet, but it starts no earlier than this one ends.
+  const auto page = section->loadPage(section->currentPage);
+  if (!page) return std::nullopt;
+  for (auto it = page->elements.rbegin(); it != page->elements.rend(); ++it) {
+    if ((*it)->getTag() != TAG_PageLine) continue;
+    const auto& block = *static_cast<const PageLine&>(**it).getBlock();
+    if (block.wordCount() > 0) return block.wordSourceRange(static_cast<uint16_t>(block.wordCount() - 1)).end;
+  }
+  return std::nullopt;
 }
 
 bool EpubReaderActivity::bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,

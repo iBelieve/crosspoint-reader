@@ -133,9 +133,10 @@ Each paragraph of poetry is written like this:
 ```
 
 - The paragraph is a `<p>` whose `class` is exactly `poetry`.
-- In a Bible, such a paragraph is left-aligned wherever it would otherwise be
-  justified. This holds for every alignment setting, with embedded styles on or
-  off. Centered and right-aligned text keeps its alignment.
+- In a Bible, such a paragraph is left-aligned (right-aligned in a right-to-left
+  script) wherever it would otherwise be justified. This holds for every
+  alignment setting, with embedded styles on or off. Centered and right-aligned
+  text keeps its alignment.
 - In a Bible, the paragraph has no first-line indent, whatever the Paragraph
   Indentation setting. A line that wraps continues at the same indent as the
   line it continues: at the margin for a line that starts there, and after the

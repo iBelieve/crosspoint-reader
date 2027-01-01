@@ -245,6 +245,18 @@ TEST_F(BibleVerseParser, PoetryIsLeftAlignedInsteadOfJustified) {
   }
 }
 
+TEST_F(BibleVerseParser, RightToLeftPoetryStartsAtTheRight) {
+  write("<p class=\"poetry\" dir=\"rtl\">one two</p><p class=\"poetry\">\u05D0\u05D1 \u05D2\u05D3</p>");
+  bibleLayout = true;
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  const Layout out = layout(true);
+  ASSERT_EQ(out.words.size(), 4u);
+  for (const Word& w : out.words) {
+    EXPECT_EQ(w.align, CssTextAlign::Right) << w.text;
+    EXPECT_GT(w.x, 240) << w.text;
+  }
+}
+
 TEST_F(BibleVerseParser, PoetryKeepsOtherAlignments) {
   write("<p class=\"poetry\">song</p>");
   bibleLayout = true;

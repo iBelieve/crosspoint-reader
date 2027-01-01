@@ -2413,7 +2413,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       }
       if (self->poetryParagraph && accumulated.alignment == CssTextAlign::Justify) {
         accumulated.alignment = CssTextAlign::Left;
-        accumulated.textAlignDefined = true;
+        accumulated.textAlignDefined = false;  // so a right-to-left line starts at the right
       }
 #else
       const auto accumulated =

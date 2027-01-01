@@ -3916,6 +3916,9 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     currentSpineIndex = targetSpineIndex;
     nextPageNumber = 0;
     section.reset();
+#if CROSSPOINT_BIBLE
+    if (bibleState) noteBibleMove(true);
+#endif
   }
   requestUpdate();
   LOG_DBG("ERS", "Navigated to spine %d for href: %s", targetSpineIndex, hrefStr.c_str());
@@ -3979,6 +3982,9 @@ void EpubReaderActivity::restoreSavedPosition() {
     currentSpineIndex = pos.spineIndex;
     nextPageNumber = pos.pageNumber;
     section.reset();
+#if CROSSPOINT_BIBLE
+    if (bibleState) noteBibleMove(true);
+#endif
   }
   requestUpdate();
 }
