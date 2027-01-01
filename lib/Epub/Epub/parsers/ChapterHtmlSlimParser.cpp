@@ -3640,7 +3640,12 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
     }
 
     // Extra paragraph spacing if enabled (default behavior)
-    if (extraParagraphSpacing) {
+    bool addSpacing = extraParagraphSpacing;
+#if CROSSPOINT_BIBLE
+    // A Bible's stylesheet sets the space below its headings.
+    addSpacing = addSpacing && !(bibleLayout && blockStyle.isHeading);
+#endif
+    if (addSpacing) {
       currentPageNextY += lineHeight / 2;
     }
   }

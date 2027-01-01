@@ -70,6 +70,7 @@ class BibleVerseParser : public ::testing::Test {
   uint8_t alignment = static_cast<uint8_t>(CssTextAlign::Left);
   bool bibleLayout = false;
   bool hyphenation = false;
+  bool extraSpacing = false;
 
   void loadCss(const std::string& rules) {
     const std::string cssPath = (tempDir.path() / "style.css").string();
@@ -104,8 +105,8 @@ class BibleVerseParser : public ::testing::Test {
         }
       }
     };
-    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, false, alignment, 480, height, hyphenation, false,
-                                 collect, embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
+    ChapterHtmlSlimParser parser(nullptr, path, renderer, 0, 1.0f, extraSpacing, alignment, 480, height, hyphenation,
+                                 false, collect, embeddedStyle, "", "", 0, {}, nullptr, embeddedStyle ? &css : nullptr);
     parser.setParagraphIndentSpaces(indent);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
@@ -331,7 +332,7 @@ TEST_F(BibleVerseParser, IgnoresTheNumberInAChapterHeading) {
   }
 }
 
-TEST_F(BibleVerseParser, WrappedPoetryLinesKeepTheirIndent) {
+TEST_F(BibleVerseParser, WrappedPoetryLinesHangPastBothLineIndents) {
   const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
   write("<p class=\"poetry\">" + line + "<br/>&#160;&#160;&#160;" + verse(2) + line + "</p><p>" + line + " omega</p>");
   bibleLayout = true;
@@ -348,16 +349,38 @@ TEST_F(BibleVerseParser, WrappedPoetryLinesKeepTheirIndent) {
     SCOPED_TRACE(hide);
     const Layout out = layout(hide);
     const int margin = out.find("alpha").x;
-    EXPECT_EQ(nth(out, "kilo", 1).x, margin);
+    const int hang = nth(out, "kilo", 1).x;
 
     const Word& lineStart = hide ? nth(out, "alpha", 2) : out.find("2");
     EXPECT_GT(lineStart.x, margin);
     const Word& continued = hide ? nth(out, "kilo", 2) : nth(out, "juliet", 2);
     EXPECT_EQ(continued.y, lineStart.y + 16);
-    EXPECT_EQ(continued.x, lineStart.x);
+    EXPECT_GT(continued.x, lineStart.x);
+    EXPECT_EQ(continued.x, hang);
 
     EXPECT_EQ(nth(out, "kilo", 3).x, margin);
   }
+}
+
+TEST_F(BibleVerseParser, OnlyTheStylesheetSpacesABiblesHeadings) {
+  loadCss("h2 { margin: 0; } h3 { margin: 0 0 1em 0; }");
+  write("<h2>Psalm</h2><h3>Title</h3><p>one</p><p>two</p>");
+  const auto gap = [this](const std::string& above, const std::string& below) {
+    const Layout out = layout(false);
+    return out.find(below).y - out.find(above).y;
+  };
+  extraSpacing = true;
+  const int plain = gap("Psalm", "Title");
+  bibleLayout = true;
+  extraSpacing = false;
+  const int lines = gap("Psalm", "Title");
+  const int heading = gap("Title", "one");
+  EXPECT_GT(heading, gap("one", "two"));
+  extraSpacing = true;
+  EXPECT_EQ(gap("Psalm", "Title"), lines);
+  EXPECT_LT(lines, plain);
+  EXPECT_EQ(gap("Title", "one"), heading);
+  EXPECT_GT(gap("one", "two"), lines);
 }
 
 TEST_F(BibleVerseParser, JustifiedLinesKeepTheSameGapAfterEveryVerseNumber) {

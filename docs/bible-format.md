@@ -83,7 +83,7 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 | Markup | Meaning | Look |
 | --- | --- | --- |
 | `<h1>` | Division of the Psalter, such as `BOOK I` | 1.5 times the text size, bold, centered |
-| `<p class="range">` | Psalms in that division | 1.2 times, italic, centered |
+| `<span class="range">` in the `<h1>` | Psalms in that division, on a second line | 1.2 times, italic |
 | `<h2 class="chapter">` | Chapter, such as `Psalm 119` | 1.2 times, bold, centered |
 | `<h3>` | Section, such as `The Creation` | Text size, bold, left |
 | `<h3 class="psalm">` | Heading of a Psalm | Text size, bold italic, centered |
@@ -93,12 +93,14 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 | `<p class="center">` | Inscription, such as `TO AN UNKNOWN GOD.` | Text size, centered |
 
 - Every chapter has one `h2.chapter`, whose text matches its table of contents
-  entry. Only a Psalter division comes before it.
+  entry. Only a Psalter division comes before it. A Psalm whose heading follows
+  has `class="chapter psalm"`, which leaves no space between the two.
 - The firmware applies a Bible's stylesheet even with Embedded Style off, because
   the tags alone would give the wrong sizes.
 - In a Bible, `text-align` on a paragraph wins over the Paragraph Alignment
   setting, so set it only where the text must not follow that setting. A heading
-  with `font-weight: normal` is not bold.
+  with `font-weight: normal` is not bold. The Extra Paragraph Spacing setting adds
+  nothing below a heading, so the stylesheet sets that space.
 - Verse lookup reads only the verse wrapper, so digits in a heading are not verse
   numbers. Switching versions from the first page of a chapter opens the first
   page in the other version, so the heading stays in view.
@@ -129,7 +131,7 @@ Each paragraph of poetry is written like this:
 
 ```html
 <p class="poetry"><span class="v"><sup>1</sup>&#160;</span>The LORD is my shepherd;<br/>
-&#160;&#160;&#160;I shall not want.</p>
+&#160;&#160;&#160;&#160;&#160;I shall not want.</p>
 ```
 
 - The paragraph is a `<p>` whose `class` is exactly `poetry`.
@@ -138,10 +140,10 @@ Each paragraph of poetry is written like this:
   alignment setting, with embedded styles on or off. Centered and right-aligned
   text keeps its alignment.
 - In a Bible, the paragraph has no first-line indent, whatever the Paragraph
-  Indentation setting. A line that wraps continues at the same indent as the
-  line it continues: at the margin for a line that starts there, and after the
-  leading no-break spaces for a line that starts with them. The continuation
-  does not return to the margin.
+  Indentation setting. A line that wraps continues ten spaces from the margin,
+  or five past the line's own indent when that is more. The converter indents the
+  second line of a couplet by five no-break spaces, so a wrapped line does not
+  look like a line of the poem.
 - Prose paragraphs stay plain `<p>` and follow the usual alignment and indent
   rules. An ordinary EPUB ignores the class.
 

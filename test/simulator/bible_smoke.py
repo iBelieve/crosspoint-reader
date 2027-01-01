@@ -294,7 +294,7 @@ def case_switch(program, out):
         script.key("DOWN").key("ENTER").screen(mark("B", "JHN", 2))
         open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
         script.key("UP").key("ENTER").screen(mark("A", "JHN", 2))
-        script.key("RIGHT").idle(500)  # this page starts at a verse
+        script.key("RIGHT").idle(500).key("RIGHT").idle(500)  # this page starts at a verse
         # From the picker, so the layout is unloaded when the switch starts.
         script.key("ENTER").screen("Go to Book")
         open_menu(script).key("DOWN").key("ENTER").screen("BBB Test Bible")
