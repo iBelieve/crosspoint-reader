@@ -1,5 +1,8 @@
 #include "SleepActivity.h"
 
+#if CROSSPOINT_BIBLE
+#include <BibleIndex.h>
+#endif
 #include <BitmapHelpers.h>
 #include <BmpToBmpConverter.h>
 #include <BoardConfig.h>
@@ -34,6 +37,7 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "util/BookProgress.h"
 
 namespace {
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
@@ -359,6 +363,49 @@ class BwFrameKeeper {
   const bool stored;
 };
 
+#if !CROSSPOINT_GRAY_UI
+// Reading progress shown on the sleep cover, or -1 for none.
+int coverProgress = -1;
+#endif
+
+// Draws a white strip with the progress along the bottom of the cover. Call it
+// after every drawBitmap() of the cover: each gray plane needs the strip too.
+void drawCoverProgress(const GfxRenderer& renderer) {
+#if !CROSSPOINT_GRAY_UI
+  if (coverProgress < 0) return;
+
+  constexpr int padding = 8;
+  constexpr int sideMargin = 20;
+  constexpr int labelGap = 10;
+  constexpr int barHeight = 8;
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const int stripHeight = lineHeight + 2 * padding + bottom;
+  const int stripY = renderer.getScreenHeight() - stripHeight;
+
+  // Differential gray planes mark only gray pixels, and the strip has none.
+  const bool eraseOnly = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
+  renderer.fillRect(0, stripY, renderer.getScreenWidth(), stripHeight, eraseOnly);
+  if (eraseOnly) return;
+
+  // Black and white have the same bits in the B/W frame and in absolute planes.
+  char label[8];
+  snprintf(label, sizeof(label), "%d%%", coverProgress);
+  const int labelX = left + sideMargin;
+  renderer.drawText(UI_10_FONT_ID, labelX, stripY + padding, label);
+
+  const int barX = labelX + renderer.getTextWidth(UI_10_FONT_ID, label) + labelGap;
+  const int barY = stripY + padding + (lineHeight - barHeight) / 2;
+  const int barWidth = renderer.getScreenWidth() - right - sideMargin - barX;
+  renderer.drawRoundedRect(barX, barY, barWidth, barHeight, 1, barHeight / 2, true);
+  const int fillWidth = barWidth * coverProgress / 100;
+  if (fillWidth > 0) renderer.fillRoundedRect(barX, barY, fillWidth, barHeight, barHeight / 2, Color::Black);
+#else
+  (void)renderer;
+#endif
+}
+
 bool beginOverlayGrayPlane(GfxRenderer& renderer, const Bitmap* grayCover, const GfxRenderer::RenderMode plane,
                            const bool absolute) {
   if (grayCover) {
@@ -370,8 +417,12 @@ bool beginOverlayGrayPlane(GfxRenderer& renderer, const Bitmap* grayCover, const
   renderer.setRenderMode(plane);
   if (!grayCover) return true;
   const auto placement = calculateBitmapPlacement(grayCover->getWidth(), grayCover->getHeight(), renderer);
-  return renderer.drawBitmap(*grayCover, placement.x, placement.y, renderer.getScreenWidth(),
-                             renderer.getScreenHeight(), placement.cropX, placement.cropY);
+  if (!renderer.drawBitmap(*grayCover, placement.x, placement.y, renderer.getScreenWidth(), renderer.getScreenHeight(),
+                           placement.cropX, placement.cropY)) {
+    return false;
+  }
+  drawCoverProgress(renderer);
+  return true;
 }
 
 enum class AlphaOverlayResult : uint8_t { Rendered, NotAlphaOverlay, Error };
@@ -962,6 +1013,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
     renderer.displayBuffer(kSleepClean);
     return;
   }
+  if (!preserveBackground) drawCoverProgress(renderer);
 
   if (!preserveBackground &&
       SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::INVERTED_BLACK_AND_WHITE) {
@@ -1021,6 +1073,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
         ready = false;
         break;
       }
+      if (!preserveBackground) drawCoverProgress(renderer);
       if (plane == GfxRenderer::GRAYSCALE_LSB)
         renderer.copyGrayscaleLsbBuffers();
       else
@@ -1203,6 +1256,14 @@ void SleepActivity::renderCoverSleepScreen() const {
     Bitmap bitmap(file);
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
       LOG_DBG("SLP", "Rendering sleep cover: %s", coverBmpPath.c_str());
+#if !CROSSPOINT_GRAY_UI
+      bool showProgress = SETTINGS.sleepScreenCoverProgress != 0;
+#if CROSSPOINT_BIBLE
+      // A Bible is not read from start to end, so its percentage says little.
+      showProgress = showProgress && !bible::isBiblePath(coverBookPath);
+#endif
+      coverProgress = showProgress ? loadBookProgress(coverBookPath) : -1;
+#endif
       if (withOverlay) overlayCover = &bitmap;
       renderBitmapSleepScreen(bitmap);
       overlayCover = nullptr;

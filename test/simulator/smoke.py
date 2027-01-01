@@ -2,8 +2,9 @@
 """Boot the firmware in the headless desktop simulator and read a book.
 
 The run fails if the firmware crashes, hangs, or does not show the expected
-screens: Home, Settings, the file browser, page 1 of a generated EPUB, then page 2
-after a page turn. Usage:
+screens: Home, Settings, the file browser, page 1 of a generated EPUB, page 2
+after a page turn, then the book cover with the reading progress on the sleep
+screen. Usage:
 
     pio run -e simulator
     python3 test/simulator/smoke.py .pio/build/simulator/program
@@ -12,6 +13,7 @@ The output folder keeps the simulator log and one BMP screenshot per step.
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -24,6 +26,7 @@ BOOK = "smoke.epub"
 # Screenshots in script order; every one must be saved by this run.
 SHOTS = ("1-home", "2-files", "3-page1", "4-page2")
 WAIT_TIMEOUT_MS = 30000
+SLEEP_SCREEN_COVER = 3  # CrossPointSettings::COVER
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -56,6 +59,11 @@ def input_script(out):
         "300:DOWN",
         f"300:WAIT:SCREEN:.*{PAGE_TWO_WORD}",
         f"0:SHOT:{shot(out, 3)}",
+        "300:SLEEP",
+        "300:WAIT:Rendering sleep cover",
+        # Only the progress is drawn over the cover; the last page counts as 100%.
+        "0:WAIT:SCREEN: 100%$",
+        # No screenshot: the simulator does not draw while it sleeps.
         "300:QUIT",
     ]
     script = ";".join(steps)
@@ -97,6 +105,9 @@ def main():
         sd = Path(temp) / "sd"
         sd.mkdir()
         make_sample_epub(sd / BOOK)
+        settings = sd / ".crosspoint/settings.json"
+        settings.parent.mkdir()
+        settings.write_text(json.dumps({"sleepScreen": SLEEP_SCREEN_COVER}))
         env.update(
             SDL_VIDEODRIVER="dummy",
             # The simulator asks for an accelerated renderer, which the dummy
