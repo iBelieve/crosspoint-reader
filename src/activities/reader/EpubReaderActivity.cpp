@@ -1244,6 +1244,7 @@ void EpubReaderActivity::loop() {
   const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
 #if CROSSPOINT_BIBLE
   if (longPress && bibleState) {
+    pendingManualTurn = 0;  // a tap queued before the skip belongs to the old chapter
     skipPages(nextTriggered ? 1 : -1);
     requestUpdate();
     return;
