@@ -155,6 +155,11 @@ def case_sync(program, out):
         script.wait("Update progress response").wait("Silent restart").screen(entry(1))
         card.run(script.idle(300))
         check(spine(server.progress) != today, "the move to another day was not uploaded")
+
+        # A page turn is saved at once, so a dead battery cannot hide it from the next sync.
+        check(not card.load("bible-sync.json")["records"][0]["moved"], "moved right after a sync")
+        card.run(Script().screen(entry(1)).key("RIGHT").screen("2/").idle(500))
+        check(card.load("bible-sync.json")["records"][0]["moved"], "the move was not saved while reading")
     finally:
         server.close()
         card.close()

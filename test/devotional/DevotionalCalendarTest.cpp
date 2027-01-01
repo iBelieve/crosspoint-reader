@@ -129,22 +129,44 @@ TEST(Devotional, StepsOverDaysWithoutAnEntry) {
   EXPECT_EQ(step(leap, 0, {2, 28}, 1), (Day{2, 29}));
 }
 
+TEST(Devotional, AnEntryIncludesTheFilesThatContinueIt) {
+  DayMap days;
+  EXPECT_EQ(days.entryFor({1, 1}).start, -1);
+  EXPECT_FALSE(days.entryFor({1, 1}).contains(-1));
+  days.add(1, "day-01-01.xhtml");
+  days.add(4, "day-01-02.xhtml");
+  const Entry first = days.entryFor({1, 1});
+  EXPECT_FALSE(first.contains(0));  // the title page
+  EXPECT_TRUE(first.contains(1));
+  EXPECT_TRUE(first.contains(3));
+  EXPECT_FALSE(first.contains(4));
+  EXPECT_TRUE(days.entryFor({1, 2}).contains(6));
+  EXPECT_EQ(days.entryFor({1, 5}).start, 4);  // no entry of its own
+}
+
 TEST(Devotional, OpensOnToday) {
+  const Entry today{5, 7};
   // The first opening of a day starts today's entry, also when yesterday's fell back to the same one.
-  EXPECT_EQ(openingSpine(4, 5, false, false), 5);
-  EXPECT_EQ(openingSpine(5, 5, false, true), 5);
+  EXPECT_EQ(openingSpine(4, today, false, false), 5);
+  EXPECT_EQ(openingSpine(5, today, false, true), 5);
   // Later that day, Home goes to today but keeps the page in it. Waking and syncing keep the place.
-  EXPECT_EQ(openingSpine(3, 5, true, true), 5);
-  EXPECT_EQ(openingSpine(5, 5, true, true), -1);
-  EXPECT_EQ(openingSpine(3, 5, true, false), -1);
+  EXPECT_EQ(openingSpine(3, today, true, true), 5);
+  EXPECT_EQ(openingSpine(7, today, true, true), 5);
+  EXPECT_EQ(openingSpine(5, today, true, true), -1);
+  EXPECT_EQ(openingSpine(6, today, true, true), -1);
+  EXPECT_EQ(openingSpine(3, today, true, false), -1);
   // No clock.
-  EXPECT_EQ(openingSpine(3, -1, false, true), -1);
+  EXPECT_EQ(openingSpine(3, {}, false, true), -1);
+  EXPECT_EQ(openingSpine(3, {}, true, true), -1);
 }
 
 TEST(Devotional, SyncKeepsTodayOverAnotherDay) {
-  EXPECT_TRUE(todayWins(5, 5, 4));
-  EXPECT_TRUE(todayWins(1, 1, 365));
-  EXPECT_FALSE(todayWins(5, 5, 5));
-  EXPECT_FALSE(todayWins(5, 4, 3));
-  EXPECT_FALSE(todayWins(-1, -1, 3));
+  const Entry today{5, 7};
+  EXPECT_TRUE(todayWins(today, 5, 4));
+  EXPECT_TRUE(todayWins(today, 6, 7));
+  EXPECT_TRUE(todayWins({1, 2}, 1, 365));
+  EXPECT_FALSE(todayWins(today, 5, 5));
+  EXPECT_FALSE(todayWins(today, 5, 6));
+  EXPECT_FALSE(todayWins(today, 4, 3));
+  EXPECT_FALSE(todayWins({}, -1, 3));
 }

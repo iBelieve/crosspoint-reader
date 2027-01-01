@@ -15,9 +15,10 @@ class SettingsListActivity final : public UiListActivity {
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  // Row values after the SettingsSection ones.
+  // What a row opens: a SettingsSection, or one of these.
   enum Tool : int16_t { FILE_TRANSFER = SETTINGS_SECTION_COUNT, OPDS_BROWSER, BROWSE_FILES, PLUGINS, TOOL_END };
   std::array<freeink::ui::ListItem, TOOL_END> rowItems_{};
+  std::array<int16_t, TOOL_END> rowTargets_{};
   size_t rowCount_ = 0;
 
   void rebuildRows();

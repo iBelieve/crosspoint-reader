@@ -3,6 +3,7 @@
 #include <FsHelpers.h>
 
 #include <algorithm>
+#include <limits>
 
 namespace devotional {
 
@@ -88,6 +89,17 @@ int DayMap::spineFor(const Day day) const {
   return start < 0 ? -1 : spines[start];
 }
 
+Entry DayMap::entryFor(const Day day) const {
+  Entry entry;
+  entry.start = spineFor(day);
+  if (entry.start < 0) return entry;
+  entry.end = std::numeric_limits<int>::max();
+  for (const int16_t spine : spines) {
+    if (spine > entry.start) entry.end = std::min<int>(entry.end, spine);
+  }
+  return entry;
+}
+
 Day DayMap::dayAt(const int spine) const {
   int best = first();
   for (int i = 0; i < static_cast<int>(spines.size()); ++i) {
@@ -108,14 +120,12 @@ Day step(const DayMap& days, const int year, const Day from, const int delta) {
   return from;
 }
 
-int openingSpine(const int saved, const int today, const bool openedToday, const bool fromHome) {
-  if (today < 0) return -1;
-  if (!openedToday) return today;
-  return fromHome && saved != today ? today : -1;
+int openingSpine(const int saved, const Entry today, const bool openedToday, const bool fromHome) {
+  return !openedToday || (fromHome && !today.contains(saved)) ? today.start : -1;
 }
 
-bool todayWins(const int today, const int local, const int remote) {
-  return today >= 0 && local == today && remote != today;
+bool todayWins(const Entry today, const int local, const int remote) {
+  return today.contains(local) && !today.contains(remote);
 }
 
 }  // namespace devotional

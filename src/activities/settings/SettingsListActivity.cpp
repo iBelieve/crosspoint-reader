@@ -55,11 +55,12 @@ void SettingsListActivity::loop() {
 // UI language, the OPDS servers or the Plugins setting may have changed).
 void SettingsListActivity::rebuildRows() {
   rowCount_ = 0;
-  const auto addRow = [this](const int16_t value, const StrId label, const freeink::Icon& icon) {
-    auto& item = rowItems_[rowCount_++];
+  const auto addRow = [this](const int16_t target, const StrId label, const freeink::Icon& icon) {
+    auto& item = rowItems_[rowCount_];
     item.label = I18N.get(label);
     item.icon = fui::bitmapFromIcon(icon);
-    item.actionValue = value;
+    item.actionValue = static_cast<int16_t>(rowCount_);  // a tap reports it as the row
+    rowTargets_[rowCount_++] = target;
   };
   for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) {
     addRow(static_cast<int16_t>(i), SETTINGS_SECTION_TITLES[i], *SECTION_ICONS[i]);
@@ -93,8 +94,8 @@ void SettingsListActivity::activateIndex(const int index) {
   // unrelated element on return.
   app.clearTapFlash();
   nav.selected = index;
-  const int16_t value = rowItems_[index].actionValue;
-  switch (value) {
+  const int16_t target = rowTargets_[index];
+  switch (target) {
     case FILE_TRANSFER:
       openTool(makeUniqueNoThrow<CrossPointWebServerActivity>(renderer, mappedInput));
       break;
@@ -108,7 +109,7 @@ void SettingsListActivity::activateIndex(const int index) {
       openTool(makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput));
       break;
     default:
-      openSection(static_cast<SettingsSection>(value));
+      openSection(static_cast<SettingsSection>(target));
       break;
   }
 }

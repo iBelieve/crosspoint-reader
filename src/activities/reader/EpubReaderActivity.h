@@ -324,6 +324,8 @@ class EpubReaderActivity final : public ReaderActivity {
   bool runDeferredBibleAction();
   void switchBibleVersion();
   void noteBibleDrawn();
+  // Records a move for sync, in a Bible or the devotional. `counted`: a Bible's page counts as read.
+  void notePlaceMove(bool counted);
   void saveFirstBibleMove();
   std::optional<uint32_t> nextBiblePageOffset() const;
   static bool bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,
@@ -336,6 +338,9 @@ class EpubReaderActivity final : public ReaderActivity {
   void loadDevotional();
   void noteDevotionalShown();
   void saveDevotional();
+  void saveFirstDevotionalMove();
+  // Today's entry by the clock as it is now, also kept in the state. Empty without a clock.
+  devotional::Entry devotionalToday();
   void openDevotionalCalendar();
   bool skipChapter(int amount);
 

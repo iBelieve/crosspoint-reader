@@ -435,7 +435,7 @@ void ActivityManager::goToBible() {
 
 void ActivityManager::goToDevotional() {
   devotionalReader::openToday();
-  goToReader(devotional::PATH);
+  goToReader(devotionalReader::path());
 }
 
 HomeMenuItem ActivityManager::leavingReader() const {

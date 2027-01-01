@@ -2,14 +2,19 @@
 
 #include <DevotionalCalendar.h>
 
+#include <atomic>
+#include <cstdint>
+
 // What EpubReaderActivity keeps while it shows the daily devotional.
 struct DevotionalReaderState {
   devotional::DayMap days;
   int year = 0;  // 0: the clock is not set
   devotional::Day today;
-  int todaySpine = -1;
-  // The place last opened or synced. Leaving another one counts as a move for sync.
-  bool placeKnown = false;
-  int spine = 0;
-  int page = 0;
+  bool shown = false;
+  // A move to another page or entry, for sync.
+  bool moved = false;
+  int64_t movedAt = 0;
+  // The first move is saved once its page shows, so a crash or an empty battery cannot hide it from sync.
+  bool firstMoveSaved = false;
+  std::atomic<bool> moveDrawn{false};
 };

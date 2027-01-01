@@ -40,6 +40,13 @@ Date readingDate(const tm& local);
 // The day named by an entry's file, such as "text/day-01-31.xhtml". False for any other file.
 bool parseDay(std::string_view href, Day& day);
 
+// The spine positions of one day's entry: its dated file, and the undated files that continue it.
+struct Entry {
+  int start = -1;
+  int end = -1;  // one past the last
+  bool contains(int spine) const { return spine >= start && spine < end; }
+};
+
 // The spine position of each day's entry.
 class DayMap {
  public:
@@ -51,6 +58,8 @@ class DayMap {
   int spineOf(Day day) const;
   // The entry for `day`, or the closest earlier one, or the first one. -1 when empty.
   int spineFor(Day day) const;
+  // The whole entry that starts at spineFor(day). Empty when the map is.
+  Entry entryFor(Day day) const;
   // The last day that starts at or before `spine`, or the first day. The map must not be empty.
   Day dayAt(int spine) const;
 
@@ -63,11 +72,11 @@ class DayMap {
 // year; a longer one stops there.
 Day step(const DayMap& days, int year, Day from, int delta);
 
-// Where the reader opens: `today`, or -1 to keep the saved place. `today` is -1 when unknown.
+// Where the reader opens: the start of `today`, or -1 to keep the saved place. `today` is empty when unknown.
 // `fromHome` says the reader was opened from Home, and not by waking or returning from a sync.
-int openingSpine(int saved, int today, bool openedToday, bool fromHome);
+int openingSpine(int saved, Entry today, bool openedToday, bool fromHome);
 
 // True when sync should upload today's entry over a place outside it, although nobody turned a page.
-bool todayWins(int today, int local, int remote);
+bool todayWins(Entry today, int local, int remote);
 
 }  // namespace devotional
