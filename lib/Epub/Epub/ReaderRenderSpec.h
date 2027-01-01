@@ -43,6 +43,14 @@ struct ReaderRenderSpec {
     extraParagraphSpacing = true;
     paragraphIndentSpaces = 0;
   }
+
+  // The Bible's poetry and CSS rules, with the reader's settings for ordinary paragraphs.
+  bool devotionalLayout = false;
+
+  void useDevotionalLayout() {
+    devotionalLayout = true;
+    embeddedStyle = true;
+  }
 #endif
 };
 
@@ -73,6 +81,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(static_cast<uint8_t>(spec.publisherFonts));
 #if CROSSPOINT_BIBLE
   if (spec.hideVerseNumbers) mix(1);
+  if (spec.devotionalLayout) mix(2);
 #endif
   return signature == 0 ? 1 : signature;
 }

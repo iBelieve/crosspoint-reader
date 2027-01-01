@@ -203,6 +203,8 @@ ReaderRenderSpec EpubReaderActivity::layoutSpec(const uint16_t width, const uint
   if (bibleState) {
     spec.useBibleLayout();
     spec.hideVerseNumbers = bibleState->hideVerses;
+  } else if (devotionalState) {
+    spec.useDevotionalLayout();
   }
   return spec;
 }
@@ -279,7 +281,7 @@ void EpubReaderActivity::saveFirstBibleMove() {
 }
 
 std::optional<uint32_t> EpubReaderActivity::nextBiblePageOffset() const {
-  if (!bibleState || !section) return std::nullopt;
+  if ((!bibleState && !devotionalState) || !section) return std::nullopt;
   if (section->currentPage + 1 < section->pageCount) {
     return section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage + 1));
   }
@@ -445,6 +447,7 @@ void EpubReaderActivity::switchBibleVersion() {
 
 void EpubReaderActivity::noteBibleForSleep(CrossPointPosition position) {
   saveBible();
+  saveDevotional();
   if (!section && !isAtEndOfBook()) {
     const std::optional<uint32_t> offset = pendingOffsetJump                       ? pendingOffsetJump
                                            : cachedSpineIndex == currentSpineIndex ? cachedVisibleTextOffset
@@ -454,7 +457,12 @@ void EpubReaderActivity::noteBibleForSleep(CrossPointPosition position) {
       position.hasVisibleTextOffset = true;
     }
   }
-  syncEngine::noteSleepBible(epub->getPath(), position, bibleState->index.id());
+  if (devotionalState) {
+    syncEngine::noteSleepBible(epub->getPath(), position, devotional::syncId(devotionalState->year).c_str(),
+                               devotionalToday());
+  } else {
+    syncEngine::noteSleepBible(epub->getPath(), position, bibleState->index.id());
+  }
 }
 
 #endif  // CROSSPOINT_BIBLE

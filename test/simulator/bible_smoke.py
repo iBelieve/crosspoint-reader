@@ -201,7 +201,7 @@ class Card:
 
 def open_from_home(target):
     # Home starts on the recent book; Library and then Bible follow.
-    script = Script().screen("File Transfer")
+    script = Script().screen("Library.*Settings")
     return script.key("DOWN").key("DOWN").key("ENTER").screen(target)
 
 

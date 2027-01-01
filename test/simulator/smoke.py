@@ -2,9 +2,9 @@
 """Boot the firmware in the headless desktop simulator and read a book.
 
 The run fails if the firmware crashes, hangs, or does not show the expected
-screens: Home, Settings, the file browser, page 1 of a generated EPUB, page 2
-after a page turn, then the book cover with the reading progress on the sleep
-screen. Usage:
+screens: Home, Settings, File Transfer, the OPDS server picker, the file browser,
+page 1 of a generated EPUB, page 2 after a page turn, then the book cover with
+the reading progress on the sleep screen. Usage:
 
     pio run -e simulator
     python3 test/simulator/smoke.py .pio/build/simulator/program
@@ -40,14 +40,27 @@ def input_script(out):
     # that never matches ends the run with exit status 1 after WAIT_TIMEOUT_MS.
     steps = [
         "0:WAIT:Entering activity: Home",
-        "500:WAIT:SCREEN:.*File Transfer",
+        "500:WAIT:SCREEN:.*Library.*Settings",
         f"0:SHOT:{shot(out, 0)}",
-        # Up wraps to the last row: Settings on Home, then Browse Files.
+        # Up wraps to the last row: Settings on Home, then Browse Files. File
+        # Transfer and the OPDS browser are above it, and Back returns there.
         "300:UP",
         "500:ENTER",
-        "300:WAIT:SCREEN:.*Browse Files",
+        "300:WAIT:SCREEN:.*File Transfer.*OPDS Browser.*Browse Files",
         "300:UP",
-        "500:ENTER",
+        "800:UP",
+        "1300:UP",
+        "1800:ENTER",
+        "1800:WAIT:SCREEN:.*Join a Network",
+        "300:BACK",
+        "300:WAIT:SCREEN:.*OPDS Browser.*Browse Files",
+        "300:DOWN",
+        "800:ENTER",
+        "800:WAIT:SCREEN:.*First catalog.*Second catalog",
+        "300:BACK",
+        "300:WAIT:SCREEN:.*OPDS Browser.*Browse Files",
+        "300:DOWN",
+        "800:ENTER",
         "300:WAIT:Entering activity: FileBrowser",
         # The browser lists the name, with or without ".epub", or the title.
         # The page text never has "smoke" as a separate word.
@@ -108,6 +121,9 @@ def main():
         settings = sd / ".crosspoint/settings.json"
         settings.parent.mkdir()
         settings.write_text(json.dumps({"sleepScreen": SLEEP_SCREEN_COVER}))
+        # Two servers, so that the OPDS browser starts with the picker, which needs no Wi-Fi.
+        servers = [{"name": name, "url": "http://127.0.0.1:9/opds"} for name in ("First catalog", "Second catalog")]
+        (sd / ".crosspoint/opds.json").write_text(json.dumps({"servers": servers}))
         env.update(
             SDL_VIDEODRIVER="dummy",
             # The simulator asks for an accelerated renderer, which the dummy

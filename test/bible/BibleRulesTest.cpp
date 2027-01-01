@@ -121,6 +121,7 @@ TEST(BibleVerses, EncodesTheHeaderBit) {
     EXPECT_EQ(encodeImageRendering(value, true), 0x80 | value);
     EXPECT_EQ(encodeImageRendering(value, false, true), 0x40 | value);
     EXPECT_EQ(encodeImageRendering(value, true, true), 0xC0 | value);
+    EXPECT_EQ(encodeImageRendering(value, false, false, true), 0x10 | value);
   }
 }
 

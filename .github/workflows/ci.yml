@@ -262,9 +262,11 @@ jobs:
           python3 -m unittest discover -s test -p test_i18n_build_conditions.py
           node --test test/firmware_comment.test.js
 
-      - name: Test Bible converter
+      - name: Test Bible converter and devotional checker
         if: matrix.cc == 'gcc-13'
-        run: python3 -m unittest discover -s test -p test_build_bible.py
+        run: |
+          python3 -m unittest discover -s test -p test_build_bible.py
+          python3 -m unittest discover -s test -p test_check_devotional.py
 
       - name: Test web UI plugin navigation
         if: matrix.cc == 'gcc-13'
@@ -405,6 +407,10 @@ jobs:
 
       - name: Run smoke test
         run: python3 test/simulator/${{ matrix.test }}.py .pio/build/${{ matrix.env }}/program --out sim-artifacts
+
+      - name: Run devotional smoke test
+        if: matrix.env == 'simulator_x4c'
+        run: python3 test/simulator/devotional_smoke.py .pio/build/simulator_x4c/program --out sim-artifacts
 
       - name: Upload screenshots and log
         if: always()

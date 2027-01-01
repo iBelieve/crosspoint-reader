@@ -28,6 +28,14 @@ struct ChapterResult {
   std::string anchor;
 };
 
+#if CROSSPOINT_BIBLE
+struct DevotionalDayResult {
+  int year = 0;
+  int month = 1;
+  int day = 1;
+};
+#endif
+
 struct PercentResult {
   int percent = 0;
 };
@@ -84,7 +92,12 @@ struct FilePathResult {
 
 using ResultVariant =
     std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult, IntervalResult,
-                 PageResult, ClippingResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult>;
+                 PageResult, ClippingResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult
+#if CROSSPOINT_BIBLE
+                 ,
+                 DevotionalDayResult
+#endif
+                 >;
 
 struct ActivityResult {
   bool isCancelled = false;

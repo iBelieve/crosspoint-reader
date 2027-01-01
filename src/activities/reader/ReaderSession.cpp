@@ -70,4 +70,9 @@ void ReaderSession::pause(const uint32_t monotonicMs) {
   paused = true;
   pausedDwellMs = monotonicMs - anchorMs;
 }
+
+void ReaderSession::jumped() {
+  paused = false;
+  pendingForward = false;
+}
 #endif

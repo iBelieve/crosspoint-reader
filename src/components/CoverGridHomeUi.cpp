@@ -13,11 +13,11 @@
 #include "icons/book.h"
 #if CROSSPOINT_BIBLE
 #include "icons/bible.h"
+#include "icons/devotional.h"
 #endif
 #include "icons/flashcards.h"
 #include "icons/library.h"
 #include "icons/settings2.h"
-#include "icons/transfer.h"
 #include "util/BookProgress.h"
 
 namespace fui = freeink::ui;
@@ -35,9 +35,8 @@ int rememberedThumbHeight = 0;
 CoverGridHomeUi::CoverGridHomeUi(GfxRenderer& renderer)
     : UiAppHost(renderer), coverCache(renderer), renderer(renderer) {}
 
-void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, const bool opds, bool continuing) {
+void CoverGridHomeUi::begin(const std::vector<RecentBook>& recent, bool continuing) {
   books = &recent;
-  showOpds = opds;
   hasContinueReading = continuing;
   if (!recent.empty()) coverCache.begin();
   resetUi();
@@ -302,12 +301,11 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
   addTab(LibraryIcon);
 #if CROSSPOINT_BIBLE
   addTab(BibleIcon);
+  if (showDevotional) addTab(DevotionalIcon);
 #endif
 #if CROSSPOINT_FLASHCARDS
   addTab(FlashcardsIcon);
 #endif
-  if (showOpds) addTab(BookIcon);
-  addTab(TransferIcon);
   addTab(Settings2Icon);
   tabs.tabs = tabItems.data();
   tabs.count = count;

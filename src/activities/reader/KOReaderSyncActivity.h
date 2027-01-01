@@ -5,6 +5,10 @@
 #include <memory>
 #include <optional>
 
+#if CROSSPOINT_BIBLE
+#include <DevotionalCalendar.h>
+#endif
+
 #include "KOReaderSyncClient.h"
 #include "ProgressMapper.h"
 #include "activities/Activity.h"
@@ -33,8 +37,12 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
 
 #if CROSSPOINT_BIBLE
-  // Syncs a Bible, where the most recent reading wins.
-  void setBible(const char* id) { bibleId = id; }
+  // Syncs a Bible or the devotional, where the most recent reading wins. `entry` is
+  // today's devotional entry.
+  void setBible(std::string id, const devotional::Entry entry = {}) {
+    bibleId = std::move(id);
+    today = entry;
+  }
 
 #endif
  private:
@@ -87,6 +95,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
 
 #if CROSSPOINT_BIBLE
   std::string bibleId;
+  devotional::Entry today;
   void noteBibleSynced(const std::string& xpath);
 
 #endif

@@ -25,11 +25,14 @@ uint32_t stockSignature(const ReaderRenderSpec& spec) {
 }
 }  // namespace
 
-TEST(BibleClippingSignature, ChangesOnlyWithHiddenVerses) {
+TEST(BibleClippingSignature, ChangesOnlyWithHiddenVersesAndHeadingWeight) {
   ReaderRenderSpec spec;
   spec.fontId = 42;
   EXPECT_FALSE(spec.hideVerseNumbers);
   EXPECT_EQ(readerRenderSpecSignature(spec), stockSignature(spec));
   spec.hideVerseNumbers = true;
+  EXPECT_NE(readerRenderSpecSignature(spec), stockSignature(spec));
+  spec.hideVerseNumbers = false;
+  spec.useDevotionalLayout();
   EXPECT_NE(readerRenderSpecSignature(spec), stockSignature(spec));
 }

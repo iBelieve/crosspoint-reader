@@ -16,8 +16,9 @@ class HomeActivity final : public Activity {
   bool recentsLoading = false;
   bool recentsLoaded = false;
   bool firstRenderDone = false;
-  // Shows the OPDS item. NetworkModeSelectionActivity lists OPDS when Home does not.
-  bool hasOpdsServers = false;
+#if CROSSPOINT_BIBLE
+  bool hasDevotional = false;
+#endif
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
   bool coverRendered = false;      // Track if cover has been rendered once
@@ -38,47 +39,41 @@ class HomeActivity final : public Activity {
   const bool cleanInitialRefresh;
 
   // Convert HomeMenuItem to menu index (used in onEnter)
-  static int menuItemToIndex(HomeMenuItem item, bool showOpds) {
+  int menuItemToIndex(HomeMenuItem item) const {
     int i = 0;
     if (item == HomeMenuItem::LIBRARY) return i;
     ++i;
 #if CROSSPOINT_BIBLE
     if (item == HomeMenuItem::BIBLE) return i;
     ++i;
+    if (hasDevotional && item == HomeMenuItem::DEVOTIONAL) return i;
+    if (hasDevotional) ++i;
 #endif
 #if CROSSPOINT_FLASHCARDS
     if (item == HomeMenuItem::FLASHCARDS) return i;
     ++i;
 #endif
-    if (showOpds && item == HomeMenuItem::OPDS_BROWSER) return i;
-    if (showOpds) ++i;
-    // File Transfer also opens the OPDS browser, so it returns there when Home has no OPDS item.
-    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
-    ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
     return 0;
   }
 
   // Convert menu index to HomeMenuItem (used in loop)
-  static HomeMenuItem indexToMenuItem(int idx, bool showOpds) {
+  HomeMenuItem indexToMenuItem(int idx) const {
     int i = 0;
     if (idx == i++) return HomeMenuItem::LIBRARY;
 #if CROSSPOINT_BIBLE
     if (idx == i++) return HomeMenuItem::BIBLE;
+    if (hasDevotional && idx == i++) return HomeMenuItem::DEVOTIONAL;
 #endif
 #if CROSSPOINT_FLASHCARDS
     if (idx == i++) return HomeMenuItem::FLASHCARDS;
 #endif
-    if (showOpds && idx == i++) return HomeMenuItem::OPDS_BROWSER;
-    if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
     return HomeMenuItem::NONE;
   }
   void onRecentBookSelected(const std::string& path);
   void onLibraryOpen();
   void onSettingsOpen();
-  void onFileTransferOpen();
-  void onOpdsBrowserOpen();
 
   int getMenuItemCount() const;
   bool storeCoverBuffer();    // Store frame buffer for cover image
