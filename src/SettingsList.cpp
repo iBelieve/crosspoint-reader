@@ -1,5 +1,7 @@
 #include "SettingsList.h"
 
+#include <HalDisplay.h>
+
 #include <array>
 #include <string_view>
 
@@ -169,6 +171,10 @@ constexpr SettingDef SETTINGS_TABLE[] = {
     choice(StrId::STR_SLEEP_COVER_FILTER, &S::sleepScreenCoverFilter,
            LABELS<StrId::STR_NONE_OPT, StrId::STR_FILTER_CONTRAST, StrId::STR_INVERTED>, "sleepScreenCoverFilter",
            StrId::STR_CAT_DISPLAY),
+#if !CROSSPOINT_GRAY_UI
+    toggle(StrId::STR_SLEEP_COVER_PROGRESS, &S::sleepScreenCoverProgress, "sleepScreenCoverProgress",
+           StrId::STR_CAT_DISPLAY),
+#endif
     choice(StrId::STR_QUICK_RESUME_TIMEOUT, &S::quickResumeSleepScreen,
            LABELS<StrId::STR_STATE_OFF, StrId::STR_STATE_ON>, "quickResumeSleepScreen", StrId::STR_CAT_DISPLAY),
     choice(StrId::STR_HIDE_BATTERY, &S::hideBatteryPercentage,

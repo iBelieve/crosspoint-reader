@@ -1,6 +1,8 @@
 """Sample EPUB for simulator runs, used by smoke.py."""
 
+import struct
 import zipfile
+import zlib
 
 # Single words, because the simulator reports each drawn word separately.
 PAGE_ONE_WORD = "Alphasmoke"
@@ -16,6 +18,17 @@ def chapter(title, word):
 </html>"""
 
 
+def gradient_png(width, height):
+    """A grayscale cover, black at the top and white at the bottom."""
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\0" + bytes([255 * y // (height - 1)]) * width for y in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
 def make_sample_epub(path):
     """Two one-page chapters, so a single page turn moves to chapter 2."""
     chapters = [("One", PAGE_ONE_WORD), ("Two", PAGE_TWO_WORD)]
@@ -28,7 +41,8 @@ def make_sample_epub(path):
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>""",
         )
-        manifest = []
+        manifest = ['<item id="cover" href="cover.png" media-type="image/png"/>']
+        epub.writestr("OEBPS/cover.png", gradient_png(480, 800))
         spine = []
         for i, (title, word) in enumerate(chapters):
             manifest.append(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>')
@@ -57,6 +71,7 @@ def make_sample_epub(path):
     <dc:title>Simulator Smoke</dc:title>
     <dc:language>en</dc:language>
     <dc:identifier id="bookid">crosspoint-simulator-smoke</dc:identifier>
+    <meta name="cover" content="cover"/>
   </metadata>
   <manifest>{"".join(manifest)}</manifest>
   <spine toc="ncx">{"".join(spine)}</spine>

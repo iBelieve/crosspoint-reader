@@ -1,8 +1,12 @@
 #include "SleepActivity.h"
 
+#if CROSSPOINT_BIBLE
+#include <BibleIndex.h>
+#endif
 #include <BitmapHelpers.h>
 #include <BmpToBmpConverter.h>
 #include <BoardConfig.h>
+#include <CornerBadge.h>
 #include <Epub.h>
 #include <Epub/converters/PngToFramebufferConverter.h>
 #include <FontCacheManager.h>
@@ -22,6 +26,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <string>
 
 #include "CrossPointSettings.h"
@@ -34,6 +39,7 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "util/BookProgress.h"
 
 namespace {
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
@@ -359,6 +365,81 @@ class BwFrameKeeper {
   const bool stored;
 };
 
+#if !CROSSPOINT_GRAY_UI
+// The reading progress badge on the sleep cover. It keeps the label as an image,
+// because the cover is drawn again for each gray plane.
+struct CoverBadge {
+  int percent = -1;  // -1 for no badge
+  std::unique_ptr<uint8_t[]> label;
+  int labelWidth = 0;
+  int labelHeight = 0;
+  size_t labelRowBytes = 0;
+};
+CoverBadge coverBadge;
+#endif
+
+// Call on a cleared B/W frame, which it leaves clear: the label is drawn there
+// and copied out, because the renderer cannot draw text at an angle.
+void prepareCoverBadge(GfxRenderer& renderer) {
+#if !CROSSPOINT_GRAY_UI
+  coverBadge.label.reset();
+  if (coverBadge.percent < 0) return;
+
+  constexpr int fontId = NOTOSANS_14_FONT_ID;
+  char text[8];
+  snprintf(text, sizeof(text), "%d%%", coverBadge.percent);
+  const auto orientation = renderer.getOrientation();
+  // The panel's own orientation, so the copied rows are the label's rows.
+  renderer.setOrientation(GfxRenderer::LandscapeCounterClockwise);
+  // Room for the widest label, so the badge is the same size for every book.
+  const int width = renderer.getTextWidth(fontId, "100%", EpdFontFamily::BOLD);
+  const int textX = (width - renderer.getTextWidth(fontId, text, EpdFontFamily::BOLD)) / 2;
+  const int height = renderer.getLineHeight(fontId);
+  const size_t bytes = renderer.getRegionByteSize(0, 0, width, height);
+  // About 400 bytes, kept until deep sleep resets the chip.
+  coverBadge.label = makeUniqueNoThrow<uint8_t[]>(bytes);
+  if (coverBadge.label) {
+    renderer.drawText(fontId, textX, 0, text, true, EpdFontFamily::BOLD);
+    if (!renderer.copyRegionToBuffer(0, 0, width, height, coverBadge.label.get(), bytes)) coverBadge.label.reset();
+    renderer.fillRect(0, 0, width + 1, height, false);
+  } else {
+    LOG_ERR("SLP", "OOM: progress badge (%u bytes)", static_cast<unsigned>(bytes));
+  }
+  renderer.setOrientation(orientation);
+  coverBadge.labelWidth = width;
+  coverBadge.labelHeight = height;
+  coverBadge.labelRowBytes = bytes / height;
+#else
+  (void)renderer;
+#endif
+}
+
+// Call after every drawBitmap() of the cover: each gray plane needs the badge too.
+void drawCoverBadge(const GfxRenderer& renderer, const BitmapPlacement& cover) {
+#if !CROSSPOINT_GRAY_UI
+  if (!coverBadge.label) return;
+
+  const CornerBadge badge(coverBadge.label.get(), coverBadge.labelWidth, coverBadge.labelHeight,
+                          coverBadge.labelRowBytes);
+  // The cover is centered, so the space on its right equals the space on its left.
+  const int right = renderer.getScreenWidth() - 1 - std::max(0, cover.x);
+  const int top = std::max(0, cover.y);
+  // Differential gray planes mark only gray pixels, and the badge has none. Black and
+  // white have the same bits in the B/W frame and in absolute planes.
+  const bool eraseOnly = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
+  for (int y = 0; y < badge.size(); ++y) {
+    for (int x = 0; x < badge.size(); ++x) {
+      const auto pixel = badge.at(x, y);
+      if (pixel == CornerBadge::Pixel::None) continue;
+      renderer.drawPixel(right - x, top + y, eraseOnly || pixel == CornerBadge::Pixel::Ribbon);
+    }
+  }
+#else
+  (void)renderer;
+  (void)cover;
+#endif
+}
+
 bool beginOverlayGrayPlane(GfxRenderer& renderer, const Bitmap* grayCover, const GfxRenderer::RenderMode plane,
                            const bool absolute) {
   if (grayCover) {
@@ -370,8 +451,12 @@ bool beginOverlayGrayPlane(GfxRenderer& renderer, const Bitmap* grayCover, const
   renderer.setRenderMode(plane);
   if (!grayCover) return true;
   const auto placement = calculateBitmapPlacement(grayCover->getWidth(), grayCover->getHeight(), renderer);
-  return renderer.drawBitmap(*grayCover, placement.x, placement.y, renderer.getScreenWidth(),
-                             renderer.getScreenHeight(), placement.cropX, placement.cropY);
+  if (!renderer.drawBitmap(*grayCover, placement.x, placement.y, renderer.getScreenWidth(), renderer.getScreenHeight(),
+                           placement.cropX, placement.cropY)) {
+    return false;
+  }
+  drawCoverBadge(renderer, placement);
+  return true;
 }
 
 enum class AlphaOverlayResult : uint8_t { Rendered, NotAlphaOverlay, Error };
@@ -936,6 +1021,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
       renderBlankSleepScreen();
     }
     renderer.clearScreen();
+    prepareCoverBadge(renderer);
   }
 
   const bool hasGreyscale = (bitmap.hasGreyscale() || (preserveBackground && overlayGrayCover)) &&
@@ -962,6 +1048,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
     renderer.displayBuffer(kSleepClean);
     return;
   }
+  if (!preserveBackground) drawCoverBadge(renderer, placement);
 
   if (!preserveBackground &&
       SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::INVERTED_BLACK_AND_WHITE) {
@@ -1021,6 +1108,7 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
         ready = false;
         break;
       }
+      if (!preserveBackground) drawCoverBadge(renderer, placement);
       if (plane == GfxRenderer::GRAYSCALE_LSB)
         renderer.copyGrayscaleLsbBuffers();
       else
@@ -1203,6 +1291,14 @@ void SleepActivity::renderCoverSleepScreen() const {
     Bitmap bitmap(file);
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
       LOG_DBG("SLP", "Rendering sleep cover: %s", coverBmpPath.c_str());
+#if !CROSSPOINT_GRAY_UI
+      bool showProgress = SETTINGS.sleepScreenCoverProgress != 0;
+#if CROSSPOINT_BIBLE
+      // A Bible is not read from start to end, so its percentage says little.
+      showProgress = showProgress && !bible::isBiblePath(coverBookPath);
+#endif
+      coverBadge.percent = showProgress ? loadBookProgress(coverBookPath) : -1;
+#endif
       if (withOverlay) overlayCover = &bitmap;
       renderBitmapSleepScreen(bitmap);
       overlayCover = nullptr;
