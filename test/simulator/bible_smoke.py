@@ -539,6 +539,19 @@ def case_sync(program, out):
         screens = card.run(script.wait("Silent restart").screen(page("A", "JHN", 2)))
         verse = first_verse(screens, "A", "JHN", 2)
         check(VERSES * 0.3 < verse < VERSES * 0.7, f"the middle of the chapter opened at verse {verse}")
+
+        # When asked to choose, the end screen names the last chapter and shows no page.
+        settings = card.load("koreader.json")
+        card.save("koreader.json", {**settings, "syncBehavior": 0})
+        card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 3})
+        for progress in card.cache.glob("*/progress.bin"):
+            progress.unlink()
+        script = Script().screen(page("A", "JHN", 3))
+        script.key("RIGHT", hold=1000).screen("End of book")
+        open_menu(script).key("UP").key("UP").key("ENTER")
+        screens = card.run(script.screen("Upload local progress").idle(500))
+        local = next(s for s in reversed(screens) if "Local:" in s).split("Local:", 1)[1]
+        check("John 3" in local and "Page" not in local, f"the end of the book is shown as {local[:80]}")
     finally:
         server.close()
         card.close()

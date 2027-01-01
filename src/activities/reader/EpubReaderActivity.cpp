@@ -1649,7 +1649,7 @@ bool EpubReaderActivity::launchKOReaderSync() {
 
   CrossPointPosition localPos = positionToSync();
   SavedProgressPosition localKoPos;
-  const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
+  const int tocIdx = epub->getTocIndexForSpineIndex(localPos.spineIndex);
   std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
   const std::string savedEpubPath = epub->getPath();
 

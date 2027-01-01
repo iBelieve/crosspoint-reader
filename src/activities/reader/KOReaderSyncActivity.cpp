@@ -489,8 +489,12 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     snprintf(remoteVal, sizeof(remoteVal), tr(STR_PAGE_OVERALL_FORMAT), remotePosition.pageNumber + 1,
              remoteProgress.percentage * 100);
     char localVal[64];
-    snprintf(localVal, sizeof(localVal), tr(STR_PAGE_TOTAL_OVERALL_FORMAT), localPosition.pageNumber + 1,
-             localPosition.totalPages, localProgress.percentage * 100);
+    if (localPosition.hasMappedPage) {
+      snprintf(localVal, sizeof(localVal), tr(STR_PAGE_TOTAL_OVERALL_FORMAT), localPosition.pageNumber + 1,
+               localPosition.totalPages, localProgress.percentage * 100);
+    } else {
+      snprintf(localVal, sizeof(localVal), "%.2f%%", localProgress.percentage * 100);
+    }
     char deviceStr[80];
     deviceStr[0] = '\0';
     if (!remoteProgress.device.empty()) {
