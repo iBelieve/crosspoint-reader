@@ -53,6 +53,24 @@ TEST(Devotional, KnowsTheCalendar) {
   EXPECT_EQ(daysInMonth(0, 2), 29);
 }
 
+TEST(Devotional, StartsTheDayAtFour) {
+  const auto at = [](const int year, const int month, const int day, const int hour, const int minute) {
+    tm local{};
+    local.tm_year = year - 1900;
+    local.tm_mon = month - 1;
+    local.tm_mday = day;
+    local.tm_hour = hour;
+    local.tm_min = minute;
+    return readingDate(local);
+  };
+  EXPECT_EQ(at(2027, 1, 2, 3, 59), (Date{2027, {1, 1}}));
+  EXPECT_EQ(at(2027, 1, 2, 4, 0), (Date{2027, {1, 2}}));
+  EXPECT_EQ(at(2027, 1, 2, 23, 59), (Date{2027, {1, 2}}));
+  EXPECT_EQ(at(2027, 1, 1, 0, 0), (Date{2026, {12, 31}}));
+  EXPECT_EQ(at(2027, 3, 1, 1, 0), (Date{2027, {2, 28}}));
+  EXPECT_EQ(at(2028, 3, 1, 1, 0), (Date{2028, {2, 29}}));
+}
+
 TEST(Devotional, FindsTheEntryForADay) {
   const DayMap days = fullYear(2027);
   EXPECT_EQ(days.spineFor({1, 1}), 1);

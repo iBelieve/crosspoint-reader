@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <ctime>
 #include <string_view>
 
 // The days in a daily devotional EPUB, and movement between them. See docs/devotional-format.md.
@@ -25,6 +26,16 @@ bool isLeapYear(int year);
 int daysInMonth(int year, int month);
 // 0 for Sunday. `year` must be known.
 int weekday(int year, Day day);
+
+struct Date {
+  int year = 0;
+  Day day;
+  bool operator==(const Date&) const = default;
+};
+// A new day starts at this local hour, as Anki's does by default.
+inline constexpr int DAY_START_HOUR = 4;
+// The date whose entry is today's. Before DAY_START_HOUR that is still the date before.
+Date readingDate(const tm& local);
 
 // The day named by an entry's file, such as "text/day-01-31.xhtml". False for any other file.
 bool parseDay(std::string_view href, Day& day);

@@ -72,8 +72,9 @@ void EpubReaderActivity::loadDevotional() {
     LOG_ERR("DEVO", "The clock is not set");
     return;
   }
-  state.year = local.tm_year + 1900;
-  state.today = {local.tm_mon + 1, local.tm_mday};
+  const devotional::Date read = devotional::readingDate(local);
+  state.year = read.year;
+  state.today = read.day;
   state.todaySpine = state.days.spineFor(state.today);
 
   char date[32];

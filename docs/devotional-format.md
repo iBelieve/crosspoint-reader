@@ -68,7 +68,8 @@ python3 test/simulator/sample_devotional.py devotional.epub
   day's entry.
 - If the clock is not set, it opens where you left it and says so.
 
-The date comes from the reader's clock and time zone.
+The date comes from the reader's clock and time zone. A new day starts at 4 AM,
+as in Anki: before that, the day before still counts as today.
 `/.crosspoint/devotional.json` holds the date of the last automatic jump:
 
 ```json

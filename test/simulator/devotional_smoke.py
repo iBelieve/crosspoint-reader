@@ -23,9 +23,14 @@ from sample_devotional import make_sample_devotional
 PATH = "/devotional.epub"
 
 
+def today():
+    """The simulator's clock runs in UTC, and a new day starts at 4 AM."""
+    return datetime.now(timezone.utc) - timedelta(hours=4)
+
+
 def entry(days=0):
-    """What today's entry, or the one `days` later, shows. The simulator's clock runs in UTC."""
-    return f"{datetime.now(timezone.utc) + timedelta(days=days):%m%d}"
+    """What today's entry, or the one `days` later, shows."""
+    return f"{today() + timedelta(days=days):%m%d}"
 
 
 def new_card(program, out, name):
@@ -41,7 +46,7 @@ def open_from_home(target):
 
 
 def open_tomorrow(script):
-    month = f"{datetime.now(timezone.utc):%B}"
+    month = f"{today():%B}"
     script.key("ENTER").screen(f"{month}.*Sun.*Sat")
     return script.key("RIGHT").key("ENTER").screen(entry(1))
 
@@ -78,7 +83,7 @@ def case_wake(program, out):
     try:
         card.run(open_tomorrow(open_from_home(entry())).idle(500).key("SLEEP").idle(1500))
         card.run(Script().screen(entry(1)).idle(300).key("SLEEP").idle(1500))
-        check(card.load("devotional.json")["opened"] == f"{datetime.now(timezone.utc):%Y-%m-%d}", "wrong date saved")
+        check(card.load("devotional.json")["opened"] == f"{today():%Y-%m-%d}", "wrong date saved")
         card.save("devotional.json", {"version": 1, "opened": "2020-01-01"})
         card.run(Script().screen(entry()).idle(300))
     finally:

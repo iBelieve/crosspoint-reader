@@ -45,6 +45,14 @@ int weekday(const int year, const Day day) {
   return (1 + past * 365 + past / 4 - past / 100 + past / 400 + dayOfYear(year, day)) % 7;
 }
 
+Date readingDate(const tm& local) {
+  Date date{local.tm_year + 1900, {local.tm_mon + 1, local.tm_mday}};
+  if (local.tm_hour >= DAY_START_HOUR) return date;
+  const int index = dayOfYear(date.year, date.day);
+  if (index > 0) return {date.year, fromDayOfYear(date.year, index - 1)};
+  return {date.year - 1, {12, 31}};
+}
+
 bool parseDay(const std::string_view href, Day& day) {
   constexpr std::string_view PREFIX = "day-";
   constexpr size_t STEM = 9;  // day-MM-DD

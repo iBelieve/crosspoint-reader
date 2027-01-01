@@ -827,7 +827,7 @@ Copy a devotional EPUB to the root of the SD card as `devotional.epub`. **Daily 
 
 - Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day.
 - Hold **Confirm** while reading or in the calendar to open the reader menu, whatever **Menu long press** is set to.
-- The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry.
+- The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry. A new day starts at 4 AM.
 - If the clock is not set, the devotional opens where you left it and says so. Set the clock and the time zone in **Settings → System**.
 
 **Sync:** the devotional syncs as a separate book. The most recent reading wins, as in the [Bible](#54-bible-x4-classic-only). When you are in today's entry and the server has another day, today's place is uploaded.
