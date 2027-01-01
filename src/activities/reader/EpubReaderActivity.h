@@ -353,7 +353,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void loadPlan();
   void closePlan();
   bool setPlanReading(readingplan::Key key);
-  void findPlanOffsets();
+  void findPlanExcerpt();
   void startPlanPassage(int passage, bool atEnd);
   bool atPlanPassageEnd() const;
   bool atPlanPassageStart() const;

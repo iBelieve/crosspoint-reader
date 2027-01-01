@@ -843,10 +843,11 @@ Each devotional EPUB covers one calendar year. Name it for its year, such as `20
 
 Copy a plan to the SD card as `/Bibles/reading-plan.txt`, beside your Bibles. **Daily Reading** then appears on the Home screen. For Sunday readings, also copy `/Bibles/lectionary.txt`. The [reading plan format](docs/reading-plan-format.md) describes both files.
 
-**Daily Reading** opens the plan on your next unread reading. Each row is a week, with its Sunday's date and five numbered readings. The current week is underlined. The passages of the selected reading are below, with a check beside each one you have read.
+**Daily Reading** opens the plan on your next unread reading. Each row is a week, with its Sunday's date and five numbered readings. The current week is underlined. The passages of the selected reading are below, with a box beside each one that is checked once you have read it.
 
 - The front buttons move by one reading and the side buttons by one week. Hold a front button to move by a week, or a side button to move by four.
 - Press **Confirm** to read in the Bible version you used last. Hold **Confirm** to mark the reading done or not done yourself.
+- A reading shows only its own verses. The approximate date of the events is under each chapter's title, when the plan gives one. Sunday readings have no dates.
 - Turning past the end of a passage opens the next one. Turning past the last one marks the reading done and shows what is next. Hold a page button to skip between passages without marking them.
 - While reading, press **Confirm** for the plan, or hold it for the Bible menu. Verse numbers and text settings are the same as in the [Bible](#54-bible-x4-classic-only). Your place in the Bible itself does not move.
 - Week 1 starts on the Sunday of the week you first open the plan, or on the next one from Wednesday on. Readings from past weeks count as readings to catch up. The plan never skips them.

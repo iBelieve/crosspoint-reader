@@ -215,11 +215,8 @@ void ReadingPlanActivity::buildReading(UiScreen& screen, const fui::Rect& area) 
     target.stroke(box, fui::Paint::solid(fui::Color::Black), 2, 4);
     if (guide->isPassageRead(chosen, i)) planText::drawCheck(target, box, fui::Color::Black);
     const int x = area.x + CHECK_BOX + PASSAGE_GAP;
-    const char* dates = plannedAt < 0 ? "" : guide->plan.dates(guide->plan.reading(plannedAt), i);
-    const int datesWidth = dates[0] == '\0' ? 0 : target.measureText(right.font, dates, right).width + PASSAGE_GAP;
     const std::string label = planText::passage(*guide, chosen, i, *index);
-    target.text(rect(x, y, area.right() - x - datesWidth, bodyLine), label.c_str(), theme.bodyText);
-    target.text(rect(x, y + bodyLine - smallLine, area.right() - x, smallLine), dates, right);
+    target.text(rect(x, y, area.right() - x, bodyLine), label.c_str(), theme.bodyText);
     y += bodyLine + PASSAGE_GAP;
   }
   if (saveFailed) {

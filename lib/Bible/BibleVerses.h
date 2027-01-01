@@ -8,6 +8,9 @@ namespace bible {
 
 bool isVerseSpan(const char* tag, const char** attributes);
 
+// The heading that every chapter opens with.
+bool isChapterTitle(const char* tag, const char* className);
+
 // Poetry and lists: one line per <br/>, each wrapped at its own indent and never justified.
 bool isLineParagraph(const char* tag, const char* className);
 

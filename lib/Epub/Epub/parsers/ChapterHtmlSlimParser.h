@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../ChapterExcerpt.h"
 #include "Epub/FootnoteEntry.h"
 #include "Epub/ParsedText.h"
 #include "Epub/ReaderRenderSpec.h"
@@ -64,6 +65,11 @@ class ChapterHtmlSlimParser {
   PublisherFonts publisherFonts = PublisherFonts::Off;
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
+  ChapterExcerpt excerpt;
+  bool excerptStarted = false;  // some of its text was laid out
+  int chapterTitleDepth = -1;   // -1 outside the chapter's title
+  bool outsideExcerpt(uint32_t offset) const;
+  void addExcerptNote();
   bool bibleLayout = false;
   bool devotionalLayout = false;
   bool lineParagraph = false;
@@ -369,6 +375,7 @@ class ChapterHtmlSlimParser {
   void setBibleLayout(const bool bible) { bibleLayout = bible; }
   void setDevotionalLayout(const bool devotional) { devotionalLayout = devotional; }
   void markLineWrap();
+  void setExcerpt(ChapterExcerpt part) { excerpt = std::move(part); }
 #endif
 
   // One-shot parse: builds every page before returning (begin + step* + finish).

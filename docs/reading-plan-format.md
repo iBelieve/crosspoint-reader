@@ -20,7 +20,8 @@ title	Sample Plan
 part	The Beginning
 reading	1	1	12	GEN 1:1-2:3	LUK 1:1-38
 reading	1	2	14	GEN 2:4-3:24	PSA 8	LUK 1:39-80
-dates	before 2000 BC		c. 5 BC
+date	GEN 1-3	before 2000 BC
+date	LUK 1	c. 5 BC
 ```
 
 | Record | Fields | Meaning |
@@ -30,7 +31,7 @@ dates	before 2000 BC		c. 5 BC
 | `title` | title | Name of the plan, at most 64 bytes. Required once. |
 | `part` | name | Optional. Names the stretch of history that starts with the next reading, at most 64 bytes. At most 64 per plan. |
 | `reading` | week, day, minutes, passages | One reading, with one to four passages in reading order. |
-| `dates` | one per passage | Optional, right after its reading. When the events of each passage happened, at most 40 bytes each, for display. Empty when unknown. |
+| `date` | chapters, text | Optional. When the events of some chapters happened, at most 40 bytes. `chapters` is a passage of whole chapters. No chapter may have two dates. At most 1,024 per plan. The reader shows the text under the chapter's title, except in Sunday readings. |
 
 - Weeks run from 1 to 104, and days from 1 to 5. Readings are in ascending order,
   and no two share a week and day. A week may have fewer than five.
@@ -79,6 +80,13 @@ the plan is first opened, or on the next one from Wednesday on. A reading is
 overdue once its week has ended. The plan opens on the first unread reading. On
 a Sunday it opens that day's lectionary readings instead, if they are unread and
 nothing is overdue. Lectionary readings are never overdue.
+
+## Layout
+
+A reading's chapters are laid out apart from the Bible's own, because they leave
+out the verses outside the passage and carry the date. Their cache files are
+named `<chapter>-<hash>.bin` in the Bible's `sections` cache folder, where the
+hash covers the range and the date. Text offsets are the same in both.
 
 ## Saved progress
 

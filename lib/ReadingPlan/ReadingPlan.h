@@ -15,7 +15,8 @@ inline constexpr size_t MAX_FILE_BYTES = 65536;
 inline constexpr size_t MAX_LINE_BYTES = 256;
 inline constexpr size_t MAX_ID_BYTES = 12;
 inline constexpr size_t MAX_TITLE_BYTES = 64;
-inline constexpr size_t MAX_DATES_BYTES = 40;
+inline constexpr size_t MAX_DATE_BYTES = 40;
+inline constexpr size_t MAX_DATES = 1024;
 inline constexpr int MAX_WEEKS = 104;
 inline constexpr int DAYS_PER_WEEK = 5;
 inline constexpr int MAX_MINUTES = 240;
@@ -80,26 +81,28 @@ class Plan {
   const Passage& passage(const Reading& reading, int index) const { return passages[reading.firstPassage + index]; }
   // The stretch of history a reading belongs to. Empty before the first part line.
   const std::string& partName(const Reading& reading) const { return parts[reading.part]; }
-  // When a passage's events happened, such as "c. 970 BC". Empty when the plan does not say.
-  const char* dates(const Reading& reading, int index) const {
-    return dateText.data() + dateAt[reading.firstPassage + index];
-  }
+  // When a chapter's events happened, such as "c. 970 BC". Empty when the plan does not say.
+  const char* date(const char* book, int chapter) const;
   // -1 when the plan has no such reading.
   int find(Key key) const;
 
  private:
   PlanStatus parseLine(std::string_view line);
   bool parseReading(const std::string_view* fields, size_t count);
-  bool parseDates(const std::string_view* fields, size_t count);
+  bool parseDate(std::string_view chapters, std::string_view text);
+
+  struct Date {
+    Passage chapters;
+    uint16_t text;  // its place in dateText
+  };
 
   std::string planId;
   std::string planTitle;
   std::vector<std::string> parts = {std::string()};
   std::vector<Reading> readings;
   std::vector<Passage> passages;
-  std::vector<uint16_t> dateAt;  // for each passage, its place in dateText
-  std::string dateText = std::string(1, '\0');
-  bool datesMayFollow = false;  // the last line was a reading
+  std::vector<Date> dates;
+  std::string dateText;
   PlanStatus status = PlanStatus::Ok;
   bool started = false;
 };

@@ -13,6 +13,10 @@ bool isVerseSpan(const char* tag, const char** attributes) {
   return false;
 }
 
+bool isChapterTitle(const char* tag, const char* className) {
+  return strcmp(tag, "h2") == 0 && (strcmp(className, "chapter") == 0 || strcmp(className, "chapter psalm") == 0);
+}
+
 bool isLineParagraph(const char* tag, const char* className) {
   if (strcmp(tag, "p") != 0) return false;
   return strcmp(className, "poetry") == 0 || strcmp(className, "list") == 0 || strcmp(className, "inset list") == 0;

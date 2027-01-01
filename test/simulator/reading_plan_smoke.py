@@ -24,12 +24,14 @@ id\tsmoke
 title\tSmoke Plan
 part\tBeginnings
 reading\t1\t1\t5\tGEN 1\tJHN 2:30-31
-dates\t\tc. AD 27
 reading\t1\t2\t5\tGEN 2
 reading\t1\t3\t5\tGEN 3
 reading\t1\t4\t5\tEXO 1
 reading\t1\t5\t5\tEXO 2
 reading\t2\t1\t5\tJHN 3
+date\tGEN 1\tc. 4000 BC
+date\tJHN 2-3\tc. 27 AD
+date\tEXO 1\tc. 1800 BC
 """
 FIRST_READING = "Week 1, reading 1"
 
@@ -55,6 +57,10 @@ def open_plan(target):
     return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
 
 
+def shows(screen, text):
+    return text in " ".join(word.strip() for word in screen.split("|") if word.strip("\u00a0 "))
+
+
 def done(card):
     return card.load("plan-smoke.json")["done"]
 
@@ -77,7 +83,10 @@ def case_read(program, out):
         script.key("RIGHT").screen(mark("A", "GEN", 1))  # Next returns to the skipped passage
         card.run(go_home(script))
         check(done(card) == [], f"a skipped passage counted as read: {done(card)}")
-        check(not any(mark("A", "JHN", 2, 60) in s for s in screens), "the reading went on past its last verse")
+        check(any(shows(s, "Genesis 1 c. 4000 BC 1 ") for s in screens), "no date under the chapter's title")
+        part = next(s for s in screens if mark("A", "JHN", 2, 30) in s)
+        check(shows(part, "John 2 c. 27 AD 30 "), f"wrong start of the passage: {part}")
+        check(mark("A", "JHN", 2, 31) in part and mark("A", "JHN", 2, 32) not in part, f"wrong verses: {part}")
         check(card.load("bible.json")["chapter"] == 0, "the reading moved the Bible's own place")
         check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the Bible entered recent books")
         # Home selects Daily Reading again after one.
@@ -122,8 +131,9 @@ def case_switch(program, out):
         script = open_plan(FIRST_READING).key("ENTER").screen(mark("A", "GEN", 1))
         script.key("RIGHT").screen(mark("A", "JHN", 2, 30)).idle(500)
         script.key("ENTER", hold=700).screen("Reading Plan").key("DOWN").key("ENTER")
-        script.screen("BBB Test Bible").key("DOWN").key("ENTER").screen(mark("B", "JHN", 2, 30)).key("RIGHT").idle(1500)
-        script.key("RIGHT").screen("Reading complete")
+        script.screen("BBB Test Bible").key("DOWN").key("ENTER").screen(mark("B", "JHN", 2, 30)).key("RIGHT").screen(
+            "Reading complete"
+        )
         card.run(go_home(script))
         check(done(card) == [[1, 1]], f"wrong readings done: {done(card)}")
     finally:
@@ -140,7 +150,8 @@ def case_sunday(program, out):
             script = open_plan("Week 2, reading 1").key("UP").screen("Week 1, reading 1").key("LEFT")
         script.screen("Smoke Sunday.*Exodus 1:2.*3").key("ENTER").screen(mark("A", "EXO", 1, 2))
         script.key("RIGHT").screen(mark("A", "JHN", 1)).key("RIGHT").screen("Reading complete.*Next: week 2")
-        card.run(go_home(script))
+        screens = card.run(go_home(script))
+        check(not any("1800" in s for s in screens), "a Sunday reading shows a date")
         check(card.load("plan-smoke.json")["lessons"] == [f"{sunday():%Y-%m-%d}"], "the Sunday was not marked done")
     finally:
         card.close()

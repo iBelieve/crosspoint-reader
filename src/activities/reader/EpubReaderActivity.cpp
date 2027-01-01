@@ -2113,6 +2113,7 @@ void EpubReaderActivity::renderBook() {
   buildViewportHeight = viewportHeight;
 
 #if CROSSPOINT_BIBLE
+  if (planState && !section) findPlanExcerpt();
   const ReaderRenderSpec renderSpec = layoutSpec(viewportWidth, viewportHeight);
 #else
   const ReaderRenderSpec renderSpec = SETTINGS.readerRenderSpec(viewportWidth, viewportHeight);
@@ -2124,7 +2125,12 @@ void EpubReaderActivity::renderBook() {
     pagePrerender.valid = false;
     const auto filepath = epub->getSpineItem(currentSpineIndex).href;
     LOG_DBG("ERS", "Loading file: %s, index: %d", filepath.c_str(), currentSpineIndex);
+#if CROSSPOINT_BIBLE
+    section = std::unique_ptr<Section>(
+        new Section(epub, currentSpineIndex, renderer, planState ? planState->excerpt : ChapterExcerpt{}));
+#else
     section = std::unique_ptr<Section>(new Section(epub, currentSpineIndex, renderer));
+#endif
     partialRebuildStartFailed = false;
 
     const bool cacheLoaded = section->loadSectionFile(renderSpec);

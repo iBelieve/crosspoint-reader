@@ -86,12 +86,10 @@ void EpubReaderActivity::loadPlan() {
                      place.passage >= 0 && place.passage < static_cast<int>(planState->ranges.size());
   if (request.arrived) {
     planState->passage = request.passage;
-    findPlanOffsets();
   } else if (saved && (request.waking || !guide.isDone(request.key)) &&
              place.spine >= planState->ranges[place.passage].firstSpine &&
              place.spine <= planState->ranges[place.passage].lastSpine) {
     planState->passage = place.passage;
-    findPlanOffsets();
     pendingOffsetJump.reset();
     currentSpineIndex = place.spine;
     cachedSpineIndex = place.spine;
@@ -131,28 +129,28 @@ bool EpubReaderActivity::setPlanReading(const Key key) {
   return true;
 }
 
-void EpubReaderActivity::findPlanOffsets() {
+// The excerpt of the open chapter, before its layout is loaded.
+void EpubReaderActivity::findPlanExcerpt() {
   PlanReaderState& state = *planState;
+  if (state.excerptSpine == currentSpineIndex) return;
+  state.excerptSpine = currentSpineIndex;
+  state.excerpt = {};
   const Range& range = state.range();
-  state.start.reset();
-  state.end.reset();
-  if (range.firstVerse > 1) {
-    state.start = Section(epub, range.firstSpine, renderer).findVerseOffset(range.firstVerse);
-  }
-  if (range.lastVerse > 0) {
-    const Section chapter(epub, range.lastSpine, renderer);
-    const auto last = chapter.findVerseOffset(range.lastVerse);
-    const auto next = chapter.findVerseOffset(range.lastVerse + 1);
-    // The lookup falls back to the verse before, so the same answer means that the chapter ends here.
-    if (next && next != last) state.end = next;
-  }
+  if (currentSpineIndex < range.firstSpine || currentSpineIndex > range.lastSpine) return;
+  const int firstVerse = currentSpineIndex == range.firstSpine ? range.firstVerse : 0;
+  const int lastVerse = currentSpineIndex == range.lastSpine ? range.lastVerse : 0;
+  Section(epub, currentSpineIndex, renderer).findExcerpt(firstVerse, lastVerse, state.excerpt);
+  if (state.key.day == readingplan::SUNDAY) return;  // a Sunday's readings are not in the order of events
+  const readingplan::Passage& passage = state.guide->passage(state.key, state.passage);
+  state.excerpt.note =
+      state.guide->plan.date(passage.book, passage.firstChapter + currentSpineIndex - range.firstSpine);
 }
 
 // The caller holds a RenderLock, or the reader is still loading.
 void EpubReaderActivity::startPlanPassage(const int passage, const bool atEnd) {
   PlanReaderState& state = *planState;
   state.passage = passage;
-  findPlanOffsets();
+  state.excerptSpine = -1;
   const Range& range = state.range();
   clearDeferredReposition();
   pendingPageJump.reset();
@@ -162,13 +160,7 @@ void EpubReaderActivity::startPlanPassage(const int passage, const bool atEnd) {
   nextPageNumber = 0;
   bookFinished = false;
   section.reset();
-  if (!atEnd) {
-    pendingOffsetJump = state.start;
-  } else if (state.end) {
-    pendingOffsetJump = *state.end - 1;
-  } else {
-    pendingPageJump = std::numeric_limits<uint16_t>::max();
-  }
+  if (atEnd) pendingPageJump = std::numeric_limits<uint16_t>::max();
   noteBibleMove(false);
 }
 
@@ -176,19 +168,13 @@ bool EpubReaderActivity::atPlanPassageEnd() const {
   const int last = planState->range().lastSpine;
   if (!section || currentSpineIndex < last) return false;
   if (currentSpineIndex > last) return true;
-  if (!section->isBuilding() && !section->isPartial() && section->currentPage + 1 >= section->pageCount) return true;
-  if (!planState->end) return false;
-  const auto next = nextBiblePageOffset();
-  return next && *next >= *planState->end;
+  return !section->isBuilding() && !section->isPartial() && section->currentPage + 1 >= section->pageCount;
 }
 
 bool EpubReaderActivity::atPlanPassageStart() const {
   const int first = planState->range().firstSpine;
   if (!section || currentSpineIndex > first) return false;
-  if (currentSpineIndex < first || section->currentPage <= 0) return true;
-  if (!planState->start) return false;
-  const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage));
-  return offset && *offset <= *planState->start;
+  return currentSpineIndex < first || section->currentPage <= 0;
 }
 
 // A page turn past either end of a passage goes on in the next or previous one. The caller holds a RenderLock.

@@ -135,6 +135,24 @@ Section::Section(const std::shared_ptr<Epub>& epub, const int spineIndex, GfxRen
       renderer(renderer),
       filePath(epub->getCachePath() + "/sections/" + std::to_string(spineIndex) + ".bin") {}
 
+#if CROSSPOINT_BIBLE
+namespace {
+std::string excerptSuffix(const uint32_t signature) {
+  char text[12] = "";
+  if (signature != 0) snprintf(text, sizeof(text), "-%08lx", static_cast<unsigned long>(signature));
+  return text;
+}
+}  // namespace
+
+Section::Section(const std::shared_ptr<Epub>& epub, const int spineIndex, GfxRenderer& renderer, ChapterExcerpt excerpt)
+    : epub(epub),
+      spineIndex(spineIndex),
+      renderer(renderer),
+      excerpt(std::move(excerpt)),
+      filePath(epub->getCachePath() + "/sections/" + std::to_string(spineIndex) +
+               excerptSuffix(this->excerpt.signature()) + ".bin") {}
+#endif
+
 // Suspend any in-progress build so every section.reset() / navigation / sleep path
 // persists the pages already laid out as a partial .bin instead of discarding them
 // (no-op once a build has completed or never started).
@@ -529,6 +547,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setHideVerseNumbers(spec.hideVerseNumbers);
   ctx->parser->setBibleLayout(spec.bibleLayout);
   ctx->parser->setDevotionalLayout(spec.devotionalLayout);
+  ctx->parser->setExcerpt(excerpt);
 #endif
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
@@ -600,6 +619,15 @@ int Section::findVerseAtOffset(const uint32_t offset) const {
 std::optional<uint32_t> Section::findVerseOffset(const int verse) const {
   return withChapterHtml(*epub, spineIndex, htmlCachePath(),
                          [verse](const std::string& path) { return findVerseTextOffset(path, verse); });
+}
+
+void Section::findExcerpt(const int firstVerse, const int lastVerse, ChapterExcerpt& excerpt) const {
+  if (firstVerse == 0 && lastVerse == 0) return;
+  const VerseRange range = withChapterHtml(
+      *epub, spineIndex, htmlCachePath(),
+      [firstVerse, lastVerse](const std::string& path) { return findVerseRange(path, firstVerse, lastVerse); });
+  excerpt.start = range.start;
+  excerpt.end = range.end;
 }
 #endif
 

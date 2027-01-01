@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "ChapterExcerpt.h"
 #include "Epub.h"
 #include "ReaderRenderSpec.h"
 
@@ -18,6 +19,9 @@ class Section {
   std::shared_ptr<Epub> epub;
   const int spineIndex;
   GfxRenderer& renderer;
+#if CROSSPOINT_BIBLE
+  const ChapterExcerpt excerpt;
+#endif
   std::string filePath;
   HalFile file;
 
@@ -89,6 +93,9 @@ class Section {
   // Constructor and destructor are out-of-line: BuildContext holds a unique_ptr to the
   // forward-declared ChapterHtmlSlimParser, whose full definition is only visible in the .cpp.
   explicit Section(const std::shared_ptr<Epub>& epub, int spineIndex, GfxRenderer& renderer);
+#if CROSSPOINT_BIBLE
+  Section(const std::shared_ptr<Epub>& epub, int spineIndex, GfxRenderer& renderer, ChapterExcerpt excerpt);
+#endif
   ~Section();
   bool loadSectionFile(const ReaderRenderSpec& spec);
   bool clearCache() const;
@@ -143,6 +150,8 @@ class Section {
   // Verse lookups in this chapter's XHTML; see parsers/VerseTextOffset.h.
   int findVerseAtOffset(uint32_t offset) const;
   std::optional<uint32_t> findVerseOffset(int verse) const;
+  // Limits `excerpt` to these verses; 0 leaves that end of the chapter alone.
+  void findExcerpt(int firstVerse, int lastVerse, ChapterExcerpt& excerpt) const;
 #endif
 
   // Look up the page number for an anchor id from the section cache file.

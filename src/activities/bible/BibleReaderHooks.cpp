@@ -203,6 +203,7 @@ ReaderRenderSpec EpubReaderActivity::layoutSpec(const uint16_t width, const uint
   if (bibleState) {
     spec.useBibleLayout();
     spec.hideVerseNumbers = bibleState->hideVerses;
+    if (planState) spec.excerptSignature = planState->excerpt.signature();
   } else if (devotionalState) {
     spec.useDevotionalLayout();
   }
