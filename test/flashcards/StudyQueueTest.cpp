@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <utility>
 #include <vector>
 
 #include "StudyQueue.h"
@@ -82,19 +83,141 @@ TEST_F(StudyQueueTest, NewCardFollowsTheLearningSteps) {
   built.addCard(1, built.addDeck("A"), CardKind::New);
   start();
   EXPECT_FALSE(queue.isRepeat(0));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Easy), 4);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Easy, NOON), 4);
   ASSERT_TRUE(give(0, Rating::Again, NOON));
   EXPECT_TRUE(queue.isRepeat(0));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -60);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -330);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), -600);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Easy), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again, NOON), -60);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard, NOON), -330);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Easy, NOON), 0);
   ASSERT_TRUE(give(0, Rating::Good, NOON + 60));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -600);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard, NOON + 60), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON + 60), 0);
   expectCounts(NOON + 60, 0, 1, 0);
   ASSERT_TRUE(give(0, Rating::Good, NOON + 660));
   expectCounts(NOON + 660, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, TellsWhenARepeatComesBack) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::New);
+  built.repeats = {{{{0, 0}, {5, 8}, {2, 4}, {1, 3}}}, {{{6, 9}, {0, 0}, {0, 0}, {0, 0}}}};
+  start();
+  uint32_t now = NOON;
+  const auto days = [&](const Rating rating) { return queue.nextInterval(0, rating, now); };
+  for (const auto& expected : {std::pair{5, 8}, {2, 4}, {1, 3}, {1, 3}}) {
+    ASSERT_TRUE(give(0, Rating::Again, now += 600));
+    EXPECT_EQ(days(Rating::Again), -600);
+    EXPECT_EQ(days(Rating::Good), expected.first);
+    EXPECT_EQ(days(Rating::Easy), expected.second);
+  }
+  ASSERT_TRUE(give(0, Rating::Easy, now += 600));
+  EXPECT_NE(show(now), 0u);
+  EXPECT_NE(show(now + 2 * DAY), 0u);
+  EXPECT_EQ(show(now + 3 * DAY), 0u);
+  EXPECT_EQ(days(Rating::Good), 0);
+
+  // A new card after Good is on its last step.
+  ASSERT_TRUE(give(1, Rating::Good, now));
+  EXPECT_EQ(queue.nextInterval(1, Rating::Good, now), 6);
+  EXPECT_EQ(queue.nextInterval(1, Rating::Easy, now), 9);
+}
+
+TEST_F(StudyQueueTest, DaysAfterAMissEndWithTheDay) {
+  built.addCard(1, built.addDeck("A"), CardKind::Review);
+  built.repeats = {{{{0, 0}, {5, 8}, {2, 4}, {1, 3}}}};
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON + 600), 5);
+  const uint32_t tomorrow = NOON + DAY;
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, tomorrow), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Easy, tomorrow), 0);
+  ASSERT_TRUE(give(0, Rating::Again, tomorrow));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, tomorrow + 600), 0);
+  ASSERT_TRUE(give(0, Rating::Good, tomorrow + 600));
+  EXPECT_EQ(show(tomorrow + 9 * DAY), NO_CARD);
+}
+
+TEST_F(StudyQueueTest, CardsOfANoteDoNotMeetWithoutASync) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review, 1);
+  start();
+  expectCounts(NOON + DAY, 0, 0, 1);
+  EXPECT_EQ(show(NOON + DAY), 0u);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + DAY));
+  expectCounts(NOON + DAY, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 2 * DAY), 1u);
+}
+
+TEST_F(StudyQueueTest, AMissLeftOverFromYesterdayHidesTheOtherSide) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  built.addCard(2, deck, CardKind::Review, 1);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  expectCounts(NOON + DAY, 0, 1, 0);
+  ASSERT_TRUE(give(0, Rating::Good, NOON + DAY));
+  EXPECT_EQ(show(NOON + DAY), NO_CARD);
+  EXPECT_EQ(show(NOON + 2 * DAY), 1u);
+}
+
+TEST_F(StudyQueueTest, AMissLeftOverInAnotherDeckHidesNothing) {
+  const uint16_t top = built.addDeck("Top");
+  const uint16_t left = built.addDeck("A", top);
+  const uint16_t right = built.addDeck("B", top);
+  built.decks[left].flags = built.decks[right].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, left, CardKind::Review);
+  built.addCard(2, right, CardKind::Review, 1);
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  EXPECT_EQ(queue.counts(right, NOON + DAY).reviews, 1);
+  EXPECT_EQ(queue.counts(top, NOON + DAY).reviews, 0);
+}
+
+TEST_F(StudyQueueTest, OnlyTheKindsThatTheDeckBuriesAreHidden) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::New);
+  built.addCard(2, deck, CardKind::Review);
+  start();
+  expectCounts(NOON, 1, 0, 1);
+  for (const uint16_t flags : {DECK_BURIES_REVIEWS, DECK_BURIES_NEW}) {
+    fake::reset();
+    built.decks[deck].flags = flags;
+    start();
+    // The review comes first, so the new card never hides it.
+    expectCounts(NOON, flags == DECK_BURIES_NEW ? 0 : 1, 0, 1);
+    ASSERT_TRUE(give(0, Rating::Easy, NOON));
+    expectCounts(NOON, 0, 0, 1);
+  }
+}
+
+TEST_F(StudyQueueTest, ACardInItsStepsHidesTheOthers) {
+  const uint16_t deck = built.addDeck("A");
+  built.decks[deck].flags = DECK_BURIES_REVIEWS;
+  built.addCard(1, deck, CardKind::Review);
+  auto& learning = built.addCard(2, deck, CardKind::Learning);
+  learning.dueAt = NOON + 600;
+  learning.stepsLeft = 1;
+  start();
+  expectCounts(NOON, 0, 1, 0);
+}
+
+TEST_F(StudyQueueTest, ALeechThatAnkiSuspendsDoesNotComeBack) {
+  const uint16_t deck = built.addDeck("A");
+  built.addCard(1, deck, CardKind::Review).flags = CARD_SUSPENDED_BY_AGAIN;
+  start();
+  ASSERT_TRUE(give(0, Rating::Again, NOON));
+  expectCounts(NOON, 0, 0, 0);
+  EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
+  EXPECT_EQ(queue.undo(), 0u);
+  ASSERT_TRUE(give(0, Rating::Hard, NOON));
+  EXPECT_EQ(show(NOON + 3 * DAY), 0u);
+  ASSERT_TRUE(give(0, Rating::Again, NOON + 3 * DAY));
   EXPECT_EQ(show(NOON + 5 * DAY), NO_CARD);
 }
 
@@ -102,9 +225,9 @@ TEST_F(StudyQueueTest, LapsedReviewFollowsTheRelearningSteps) {
   built.addCard(1, built.addDeck("A"), CardKind::Review);
   start();
   ASSERT_TRUE(give(0, Rating::Again, NOON));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -600);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -900);  // one step: half as long again
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again, NOON), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard, NOON), -900);  // one step: half as long again
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON), 0);
 }
 
 TEST_F(StudyQueueTest, ContinuesALearningCardAtItsStep) {
@@ -116,7 +239,7 @@ TEST_F(StudyQueueTest, ContinuesALearningCardAtItsStep) {
   expectCounts(NOON, 0, 1, 0);
   EXPECT_EQ(show(NOON), 0u);
   ASSERT_TRUE(give(0, Rating::Hard, NOON));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);  // it was on the last step
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON), 0);  // it was on the last step
 }
 
 TEST_F(StudyQueueTest, AStepOfADayCountsAsLearningWithinTheReviewLimit) {
@@ -137,8 +260,8 @@ TEST_F(StudyQueueTest, HardAfterTheLastStepRepeatsIt) {
   card.next[1] = -600;
   start();
   ASSERT_TRUE(give(0, Rating::Hard, NOON));
-  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -600);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard, NOON), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON), 0);
 }
 
 TEST_F(StudyQueueTest, LimitsForTodayEndWithTheFirstDay) {
@@ -189,8 +312,8 @@ TEST_F(StudyQueueTest, CardReturnsOnItsNextDayWithoutASync) {
   ASSERT_TRUE(give(0, Rating::Hard, NOON));
   EXPECT_EQ(show(NOON + 2 * DAY), NO_CARD);
   EXPECT_EQ(show(NOON + 3 * DAY), 0u);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Good), 0);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -600);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Good, NOON + 3 * DAY), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again, NOON + 3 * DAY), -600);
   ASSERT_TRUE(give(0, Rating::Again, NOON + 3 * DAY));
   EXPECT_EQ(show(NOON + 3 * DAY + 600), 0u);
   ASSERT_TRUE(give(0, Rating::Good, NOON + 3 * DAY + 600));
@@ -272,8 +395,8 @@ TEST_F(StudyQueueTest, AStepIntoTheNextDayIsDueFromItsStart) {
   expectCounts(evening + 61, 0, 0, 0);
   const uint32_t morning = TestCardFile::DAY0 + DAY;
   EXPECT_EQ(show(morning), 0u);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Again), -60);  // still in its learning steps
-  EXPECT_EQ(queue.nextInterval(0, Rating::Hard), -static_cast<int32_t>(DAY));
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again, morning), -60);  // still in its learning steps
+  EXPECT_EQ(queue.nextInterval(0, Rating::Hard, morning), -static_cast<int32_t>(DAY));
   ASSERT_TRUE(give(0, Rating::Good, morning));
   EXPECT_EQ(show(morning + 9 * DAY), NO_CARD);
 }
@@ -412,7 +535,7 @@ TEST_F(StudyQueueTest, DeckWithoutStepsFinishesARepeat) {
   ASSERT_TRUE(give(0, Rating::Again, NOON));
   EXPECT_EQ(show(NOON), NO_CARD);
   ASSERT_EQ(show(NOON + DAY), 0u);
-  EXPECT_EQ(queue.nextInterval(0, Rating::Again), 0);
+  EXPECT_EQ(queue.nextInterval(0, Rating::Again, NOON + DAY), 0);
   ASSERT_TRUE(give(0, Rating::Again, NOON + DAY));
   EXPECT_EQ(show(NOON + 9 * DAY), NO_CARD);
 }

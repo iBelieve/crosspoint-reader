@@ -225,7 +225,7 @@ void FlashcardStudyActivity::showAnswer() {
   html += text.view();
   html += "</p>";
   if (!layOut(html)) return showProblem(tr(STR_FLASHCARDS_NOT_SHOWN));
-  page = answerPage(pages);
+  page = firstAnswerPage = answerPage(pages);
   problem = nullptr;
   side = Side::Answer;
   seen = false;
@@ -327,7 +327,9 @@ void FlashcardStudyActivity::loop() {
   // The side buttons, left and right. They turn the pages of a long text first.
   const bool sideLeft = mappedInput.wasReleased(Button::Up);
   const bool sideRight = mappedInput.wasReleased(Button::Down);
-  if ((sideRight && turnPage(1)) || (sideLeft && turnPage(-1))) return;
+  // Not back to the question from the answer, where it looks like the next card.
+  const bool mayGoBack = side != Side::Answer || page > firstAnswerPage;
+  if ((sideRight && turnPage(1)) || (sideLeft && mayGoBack && turnPage(-1))) return;
 
   if (side == Side::Answer) {
     if (sideLeft) return rate(Rating::Again);
@@ -380,9 +382,11 @@ void FlashcardStudyActivity::drawHoldHints() {
 void FlashcardStudyActivity::drawIntervals() {
   char intervals[flashcards::RATING_COUNT][16];
   const bool repeat = session.queue.isRepeat(card);
+  const uint32_t now = FlashcardSession::now();
   for (size_t i = 0; i < flashcards::RATING_COUNT; ++i) {
     if (repeat) {
-      formatInterval(session.queue.nextInterval(card, static_cast<Rating>(i + 1)), intervals[i], sizeof(intervals[i]));
+      formatInterval(session.queue.nextInterval(card, static_cast<Rating>(i + 1), now), intervals[i],
+                     sizeof(intervals[i]));
     } else {
       snprintf(intervals[i], sizeof(intervals[i]), "%.*s", static_cast<int>(sizeof(record.labels[i])),
                record.labels[i]);

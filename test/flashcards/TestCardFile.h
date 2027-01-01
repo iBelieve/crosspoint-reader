@@ -15,6 +15,7 @@ struct TestCardFile {
   flashcards::CardFileHeader header{};
   std::vector<flashcards::DeckRecord> decks;
   std::vector<flashcards::CardRecord> cards;
+  std::vector<flashcards::RepeatRecord> repeats;  // for each card, or none
   std::string text;
 
   TestCardFile() {
@@ -70,7 +71,9 @@ struct TestCardFile {
   fake::Bytes bytes() {
     header.deckCount = static_cast<uint16_t>(decks.size());
     header.cardCount = static_cast<uint32_t>(cards.size());
-    header.textBytes = static_cast<uint32_t>(text.size());
+    const size_t repeatBytes = repeats.size() * sizeof(flashcards::RepeatRecord);
+    header.repeatsOffset = repeats.empty() ? 0 : static_cast<uint32_t>(text.size());
+    header.textBytes = static_cast<uint32_t>(text.size() + repeatBytes);
     header.fileSize = flashcards::textStart(header) + header.textBytes;
     header.crc32 = 0;
     fake::Bytes out;
@@ -82,6 +85,7 @@ struct TestCardFile {
     add(decks.data(), decks.size() * sizeof(decks[0]));
     add(cards.data(), cards.size() * sizeof(cards[0]));
     add(text.data(), text.size());
+    add(repeats.data(), repeatBytes);
     header.crc32 = flashcards::crc32Update(0, out.data(), out.size());
     std::memcpy(out.data(), &header, sizeof(header));
     return out;

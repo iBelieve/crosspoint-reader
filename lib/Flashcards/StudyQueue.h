@@ -59,7 +59,7 @@ class StudyQueue {
 
   // What `rating` would do now: days if positive, seconds if negative, or 0
   // when only the service can tell.
-  int32_t nextInterval(uint32_t card, Rating rating) const;
+  int32_t nextInterval(uint32_t card, Rating rating, uint32_t now) const;
   // True once the card was answered here: its stored interval labels and hint
   // settings are out of date, and the whole hint should be shown.
   bool isRepeat(const uint32_t card) const { return card < cardCount && states[card].answered; }
@@ -70,6 +70,7 @@ class StudyQueue {
   struct CardState {
     int64_t cardId;
     int32_t next[RATING_COUNT];
+    RepeatRecord repeats;
     uint32_t dueAt;   // Learning
     uint32_t dueDay;  // Waiting
     uint16_t deck;
@@ -77,11 +78,15 @@ class StudyQueue {
     CardKind kind;
     Phase phase;
     uint8_t step;
-    bool inSteps;  // on `step` of the learning or relearning steps
+    uint8_t misses;  // times Again here, up to the last the card file knows
+    bool inSteps;    // on `step` of the learning or relearning steps
     bool relearning;
     bool answered;
     bool flagged;
     bool marked;
+    bool suspendedByAgain;
+    uint8_t buries;  // DeckFlags of the kinds it hid on answeredDay
+    uint32_t answeredDay;
   };
 
   struct DailyTally {
@@ -106,7 +111,7 @@ class StudyQueue {
   bool build(CardFile& cards, AnswerLog& answers, const Answer* takenBack);
   Survey survey(uint16_t deck, uint32_t now);
   bool readStates();
-  Outcome outcomeOf(const CardState& state, Rating rating) const;
+  Outcome outcomeOf(const CardState& state, Rating rating, uint32_t today) const;
   void apply(uint32_t card, const Answer& answer);
   void applyAction(uint32_t card, CardAction action, uint32_t now);
   void applyRating(CardState& state, Rating rating, uint32_t now);
@@ -117,6 +122,10 @@ class StudyQueue {
   bool withinLimits(const CardState& state, uint16_t root, const DailyTally* tally, uint32_t today) const;
   void addToTally(const CardState& state, DailyTally* tally) const;
 
+  // The card's kind as a DeckFlags bit, and which kinds of its note answering it hides.
+  static uint8_t buryKind(const CardState& state);
+  uint8_t buriedBy(const CardState& state) const;
+
   static bool isNew(const CardState& state) { return state.kind == CardKind::New && !state.answered; }
 
   CardFile* file = nullptr;
@@ -124,7 +133,9 @@ class StudyQueue {
   std::unique_ptr<CardState[]> states;
   std::unique_ptr<DailyTally[]> done;     // answered on tallyDay, per deck
   std::unique_ptr<DailyTally[]> scratch;  // for survey()
+  std::unique_ptr<uint8_t[]> buried;      // for survey(): DeckFlags of the hidden kinds, per note
   uint32_t cardCount = 0;
+  uint32_t noteCount = 0;
   uint32_t tallyDay = 0;
   uint32_t lastCard = NO_CARD;  // index of the card answered last
   Answer last;

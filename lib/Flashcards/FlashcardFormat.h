@@ -26,6 +26,7 @@ inline constexpr uint32_t SECONDS_PER_DAY = 86400;
 
 enum class Rating : uint8_t { Again = 1, Hard = 2, Good = 3, Easy = 4 };
 inline constexpr size_t RATING_COUNT = 4;
+inline constexpr size_t REPEAT_MISSES = 4;
 
 // What can be done with a card besides rating it. Burying lasts until the next
 // study day, suspending until it is taken back in Anki.
@@ -56,6 +57,15 @@ enum CardFlags : uint8_t {
   CARD_FLAGGED = 1 << 2,
   // The note has Anki's "marked" tag.
   CARD_MARKED = 1 << 3,
+  // Again makes it a leech, and Anki suspends it.
+  CARD_SUSPENDED_BY_AGAIN = 1 << 4,
+};
+
+// Which other cards of a note Anki hides for the day once one is answered.
+enum DeckFlags : uint16_t {
+  DECK_BURIES_NEW = 1 << 0,
+  DECK_BURIES_REVIEWS = 1 << 1,
+  DECK_BURIES_INTERDAY_LEARNING = 1 << 2,
 };
 
 #pragma pack(push, 1)
@@ -74,7 +84,9 @@ struct CardFileHeader {
   uint32_t textBytes;
   uint8_t dayCount;
   uint8_t flags;
-  uint8_t reserved[22];
+  uint8_t reserved[2];
+  uint32_t repeatsOffset;  // of the RepeatRecords in the text section, or 0 without them
+  uint8_t reserved2[16];
 };
 static_assert(sizeof(CardFileHeader) == 64);
 
@@ -88,7 +100,7 @@ struct DeckRecord {
   uint16_t reviewsFirstDay;
   uint8_t learnStepCount;
   uint8_t relearnStepCount;
-  uint16_t reserved;
+  uint16_t flags;
   uint32_t learnSteps[MAX_STEPS];  // seconds
   uint32_t relearnSteps[MAX_STEPS];
 };
@@ -112,6 +124,16 @@ struct CardRecord {
   char labels[RATING_COUNT][12];
 };
 static_assert(sizeof(CardRecord) == 96);
+
+// Days until a card returns once it leaves its steps, by how often it was
+// answered Again before (0 to 3 times). 0 if unknown.
+struct RepeatRecord {
+  struct {
+    uint16_t good;
+    uint16_t easy;
+  } days[REPEAT_MISSES];
+};
+static_assert(sizeof(RepeatRecord) == 16);
 
 struct AnswerLogHeader {
   char magic[4];
