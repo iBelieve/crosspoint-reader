@@ -1,80 +1,40 @@
 ## Testing and Debugging
 
-### Build Commands
+### Builds and local overrides
 
-Use the [existing environment](environment.md#build-in-an-existing-environment).
-Run the selected `pio run -e <environment>` target; `pio run` selects `default`.
-Host suites use `pio run -t unit-tests` or their existing CMake/CTest commands.
+`pio run` alone builds `default` (the C3), so pass `-e <environment>`. Use the
+installed tools and existing build caches; do not upgrade or re-pin tools
+unless something is missing or incompatible.
+[Getting started](../../docs/contributing/getting-started.md) covers first-time
+setup.
 
-### Compact build output
+Personal ports and debug options go in the ignored `platformio.local.ini`, never
+in `platformio.ini`. A `build_flags` value there replaces the environment's whole
+list, so keep `${base.build_flags}` and that environment's own flags.
+`git clean -fdX` deletes this file and the build caches.
 
-The main agent records full build output in a task-specific log, preserving the
-process exit status. Report target, outcome, and log path; read bounded error
-context on failure. Full compiler output stays in the log unless needed to
-diagnose an error.
+If an interrupted custom-core build leaves a duplicate `app_main`, use the
+cleanup described beside `[firmware_tuned]` in `platformio.ini`.
 
-For an active build, use waits of 10-30 seconds rather than repeated one-second
-polls. Inspect a short progress/error excerpt when needed and the final result
-on completion. Keep user updates within 60 seconds. A sandbox/cache-lock failure
-is an environment issue, not a completed firmware build.
+### Device checks and measurements
 
-### Code Quality
+The PR's device test plan covers the changed behavior, button remapping, and any
+caches affected. Changes to input, display, or layout cover all four
+orientations. For layout changes, have the owner back up progress first, and
+include TXT/Markdown books and resuming a partial build.
 
-Use `./bin/clang-format-fix` on every host (`-g` covers only unstaged edits), including formatter diagnostics;
-never invoke or probe raw `clang-format`. Run `pio check -e x4c` and
-`bin/clang-tidy-check` on every C/C++ change. The full required list is in
-[Verification is not optional](../../AGENTS.md#verification-is-not-optional);
-`.github/workflows/ci.yml` is the list of record for linters and test jobs.
-New warnings and findings are fixed, not left for later.
+Measure on `x4c`, and on each other release board that compiles the change, or
+give a labeled estimate. An `x4c` reading does not show that a change fits the
+C3 or OnePage. The target is more than 50 KB of free internal heap and no leaks
+across repeated use. Measure internal RAM, PSRAM, and largest blocks separately
+with `HalMemory`; free bytes alone do not prove that an allocation fits.
+`scripts/firmware_size_history.py --env x4c` compares build sizes.
 
-### Testing and Verification Workflow
+Use `python3 scripts/debugging_monitor.py` for serial logs, and `LOG_LEVEL=2`
+for debug output. Call `logSerial.flush()` when a crash may lose buffered
+output.
 
-[firmware-handoff](../skills/firmware-handoff/SKILL.md) owns the firmware review
-pass, final checks, and the PR test plan. The main agent owns tests, builds,
-and diagnostic code. Reviewers inspect source and recorded results only.
-
-Add or update host tests for every behavior change the host build can reach.
-While iterating, rerun the smallest meaningful checks for the changed contract;
-before marking a firmware or build PR ready, run the full verification list;
-documentation and host-only changes run the checks they can affect. Reuse green results until
-a change or failure invalidates them. Test-only, diagnostic,
-documentation, and host-only changes use relevant lighter checks unless they
-alter firmware output/build. Check ignored outputs before staging, using the
-[generated-file rules](generated-files-cache.md#files-generated-by-build-scripts).
-
-Device checks in the PR test plan cover changed behavior, relevant orientations/remapping,
-and resource/cache effects. Changed input, display, or layout paths cover all
-four orientations: portrait, inverted, landscape CW, and landscape CCW.
-Measure on `x4c`, and on each other release board that still compiles the
-change (including the C3 when it compiles the change), or give a labeled estimate for boards you cannot
-measure. An `x4c` reading alone does not show C3 or OnePage fit. Target: more than 50 KB free internal heap and no leaks;
-measure internal/PSRAM heaps and largest blocks separately across relevant repeated
-book, dictionary, font, or WiFi transitions. Free bytes alone do not prove an
-allocation will fit. For layout changes, back up progress and verify affected
-cache regeneration, including TXT/Markdown and partial-build resume when relevant.
-
-### Debugging Crashes
-
-Use serial traces to establish the failure path before changing resources.
-
-- Heap/OOM: measure `HalMemory` internal/PSRAM statistics and largest blocks
-  before/after the operation; account for peak coexistence, allocation failure,
-  and activity cleanup. See [resource rules](hardware-resources.md#the-resource-protocol).
-- Stack: inspect call chains and `uxTaskGetStackHighWaterMark()`; adjust stack
-  or buffer placement from evidence, not a copied task size.
-- Task lifetime: follow [activity cleanup](ui-activities.md#activity-lifecycle-and-memory-management)
-  and shutdown before destruction; inspect shared-state synchronization.
-- Cache corruption: reset only affected data after backup and check the
-  [format contract](generated-files-cache.md#cache-file-format-versioning).
-- Watchdog: inspect blocking I/O and loops against the configured timeout;
-  preserve task scheduling/yield behavior when changing the work.
-
-### CI/CD Pipeline Awareness
-
-Inspect current matrices under `.github/workflows/` before claiming board
-coverage. Preserve pinned core/packages and patches. Release/RC board-specific
-asset naming must agree with OTA discovery. Fix CI failures on your PR before
-calling it ready.
+### CI boards
 
 CI builds only `x4c` (X4 Classic) by default. To build every board, add the
 `all-boards` label to the PR; it stays in effect for later pushes. Do this for
@@ -87,16 +47,4 @@ before merging, wait for the labeled run's Test Status and check that the PR's
 firmware comment lists every board. cppcheck covers only `x4c` either way.
 Releases still build every board.
 
-### Serial Monitor Options
-
-Use `python3 scripts/debugging_monitor.py` for enhanced logs or
-`pio device monitor` / the IDE monitor. Device access and measurements remain
-within the authorized task.
-
-### Live Debugging Patterns
-
-Use `LOG_DBG` for measurements, `LOG_LEVEL=2` for debug logging, and
-`logSerial.flush()` when a crash may lose buffered output. Task stack diagnostics
-use `uxTaskGetStackHighWaterMark()`; heap diagnostics follow `HalMemory`, not
-a combined free-byte reading. The enhanced monitor plots PSRAM separately when
-those log values are supplied.
+Release and RC asset names must match what OTA discovery expects.

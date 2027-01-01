@@ -1,15 +1,5 @@
 ## Coding Standards
 
-### Naming Conventions
-
-Classes/files use PascalCase, methods/variables camelCase, constants
-UPPER_SNAKE_CASE. Private members have no prefix. Match surrounding code.
-File names match their class names.
-
-### Header Guards
-
-Use `#pragma once`.
-
 ### Comment Style
 
 Write code first. Comment only non-obvious constraints, mechanisms, ownership,
@@ -17,18 +7,6 @@ field meaning, or necessary exceptions. Use plain English and usually 1-2 lines;
 longer text must express a necessary contract. Describe current code for a future
 maintainer, not draft comparisons or investigation history. Read changed comments
 without the diff before handoff; remove narration and restatements.
-
-### Memory Safety and RAII
-
-Prefer `std::unique_ptr` and destructor cleanup. File lifetime follows the
-[HAL contract](architecture-hal.md#file-handle-lifetime); task/activity cleanup
-follows [lifecycle ownership](ui-activities.md#activity-lifecycle-and-memory-management).
-
-### Reuse existing interfaces
-
-Trace callers and existing helpers before adding interfaces or callbacks.
-Reuse `ButtonNavigator` / `UiAppHost` when appropriate; a new abstraction must
-own a real contract or hide a demonstrated implementation choice.
 
 ### ESP32-C3 Platform Pitfalls
 

@@ -40,17 +40,11 @@ owner will use on the device regularly.
 
 ## 4. Constraints that still apply
 
-The hardware is the same as upstream's, so the technical rules in
-[`.agents/rules/`](.agents/rules/) still apply in full:
+The technical rules in [`.agents/rules/`](.agents/rules/) still apply, including
+which boards a feature must
+[fit](.agents/rules/hardware-resources.md#resource-target) and its
+[flash cost](.agents/rules/hardware-resources.md#flash-size-unused-features-must-cost-nothing).
 
-* **Memory:** apps target the X4 Classic (`x4c`) and may use its PSRAM. A new
-  app must fit next to the reader core and must release its memory when it
-  exits. An app that does not fit a smaller board, such as the ESP32-C3
-  X3/X4, is left out of that board's build. See
-  [resource target](.agents/rules/hardware-resources.md#resource-target).
-* **Flash:** an optional feature must not grow builds, screens, or callers
-  that do not use it. See
-  [flash size](.agents/rules/hardware-resources.md#flash-size-unused-features-must-cost-nothing).
 * **Power:** by default, no background tasks or Wi-Fi that outlive the screen
   that needs them. An exception needs the owner's approval (see section 3).
 * **Data on the SD card:** decks, texts, and app state live on the SD card in
@@ -58,8 +52,10 @@ The hardware is the same as upstream's, so the technical rules in
   follow [cache versioning](.agents/rules/generated-files-cache.md#cache-file-format-versioning).
   User state that cannot be rebuilt (review history, progress, bookmarks) must
   be migrated when its format changes, never discarded.
-* **Testable logic:** app logic (scheduling, parsing, indexing, storage) lives
-  in `lib/` with host tests. The activity is a thin UI layer on top.
+* **Settings:** each one must be saved, migrated, translated, and tested. Add
+  one only when the owner needs the choice; otherwise pick a good default.
+* **Reuse first:** extend an existing screen, setting, or helper before adding
+  a new one.
 
 ## 5. Staying close to upstream
 
