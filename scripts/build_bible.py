@@ -142,8 +142,8 @@ span.roman { font-style: normal; }
 span.sc { font-variant: small-caps; }
 """
 
-# The reader's fonts have no half brackets, which mark text missing from some manuscripts.
-HALF_BRACKETS = str.maketrans("˻˼⸤⸥", "[][]")
+# Mark text missing from some manuscripts, as the omitted footnotes explain. Fonts lack them.
+HALF_BRACKETS = re.compile("[˻˼⸤⸥]")
 # Characters outside Latin letters and common punctuation, which a font may lack.
 UNDRAWABLE = re.compile("[^ -~\u00a0-\u017f\u2010-\u2026]")
 HEBREW = re.compile("[\u0590-\u05ff]")
@@ -243,7 +243,6 @@ def render_run(run, all_italic=False):
             parts.append(f'<span class="v"><sup>{item}</sup>&#160;</span>')
             continue
         text, style = item
-        text = text.translate(HALF_BRACKETS)
         if missing := UNDRAWABLE.search(text):
             raise ConvertError(f"the reader's fonts may lack U+{ord(missing[0]):04X} in {text!r}")
         text = escape(text)
@@ -420,6 +419,10 @@ def drop_notes(run):
     return [item if isinstance(item, int) else (item[0].replace(NOTE_GAP, ""), item[1]) for item in run]
 
 
+def drop_half_brackets(run):
+    return [item if isinstance(item, int) else (HALF_BRACKETS.sub("", item[0]), item[1]) for item in run]
+
+
 def split_division(run):
     """Split "BOOK I: PSALMS 1-41" into the two lines the BSB has: "BOOK I" and "Psalms 1–41"."""
     match = re.fullmatch(r"(BOOK [IV]+): PSALMS (\d+)[-–](\d+)", plain(run).strip())
@@ -459,7 +462,7 @@ def parse_usx(data, code, tidy=True):
             chapter.end_lines()
             continue
         run = usx_run(element, where, [])
-        run = tidy_run(run) if tidy else drop_notes(run)
+        run = tidy_run(run) if tidy else drop_half_brackets(drop_notes(run))
         if style == "qa":
             run = [item if isinstance(item, int) else (strip_hebrew(item[0]), item[1]) for item in run]
         if style in USX_LINES:

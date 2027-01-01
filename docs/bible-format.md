@@ -109,9 +109,9 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
   page in the other version, so the heading stays in view.
 
 Footnotes, cross references, parallel passages, book titles, and introductions are
-left out of every version. The EHV's half brackets, around text that some
-manuscripts lack, become square brackets, because the reader's fonts cannot draw
-them. The converter stops at any other character that a font may lack.
+left out of every version. So are the EHV's half brackets, around text that
+some manuscripts lack: its footnotes explain them, and the reader's fonts cannot
+draw them. The converter stops at any other character that a font may lack.
 
 ## Verse numbers
 

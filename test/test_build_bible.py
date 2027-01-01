@@ -273,7 +273,7 @@ class EhvTest(unittest.TestCase):
         self.assertEqual(self.html(body), f"<h3>Title</h3>\n<p>{v(1)}One, two.</p>")
 
     def test_characters_the_fonts_lack(self):
-        self.assertEqual(self.html(para("p", "˻One.˼ ⸤Two.⸥")), "<p>[One.] [Two.]</p>")
+        self.assertEqual(self.html(para("p", "˻One.˼ ⸤Two.⸥ ")), "<p>One. Two.</p>")
         with self.assertRaisesRegex(bb.ConvertError, "U\\+2E22"):
             self.html(para("p", "⸢One"))
 
