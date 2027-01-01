@@ -45,7 +45,9 @@ root.
 - **Merge method:** merge a sync PR with a merge commit, never a squash, so
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
-- **Before merging a sync:** the head contains the current `develop`, and CI is
+- **Before merging a sync:** check that the owner's agents opened the PR from
+  this repository, and that it merges only upstream's `develop` and the fixes
+  listed in the PR. The head contains the current `develop`, and CI is
   green with the `all-boards` label, with a passing build job for every board in
   the head's `all-boards` list. The PR's firmware comment leaves out boards that
   the sync adds. The review also covers the changes behind each submodule,

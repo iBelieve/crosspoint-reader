@@ -66,3 +66,14 @@ release it before restoration, and redraw afterward.
 USB Drive gives the host exclusive raw SD ownership. Stop filesystem users and
 pending navigation; follow `UsbDriveActivity` and `ActivityManager::loop()`.
 Exit through the required restart instead of re-enabling filesystem access early.
+
+### Service and plugin contracts
+
+Service policy and formats live in SD-card plugins; firmware provides generic
+endpoints. See [sd-plugins.md](../../docs/sd-plugins.md),
+[plugin-events.md](../../docs/plugin-events.md), and
+[webserver-endpoints.md](../../docs/webserver-endpoints.md). In web endpoints,
+normalize user paths with `FsHelpers::normalizeWebPath()` and escape filenames
+through existing helpers. Inspect
+`Epub` and the pinned SDK's `ContentProtection` before changing decrypt-on-read
+or key handling.

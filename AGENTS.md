@@ -8,7 +8,7 @@ Read the file for what you are changing. These cover contracts and traps that
 are slow to work out from the code:
 
 - [hardware-resources.md](.agents/rules/hardware-resources.md): memory limits, which boards a feature must fit, and keeping flash size down
-- [architecture-hal.md](.agents/rules/architecture-hal.md): build flags, SD card locking, file handles, the single framebuffer, USB mode
+- [architecture-hal.md](.agents/rules/architecture-hal.md): build flags, SD card locking, file handles, the single framebuffer, USB mode, web endpoints, plugins
 - [ui-activities.md](.agents/rules/ui-activities.md): shared UI hosts, orientation, button and touch ownership, activity lifecycle, tasks, fonts
 - [coding-standards.md](.agents/rules/coding-standards.md): comments, checked allocation, ESP32 pitfalls
 - [generated-files-cache.md](.agents/rules/generated-files-cache.md): generated files, translations, cache formats and versions
