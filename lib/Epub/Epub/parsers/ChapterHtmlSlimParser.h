@@ -66,7 +66,6 @@ class ChapterHtmlSlimParser {
   bool hideVerseNumbers = false;
   bool bibleLayout = false;
   bool poetryParagraph = false;
-  bool noFirstLineIndent = false;
   bool inHiddenVerse = false;
   bible::HiddenVerses hiddenVerses;
 #endif
