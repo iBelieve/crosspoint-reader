@@ -315,7 +315,7 @@ class EpubReaderActivity final : public ReaderActivity {
   void saveBible();
   void noteBibleMove(bool counted);
   void pauseForBibleScreen();
-  void releaseLayoutForBible();
+  void releaseLayoutForBible();  // the caller holds a RenderLock
   void openBiblePicker();
   void openBibleMenu();
   // True when the action was handled or deferred.

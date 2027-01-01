@@ -315,7 +315,6 @@ void EpubReaderActivity::pauseForBibleScreen() {
 }
 
 void EpubReaderActivity::releaseLayoutForBible() {
-  RenderLock lock;
   if (!section) return;
   rememberCurrentContentOffset();
   cachedSpineIndex = currentSpineIndex;
@@ -334,7 +333,10 @@ void EpubReaderActivity::openBiblePicker() {
     return;
   }
   pauseForBibleScreen();
-  releaseLayoutForBible();
+  {
+    RenderLock lock;
+    releaseLayoutForBible();
+  }
   startActivityForResult(std::move(picker), [this](const ActivityResult& result) {
     if (result.isCancelled) {
       if (std::holds_alternative<MenuResult>(result.data)) openReaderMenu();
@@ -373,8 +375,9 @@ void EpubReaderActivity::openBibleMenu() {
     if (SETTINGS.orientation != chosen.orientation) applyOrientation(chosen.orientation);
     const bool hide = !bibleStore::state().verseNumbers;
     if (hide != bibleState->hideVerses) {
-      releaseLayoutForBible();
+      // One lock, or a queued repaint could rebuild the chapter with the old setting.
       RenderLock lock;
+      releaseLayoutForBible();
       bibleState->hideVerses = hide;
     }
     if (!result.isCancelled) onReaderMenuConfirm(static_cast<Action>(chosen.action));
