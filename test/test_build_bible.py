@@ -258,11 +258,8 @@ class EhvTest(unittest.TestCase):
             return f'<char style="{style}">{text}</char>'
 
         body = para("p", f"the {char('nd', 'Lord')}’s {char('tl', 'word')} {char('qs', 'Pause')} 2{char('ord', 'nd')}")
-        body += para("p", f"of the {char('nd', 'Lord')}spoke")
         lord = '<span class="sc">Lord</span>'
-        self.assertEqual(
-            self.html(body), f"<p>the {lord}’s <i>word Pause</i> 2<sup>nd</sup></p>\n<p>of the {lord} spoke</p>"
-        )
+        self.assertEqual(self.html(body), f"<p>the {lord}’s <i>word Pause</i> 2<sup>nd</sup></p>")
         # A foreign word stands out in roman type where the text around it is italic.
         self.assertEqual(
             self.html(para("d", f"A {char('tl', 'word')} by"), "PSA"),

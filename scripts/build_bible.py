@@ -390,8 +390,6 @@ def usx_run(element, where, run, style=""):
         else:
             raise ConvertError(f"{where}: unknown USX element <{child.tag} style={name!r}>")
         if child.tail:
-            if name == "nd" and child.tail[0].isalpha():
-                run.append((" ", style))  # missing in the EHV's Numbers 35:1
             run.append((child.tail, style))
     return run
 
