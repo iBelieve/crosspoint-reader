@@ -106,7 +106,7 @@ try {
   await step('Enter', /SCREEN:.*Browse Files/, '2-settings');
   await press('ArrowUp');
   await sleep(500);
-  await step('Enter', /SCREEN:.*books/, '3-files');
+  await step('Enter', /SCREEN:.*Books/, '3-files');
   await step('Enter', /SCREEN:.*sample/, '4-books');
   await step('Enter', new RegExp(`SCREEN:.*${PAGE_ONE_WORD}`), '5-page1');
   // The on-screen keys: a right-click must not press a key (its context menu

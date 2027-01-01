@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sample_book import make_sample_epub
 
-BOOKS = ["books/sample.epub"]
+BOOKS = ["Books/sample.epub"]
 # Marks a folder this script made, so only such a folder is ever replaced.
 MARKER = ".crosspoint-sim-site"
 
@@ -56,7 +56,7 @@ def main():
     for dest, src in sources.items():
         shutil.copyfile(args.build / src, args.out / dest)
 
-    (args.out / "books").mkdir()
+    (args.out / "Books").mkdir()
     make_sample_epub(args.out / BOOKS[0])
     (args.out / "files.json").write_text(json.dumps(BOOKS) + "\n")
     (args.out / "_headers").write_text(HEADERS)
