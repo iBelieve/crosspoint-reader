@@ -125,9 +125,6 @@ VERSIONS = {
 # stylesheet, so heading tags can say what a heading is instead of how big it is.
 STYLESHEET = """\
 h1 { font-size: 1.5em; text-align: center; margin: 0 0 0.2em 0; }
-p.book-top { font-size: 1.2em; font-style: italic; text-align: center; margin: 0; }
-h1.book { margin: 0 0 0.5em 0; }
-p.intro { font-style: italic; margin: 0; }
 p.range { font-size: 1.2em; font-style: italic; text-align: center; margin: 0 0 0.7em 0; }
 h2 { font-size: 1.2em; text-align: center; margin: 0.25em 0 0.6em 0; }
 h2.psalm { margin: 0.25em 0 0.25em 0; }
@@ -161,9 +158,6 @@ class ConvertError(Exception):
 
 # kind -> (tag, class). The chapter heading, written by Chapter.html, is the h2.
 BLOCK_TAGS = {
-    "book": ("h1", "book"),  # the book's title, above its introduction
-    "book-top": ("p", "book-top"),  # "The Gospel According to"
-    "intro": ("p", "intro"),
     "division": ("h1", None),  # BOOK I of the Psalter
     "range": ("p", "range"),  # the Psalms in that book
     "section": ("h3", None),
@@ -183,8 +177,8 @@ BLOCK_TAGS = {
     "poetry": ("p", "poetry"),
     "psalm-title": ("p", "psalm-title"),
 }
-ITALIC_KINDS = {"book-top", "intro", "range", "note", "psalm-title"}
-BEFORE_CHAPTER = {"book", "book-top", "intro", "division", "range"}
+ITALIC_KINDS = {"range", "note", "psalm-title"}
+BEFORE_CHAPTER = {"division", "range"}
 STYLE_TAGS = {"i": "i", "r": 'span class="roman"', "c": 'span class="sc"', "s": "sup"}
 
 
@@ -318,8 +312,8 @@ def strip_hebrew(text):
 
 # --- BSB and EHV (USX) --------------------------------------------------------------
 
-USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "ide", "ie", "cl", "r"}
-USX_TITLES = {"mt1": "book", "mt2": "book-top", "ip": "intro"}
+# Includes the book titles (mt1, mt2) and introductions (ip, ie).
+USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "ide", "mt1", "mt2", "ip", "ie", "cl", "r"}
 USX_BLOCKS = {
     "p": "p",
     "m": "p",
@@ -438,9 +432,6 @@ def parse_usx(data, code, tidy=True):
     if root.tag != "usx" or book is None or book.get("code") != code:
         raise ConvertError(f"{code}: not a USX file for this book")
     chapters = []
-    front = []
-    # The title only heads an introduction; the first chapter's heading names the book.
-    introduced = root.find("para[@style='ip']") is not None
     for element in root:
         style = element.get("style")
         where = f"{code} {len(chapters)}"
@@ -451,19 +442,12 @@ def parse_usx(data, code, tidy=True):
                 if number(element.get("number"), f"{code} chapter") != len(chapters) + 1:
                     raise ConvertError(f"{code}: chapters out of order at {element.get('number')}")
                 chapters.append(Chapter())
-                for kind, run in front:
-                    chapters[-1].add(kind, run)
-                front = []
             continue
-        if element.tag != "para" or style not in {*USX_SKIPPED, *USX_TITLES, *USX_BLOCKS, *USX_LINES, "b"}:
+        if element.tag != "para" or style not in {*USX_SKIPPED, *USX_BLOCKS, *USX_LINES, "b"}:
             raise ConvertError(f"{where}: unknown USX element <{element.tag} style={style!r}>")
         if style in USX_SKIPPED:
             continue
-        if style in USX_TITLES and not chapters:
-            if introduced:
-                front.append((USX_TITLES[style], drop_notes(usx_run(element, where, []))))
-            continue
-        if not chapters or style in USX_TITLES:
+        if not chapters:
             raise ConvertError(f"{code}: <para style={style!r}> in the wrong place")
         chapter = chapters[-1]
         if style == "b":

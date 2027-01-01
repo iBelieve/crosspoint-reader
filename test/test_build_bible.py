@@ -275,16 +275,10 @@ class EhvTest(unittest.TestCase):
         body += para("p", f"{verse(1)}One{NOTE}, two.{cross}")
         self.assertEqual(self.html(body), f"<h3>Title</h3>\n<p>{v(1)}One, two.</p>")
 
-    def test_introduction(self):
-        title = para("mt2", "The Gospel According to") + para("mt1", "Mark")
-        intro = para("ip", 'Called <char style="bk">Mark</char>.') + '<para style="ie"/>'
-        self.assertEqual(
-            self.html(para("p", "Text."), "MRK", title + intro),
-            '<p class="book-top"><i>The Gospel According to</i></p>\n<h1 class="book">Mark</h1>\n'
-            '<p class="intro"><i>Called</i> <span class="roman">Mark</span><i>.</i></p>\n<h2 class="chapter">Heading 1</h2>\n<p>Text.</p>',
-        )
-        # Without an introduction, the chapter heading is enough.
-        self.assertEqual(self.html(para("p", "Text."), "MRK", title), "<p>Text.</p>")
+    def test_book_title_and_introduction_left_out(self):
+        front = para("mt2", "The Gospel According to") + para("mt1", "Mark")
+        front += para("ip", 'Called <char style="bk">Mark</char>.') + '<para style="ie"/>'
+        self.assertEqual(self.html(para("p", "Text."), "MRK", front), "<p>Text.</p>")
 
     def test_psalm(self):
         body = para("ms1", "BOOK I: PSALMS 1-41") + para("s1", "Title") + para("d", "By David.")

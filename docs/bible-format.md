@@ -82,10 +82,7 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 
 | Markup | Meaning | Look |
 | --- | --- | --- |
-| `<p class="book-top">` | Line above a book's title, such as `The Gospel According to` | 1.2 times, italic, centered |
-| `<h1 class="book">` | Title of a book that has an introduction | 1.5 times the text size, bold, centered |
 | `<h1>` | Division of the Psalter, such as `BOOK I` | 1.5 times the text size, bold, centered |
-| `<p class="intro">` | Introduction to a book | Text size, italic |
 | `<p class="range">` | Psalms in that division | 1.2 times, italic, centered |
 | `<h2 class="chapter">` | Chapter, such as `Psalm 119` | 1.2 times, bold, centered |
 | `<h3>` | Section, such as `The Creation` | Text size, bold, left |
@@ -96,8 +93,8 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
 | `<p class="center">` | Inscription, such as `TO AN UNKNOWN GOD.` | Text size, centered |
 
 - Every chapter has one `h2.chapter`, whose text matches its table of contents
-  entry. Only a book's title and introduction or a Psalter division comes before it. A Psalm whose heading follows
-  has `class="chapter psalm"`, which leaves little space between the two.
+  entry. Only a Psalter division comes before it. A Psalm whose heading follows has
+  `class="chapter psalm"`, which leaves little space between the two.
 - The firmware applies a Bible's stylesheet even with Embedded Style off, because
   the tags alone would give the wrong sizes.
 - In a Bible, `text-align` on a paragraph wins over the Paragraph Alignment
@@ -111,7 +108,8 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
   numbers. Switching versions from the first page of a chapter opens the first
   page in the other version, so the heading stays in view.
 
-Footnotes, cross references, and parallel passages are left out of every version.
+Footnotes, cross references, parallel passages, book titles, and introductions are
+left out of every version.
 
 ## Verse numbers
 
