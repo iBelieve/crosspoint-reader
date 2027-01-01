@@ -1814,8 +1814,13 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
 #endif
   bleturner::acknowledgeLinkNote();
   clearDeferredReposition();
+  bool morePages = section->isBuilding();
+#if CROSSPOINT_BIBLE
+  // The render lays out the rest of a half-built day.
+  morePages = morePages || (devotionalState && section->isPartial());
+#endif
   if (isForwardTurn) {
-    if (section->currentPage < section->pageCount - 1 || section->isBuilding()) {
+    if (section->currentPage < section->pageCount - 1 || morePages) {
       section->currentPage++;
       pendingTurnDirection = 1;
       lastPageTurnTime = millis();

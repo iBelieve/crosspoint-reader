@@ -165,14 +165,13 @@ void DevotionalCalendarActivity::move(const int delta) {
 void DevotionalCalendarActivity::moveMonth(const int delta) {
   {
     RenderLock lock;
-    const bool crosses = chosen.month == (delta < 0 ? 1 : 12);
-    const devotional::YearFile* file = crosses ? devotional::nextYear(state.files, year, delta) : nullptr;
+    const devotional::Day next = devotional::stepMonth(days(), year, chosen, delta);
+    const devotional::YearFile* file = next == chosen ? devotional::nextYear(state.files, year, delta) : nullptr;
+    chosen = next;
     if (file) {
       showYear(file->year);
       chosen.month = delta < 0 ? 12 : 1;
       if (days().spineOf(chosen) < 0) chosen = days().dayAt(delta < 0 ? INT_MAX : -1);
-    } else {
-      chosen = devotional::stepMonth(days(), year, chosen, delta);
     }
   }
   requestUpdate();

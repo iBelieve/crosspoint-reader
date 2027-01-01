@@ -241,7 +241,7 @@ bool EpubReaderActivity::openDevotionalYear(const int year, const devotional::Da
 bool EpubReaderActivity::turnDevotionalYear(const bool forward) {
   if (!section || devotionalState->days.empty()) return false;
   const bool atEnd = forward ? currentSpineIndex + 1 >= epub->getSpineItemsCount() && !section->isBuilding() &&
-                                   section->currentPage + 1 >= section->pageCount
+                                   !section->isPartial() && section->currentPage + 1 >= section->pageCount
                              : currentSpineIndex == 0 && section->currentPage == 0;
   if (!atEnd) return false;
   const devotional::YearFile* file =
@@ -258,8 +258,8 @@ bool EpubReaderActivity::turnDevotionalYear(const bool forward) {
 }
 
 bool EpubReaderActivity::skipDevotionalDay(const int amount) {
-  if (!section) return false;
   RenderLock lock;
+  if (!section) return false;
   const int target = devotional::skipDay(devotionalState->days, devotionalState->year, currentSpineIndex,
                                          section->currentPage == 0, amount);
   if (target < 0) {
