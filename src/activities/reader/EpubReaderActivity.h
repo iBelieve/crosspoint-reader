@@ -345,8 +345,6 @@ class EpubReaderActivity final : public ReaderActivity {
   bool skipDevotionalDay(int amount);
   bool turnDevotionalYear(bool forward);
   bool openDevotionalYear(int year, devotional::Day day, bool lastPage);
-  bool deferDevotionalAction(EpubReaderMenuActivity::MenuAction action);
-  bool runDeferredDevotionalAction();
   bool skipChapter(int amount);
 
 #endif

@@ -16,6 +16,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
+#include "components/AboveButtonText.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/DictHtmlPages.h"
@@ -354,14 +355,7 @@ void FlashcardStudyActivity::loop() {
 }
 
 void FlashcardStudyActivity::drawAboveButtons(const std::array<const char*, 4>& texts, const int font, const int lift) {
-  // Centers of the four button hints on a 480 px wide screen.
-  static constexpr int CENTERS[] = {86, 182, 298, 394};
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - metrics.verticalSpacing / 2 - lift -
-                renderer.getLineHeight(font);
-  for (size_t i = 0; i < texts.size(); ++i) {
-    renderer.drawText(font, CENTERS[i] - renderer.getTextWidth(font, texts[i]) / 2, y, texts[i]);
-  }
+  for (size_t i = 0; i < texts.size(); ++i) drawAboveButton(renderer, i, font, texts[i], lift);
 }
 
 void FlashcardStudyActivity::drawHoldHints() {

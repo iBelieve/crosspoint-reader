@@ -277,30 +277,7 @@ bool EpubReaderActivity::skipDevotionalDay(const int amount) {
   return true;
 }
 
-// The calendar frees the page layout, which most actions in the menu opened from it need.
-bool EpubReaderActivity::deferDevotionalAction(const EpubReaderMenuActivity::MenuAction action) {
-  if (!devotionalState || action == EpubReaderMenuActivity::MenuAction::GO_HOME || isAtEndOfBook()) return false;
-  RenderLock lock;
-  if (section) return false;
-  devotionalState->drawn = false;
-  devotionalState->deferredAction = static_cast<int>(action);
-  requestUpdate();
-  return true;
-}
-
-bool EpubReaderActivity::runDeferredDevotionalAction() {
-  if (devotionalState->deferredAction < 0 || !devotionalState->drawn) return false;
-  {
-    RenderLock lock;
-    if (!section) return false;
-  }
-  onReaderMenuConfirm(
-      static_cast<EpubReaderMenuActivity::MenuAction>(std::exchange(devotionalState->deferredAction, -1)));
-  return true;
-}
-
 void EpubReaderActivity::openDevotionalCalendar() {
-  devotionalState->deferredAction = -1;
   devotionalToday();  // the date may have changed since the book opened
   auto calendar = makeUniqueNoThrow<DevotionalCalendarActivity>(renderer, mappedInput, *devotionalState,
                                                                 devotionalState->days.dayAt(currentSpineIndex));
@@ -314,10 +291,7 @@ void EpubReaderActivity::openDevotionalCalendar() {
     releaseLayoutForBible();
   }
   startActivityForResult(std::move(calendar), [this](const ActivityResult& result) {
-    if (result.isCancelled) {
-      if (std::holds_alternative<MenuResult>(result.data)) openReaderMenu();
-      return;
-    }
+    if (result.isCancelled) return;
     const auto& chosen = std::get<DevotionalDayResult>(result.data);
     const devotional::Day day{chosen.month, chosen.day};
     if (chosen.year != devotionalState->year) {
@@ -329,7 +303,7 @@ void EpubReaderActivity::openDevotionalCalendar() {
     pendingPageJump.reset();
     pendingOffsetJump.reset();
     bookFinished = false;
-    currentSpineIndex = devotionalState->days.spineOf(day);
+    currentSpineIndex = devotionalState->days.spineFor(day);
     nextPageNumber = 0;
     section.reset();
     notePlaceMove(false);

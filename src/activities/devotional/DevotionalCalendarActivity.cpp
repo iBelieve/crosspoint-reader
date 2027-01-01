@@ -13,7 +13,9 @@
 
 #include "MappedInputManager.h"
 #include "activities/reader/ReaderUtils.h"
+#include "components/AboveButtonText.h"
 #include "components/UITheme.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 using Button = MappedInputManager::Button;
@@ -122,6 +124,11 @@ void DevotionalCalendarActivity::render(RenderLock&&) {
   renderUi();
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), "-1", "+1");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  if (hasToday() && !mappedInput.hasTouch() && renderer.getOrientation() == GfxRenderer::Orientation::Portrait) {
+    const auto roles = mappedInput.frontRolesInPhysicalOrder();
+    const size_t index = std::find(roles.begin(), roles.end(), Button::Confirm) - roles.begin();
+    if (index < roles.size()) drawAboveButton(renderer, index, TINY_FONT_ID, tr(STR_DEVOTIONAL_HOLD_TODAY));
+  }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
@@ -144,27 +151,27 @@ void DevotionalCalendarActivity::showYear(const int newYear) {
   if (year != state.year) otherDays = devotional::DayMap::everyDay(year);
 }
 
-void DevotionalCalendarActivity::cancel(const bool toMenu) {
-  ActivityResult result;
-  result.isCancelled = true;
-  if (toMenu) result.data = MenuResult{};
-  setResult(std::move(result));
+bool DevotionalCalendarActivity::hasToday() const { return devotional::findYear(state.files, state.today.year); }
+
+void DevotionalCalendarActivity::open(const devotional::Date& date) {
+  setResult(DevotionalDayResult{date.year, date.day.month, date.day.day});
   finish();
 }
 
 void DevotionalCalendarActivity::loop() {
-  if (mappedInput.wasLongPressed(Button::Confirm, ReaderUtils::BOOKMARK_HOLD_MS)) {
-    cancel(true);
+  if (hasToday() && mappedInput.wasLongPressed(Button::Confirm, ReaderUtils::BOOKMARK_HOLD_MS)) {
+    open(state.today);
     return;
   }
   if (mappedInput.wasReleased(Button::Back)) {
-    cancel(false);
+    ActivityResult result;
+    result.isCancelled = true;
+    setResult(std::move(result));
+    finish();
     return;
   }
   if (mappedInput.wasReleased(Button::Confirm)) {
-    if (days().spineOf(chosen) < 0) return;
-    setResult(DevotionalDayResult{year, chosen.month, chosen.day});
-    finish();
+    if (days().spineOf(chosen) >= 0) open({year, chosen});
     return;
   }
   // A remote's clicks keep their direction in every orientation.

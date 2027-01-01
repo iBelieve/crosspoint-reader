@@ -828,8 +828,8 @@ Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. 
 
 Each devotional EPUB covers one calendar year. Name it for its year, such as `2027.epub`, and copy it to the `/Devotionals` folder on the SD card. You can add next year's file ahead of time; the reader changes to it on January 1. **Daily Devotion** then appears on the Home screen and opens today's entry. The [devotional file format](docs/devotional-format.md) describes the EPUB, and includes a script that checks one. The devotional stays out of the Library and recent books, so your regular book keeps its place on Home. If the Library already lists it, choose **Refresh Library** once.
 
-- Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day.
-- Hold **Confirm** while reading or in the calendar to open the reader menu, whatever **Menu long press** is set to.
+- Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day, or hold it to open today.
+- Hold **Confirm** while reading to open the reader menu, whatever **Menu long press** is set to.
 - Hold a page button to go to the next or previous day, whatever the long-press setting is. Going back first returns to the start of the entry you are in. From the last day of a year it goes to the next year's file, if there is one, and back the same way. Turning pages and the calendar do the same.
 - The devotional's own styling always applies, even with **Embedded Style** off. Ordinary paragraphs follow your spacing, indentation and alignment settings, unless the devotional aligns them itself. Psalms and poetry keep their lines and indents, as in the Bible.
 - The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry. A new day starts at 4 AM.

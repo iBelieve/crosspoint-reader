@@ -7,8 +7,7 @@
 #include "components/UiAppHost.h"
 #include "util/ButtonNavigator.h"
 
-// One month at a time, across the years on the card. Returns a DevotionalDayResult for the chosen day, or a cancelled
-// result that carries a MenuResult when the menu was asked for.
+// One month at a time, across the years on the card. Returns a DevotionalDayResult for the chosen day.
 class DevotionalCalendarActivity final : public Activity, private UiAppHost {
  public:
   // `state` must outlive the calendar, and its map must not be empty.
@@ -26,7 +25,8 @@ class DevotionalCalendarActivity final : public Activity, private UiAppHost {
   void move(int delta);
   void showYear(int newYear);
   const devotional::DayMap& days() const { return year == state.year ? state.days : otherDays; }
-  void cancel(bool toMenu);
+  bool hasToday() const;
+  void open(const devotional::Date& date);
 
   const DevotionalReaderState& state;
   int year;

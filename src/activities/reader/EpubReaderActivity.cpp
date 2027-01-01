@@ -851,7 +851,6 @@ void EpubReaderActivity::loop() {
   if (devotionalState) {
     noteDevotionalShown();
     saveFirstDevotionalMove();
-    if (runDeferredDevotionalAction()) return;
   }
 
 #endif
@@ -1495,7 +1494,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     openDevotionalCalendar();
     return;
   }
-  if (deferDevotionalAction(action)) return;
 #endif
   switch (action) {
     case EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER: {
@@ -1968,10 +1966,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   ReaderActivity::render(std::move(lock));
 #if CROSSPOINT_BIBLE
   if (bibleState) noteBibleDrawn();
-  if (devotionalState) {
-    devotionalState->drawn = true;
-    devotionalState->moveDrawn = true;
-  }
+  if (devotionalState) devotionalState->moveDrawn = true;
 #endif
 }
 

@@ -21,7 +21,4 @@ struct DevotionalReaderState {
   // The first move is saved once its page shows, so a crash or an empty battery cannot hide it from sync.
   bool firstMoveSaved = false;
   std::atomic<bool> moveDrawn{false};
-  // A menu action waiting for the page to be drawn again.
-  int deferredAction = -1;
-  std::atomic<bool> drawn{false};
 };

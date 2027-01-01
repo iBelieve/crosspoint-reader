@@ -89,7 +89,9 @@ def case_calendar(program, out):
     try:
         script = go_home(open_other_day(open_from_home(entry())))
         script.key("ENTER").screen(entry())  # from Home it is today again
-        script.key("ENTER", hold=700).screen("Calendar")
+        # Holding Open in the calendar goes to today.
+        open_other_day(script)
+        script.key("ENTER").screen("Hold: Today").key("ENTER", hold=700).screen(entry())
         script.key("ENTER").screen("Sun.*Sat").key("BACK").screen(entry())
         card.run(go_home(script))
     finally:
@@ -97,11 +99,9 @@ def case_calendar(program, out):
 
 
 def case_menu(program, out):
-    # The calendar frees the page layout; a bookmark added from the menu behind it needs the page.
     card = new_card(program, out, "menu")
     try:
-        script = open_from_home(entry()).key("ENTER").screen("Sun.*Sat")
-        script.key("ENTER", hold=700).screen("Calendar")
+        script = open_from_home(entry()).key("ENTER", hold=700).screen("Calendar")
         for _ in range(MENU_BOOKMARK):
             script.key("DOWN")
         script.key("ENTER").screen("Bookmark Added")
@@ -155,6 +155,8 @@ def case_years(program, out):
         # The calendar shows the next year, and opens a day in it.
         script.key("ENTER").screen(f"{this}.*Sun.*Sat").key("RIGHT").screen(f"January.*{following}")
         script.key("RIGHT").idle(500).key("ENTER").screen(f"0102.*of.*{following}")
+        script.key("ENTER").screen(f"January.*{following}").key("ENTER", hold=700).screen(here)
+        script.key("RIGHT", hold=1000).screen(f"0101.*of.*{following}")
         card.run(go_home(script))
         check(card.load("devotional.json")["year"] == now.year + 1, "the last year read was not saved")
         # Home goes back to this year.
