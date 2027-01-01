@@ -1,0 +1,115 @@
+#include "PlanProgress.h"
+
+#include <algorithm>
+
+namespace readingplan {
+
+namespace {
+constexpr int VERSION = 1;
+
+uint8_t allPassages(const Reading& reading) { return static_cast<uint8_t>((1u << reading.passageCount) - 1); }
+
+bool readKey(JsonVariantConst item, Key& key) {
+  const int week = item[0] | 0;
+  const int day = item[1] | 0;
+  if (week < 1 || week > MAX_WEEKS || day < 1 || day > DAYS_PER_WEEK) return false;
+  key = {static_cast<uint8_t>(week), static_cast<uint8_t>(day)};
+  return true;
+}
+}  // namespace
+
+const Progress::Entry* Progress::find(const Key key) const {
+  const auto at = std::lower_bound(entries.begin(), entries.end(), key,
+                                   [](const Entry& entry, const Key wanted) { return entry.key < wanted; });
+  return at != entries.end() && at->key == key ? &*at : nullptr;
+}
+
+Progress::Entry& Progress::at(const Key key) {
+  const auto place = std::lower_bound(entries.begin(), entries.end(), key,
+                                      [](const Entry& entry, const Key wanted) { return entry.key < wanted; });
+  if (place != entries.end() && place->key == key) return *place;
+  Entry entry;
+  entry.key = key;
+  return *entries.insert(place, entry);
+}
+
+bool Progress::isDone(const Key key) const {
+  const Entry* entry = find(key);
+  return entry && entry->done;
+}
+
+bool Progress::isPassageRead(const Reading& reading, const int passage) const {
+  const Entry* entry = find(reading.key);
+  return entry && (entry->done || (entry->passages >> passage & 1) != 0);
+}
+
+bool Progress::finishPassage(const Reading& reading, const int passage) {
+  if (passage < 0 || passage >= reading.passageCount || isDone(reading.key)) return false;
+  Entry& entry = at(reading.key);
+  const uint8_t before = entry.passages;
+  entry.passages = static_cast<uint8_t>(before | 1u << passage);
+  const uint8_t all = allPassages(reading);
+  // Also true when the plan has since dropped the passages that were unread.
+  if ((entry.passages & all) == all) {
+    entry.done = true;
+    entry.passages = 0;
+    return true;
+  }
+  return entry.passages != before;
+}
+
+void Progress::setDone(const Key key, const bool done) {
+  Entry& entry = at(key);
+  entry.done = done;
+  entry.passages = 0;
+}
+
+int Progress::nextPassage(const Reading& reading) const {
+  for (int i = 0; i < reading.passageCount; ++i) {
+    if (!isPassageRead(reading, i)) return i;
+  }
+  return 0;
+}
+
+int Progress::firstUnread(const Plan& plan) const {
+  for (int i = 0; i < plan.count(); ++i) {
+    if (!isDone(plan.reading(i).key)) return i;
+  }
+  return -1;
+}
+
+int Progress::countDone(const Plan& plan) const {
+  int count = 0;
+  for (int i = 0; i < plan.count(); ++i) count += isDone(plan.reading(i).key) ? 1 : 0;
+  return count;
+}
+
+void Progress::write(JsonDocument& doc) const {
+  doc["version"] = VERSION;
+  const JsonArray done = doc["done"].to<JsonArray>();
+  const JsonArray started = doc["started"].to<JsonArray>();
+  for (const Entry& entry : entries) {
+    if (!entry.done && entry.passages == 0) continue;
+    const JsonArray item = (entry.done ? done : started).add<JsonArray>();
+    item.add(entry.key.week);
+    item.add(entry.key.day);
+    if (!entry.done) item.add(entry.passages);
+  }
+}
+
+bool Progress::read(JsonVariantConst doc) {
+  entries.clear();
+  if (!doc["version"].is<int>() || doc["version"].as<int>() != VERSION) return false;
+  Key key;
+  for (JsonVariantConst item : doc["started"].as<JsonArrayConst>()) {
+    const int passages = item[2] | 0;
+    if (!readKey(item, key) || passages <= 0 || passages >= 1 << MAX_PASSAGES) continue;
+    at(key).passages = static_cast<uint8_t>(passages);
+  }
+  for (JsonVariantConst item : doc["done"].as<JsonArrayConst>()) {
+    if (readKey(item, key)) setDone(key, true);
+  }
+  return true;
+}
+
+}  // namespace readingplan

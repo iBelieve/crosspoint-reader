@@ -1,0 +1,66 @@
+# Reading plan format
+
+The daily Bible reading on the X4 Classic follows a plan stored in a text file.
+The file names passages only; the text comes from a Bible in `/Bibles` (see
+[bible-format.md](bible-format.md)). The parser is in
+`lib/ReadingPlan/ReadingPlan.cpp`.
+
+## Plan file
+
+The file is UTF-8 text of at most 65,536 bytes. Each line has at most 256 bytes
+and is a record whose fields are separated by one tab:
+
+```
+crosspoint-plan	1
+id	sample
+title	Sample Plan
+part	The Beginning
+reading	1	1	12	GEN 1:1-2:3	LUK 1:1-38
+reading	1	2	14	GEN 2:4-3:24	PSA 8	LUK 1:39-80
+```
+
+| Record | Fields | Meaning |
+|---|---|---|
+| `crosspoint-plan` | `1` | Format version. Must be the first line. |
+| `id` | id | Names the progress file. 1 to 12 characters from `a-z`, `0-9`, and `-`. Required once. |
+| `title` | title | Name of the plan, at most 64 bytes. Required once. |
+| `part` | name | Optional. Names the stretch of history that starts with the next reading, at most 64 bytes. At most 64 per plan. |
+| `reading` | week, day, minutes, passages | One reading, with one to four passages in reading order. |
+
+- Weeks run from 1 to 104, and days from 1 to 5. Readings are in ascending order,
+  and no two share a week and day. A week may have fewer than five.
+- The week and day are the permanent name of a reading in the saved progress.
+  The passages of a reading may change later. Giving a week and day to a
+  different reading needs a new `id`.
+- `minutes` is the estimated reading time, a whole number from 1 to 240.
+
+Lines end with LF or CRLF, and empty lines after the first line are skipped. Any other line
+makes the firmware reject the file. A change to these rules needs a new format
+version.
+
+## Passages
+
+A passage is one unbroken range in one book, named by its USFM code:
+
+| Form | Meaning |
+|---|---|
+| `GEN 1` | A chapter |
+| `GEN 1-3` | Several chapters |
+| `JHN 3:16` | One verse |
+| `PSA 119:1-88` | Verses in one chapter |
+| `GEN 1:1-2:3` | Verses across chapters |
+
+Write two separate ranges as two passages. Verses go up to 200 and cannot be split, as in `4a`.
+
+## Saved progress
+
+Each plan has its own file, `/.crosspoint/plan-<id>.json`:
+
+```json
+{"version":1,"done":[[1,1],[1,2]],"started":[[1,3,1]]}
+```
+
+`done` lists the week and day of each finished reading. `started` lists readings
+with some passages read, and a number whose bits say which: 1 for the first
+passage, 2 for the second, 4 for the third, 8 for the fourth. Readings that the plan no longer has
+are kept. Later firmware must keep reading version 1.
