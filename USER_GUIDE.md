@@ -238,7 +238,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Contrast" - The image will be displayed as a black & white image without grayscale conversion
   - "Inverted" - The image will be inverted as in white & black and will be displayed without grayscale conversion
 
-- **Progress on Sleep Cover**: Show how much of the book you have read in a strip along the bottom of the cover on the sleep screen. On by default. Not available on the Metalio E-Ink 4 Plus.
+- **Progress on Sleep Cover**: Show how much of the book you have read as a percentage on a ribbon across the top right corner of the cover on the sleep screen. On by default. Not available on the Metalio E-Ink 4 Plus.
 
 - **Quick Resume on Auto-Sleep**: Whether to enable the "Quick Resume" sleep screen when the device goes to sleep due to inactivity (Display > Time to Auto-Sleep). This is useful for quickly resuming reading without waiting for the device to fully wake up and load the book. This overwrites the Sleep Screen Cover Mode when enabled.
 
@@ -627,7 +627,7 @@ When using **Custom**, **Cover**, **Cover + Custom** or **Cover + Transparent**,
 
 - **Sleep Screen Cover Mode**: **Fit** (scale to fit, white borders) or **Crop** (scale and crop to fill the screen).
 - **Sleep Screen Cover Filter**: **None** (grayscale), **Contrast** (black & white), or **Inverted** (inverted black & white).
-- **Progress on Sleep Cover**: **On** (default) shows the percentage read and a progress bar in a strip along the bottom of a book cover. Custom images and Bibles never show it.
+- **Progress on Sleep Cover**: **On** (default) shows the percentage read on a ribbon across the top right corner of a book cover. Custom images and Bibles never show it.
 
 #### Custom images
 
