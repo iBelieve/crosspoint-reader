@@ -407,6 +407,43 @@ TEST_F(BibleVerseParser, JustifiedLinesKeepTheSameGapAfterEveryVerseNumber) {
   EXPECT_LE(*fixed.begin(), 4);
 }
 
+TEST_F(BibleVerseParser, InsetParagraphsAndListsKeepTheirMargin) {
+  loadCss("p.inset { margin: 0 0 0 1.5em; } span.sc { font-variant: small-caps; }");
+  const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
+  write("<p>flush</p><p class=\"inset\">start " + line + "</p><p class=\"inset list\">call<br/>&#160;&#160;&#160;" +
+        line + " <span class=\"sc\">Lord</span></p>");
+  bibleLayout = true;
+  const Layout out = layout(false);
+  const int inset = out.find("start").x;
+  EXPECT_GT(inset, out.find("flush").x);
+  EXPECT_EQ(out.find("call").x, inset);
+  std::map<int, int> lineStarts;
+  for (const auto& w : out.words) {
+    const auto [it, added] = lineStarts.emplace(w.y, w.x);
+    if (!added) it->second = std::min(it->second, w.x);
+  }
+  // The inset paragraph wraps at its margin, the list line at its own indent.
+  const int answer = out.words.back().x;
+  ASSERT_GT(answer, inset);
+  int insetLines = 0;
+  int answerLines = 0;
+  int answerStart = 0;
+  for (const auto& [y, x] : lineStarts) {
+    if (y <= out.find("flush").y) continue;
+    if (y <= out.find("call").y) {
+      EXPECT_EQ(x, inset) << y;
+      ++insetLines;
+    } else {
+      if (answerLines++ == 0) answerStart = x;
+      EXPECT_EQ(x, answerStart) << y;
+    }
+  }
+  EXPECT_GT(insetLines, 2);
+  EXPECT_GT(answerLines, 1);
+  EXPECT_GT(answerStart, inset);
+  EXPECT_NE(out.find("Lord").style & EpdFontFamily::SMALL_CAPS, 0);
+}
+
 TEST_F(BibleVerseParser, WrappedPoetryIndentSurvivesAPageBreak) {
   std::string body = "<p class=\"poetry\">&#160;&#160;&#160;";
   for (int i = 0; i < 40; ++i) body += "word ";

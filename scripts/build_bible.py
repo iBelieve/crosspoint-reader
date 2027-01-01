@@ -3,11 +3,14 @@
 
     python3 scripts/build_bible.py                  # bsb.epub
     python3 scripts/build_bible.py --version kjv    # kjv.epub
+    python3 scripts/build_bible.py --version ehv --source <USX folder or zip>
 
   bsb  Berean Standard Bible, from the official USX download.
   kjv  King James Version: eBible.org's eng-kjv text (66 books) with the
        paragraph, stanza and poetry line breaks of the 1873 Cambridge
        Paragraph Bible (engkjvcpb).
+  ehv  Evangelical Heritage Version, from local USX files. It is copyrighted:
+       keep its text and its EPUB out of this public repository.
 
 Sources are downloaded unless local zip files are given. The output has one
 XHTML file per chapter, an index at META-INF/crosspoint-bible.txt, and the
@@ -78,7 +81,6 @@ BOOKS = [
     for code, name in (entry.split(" ", 1) for entry in entries.split("|"))
 ]
 
-# A later EHV build uses the EPUB title "EHV Bible" and the creator "Evangelical Heritage Version".
 VERSIONS = {
     "bsb": {
         "id": "BSB",
@@ -106,6 +108,17 @@ VERSIONS = {
         "breaks_url": "https://ebible.org/Scriptures/engkjvcpb_usfm.zip",
         "verses": 31102,
     },
+    "ehv": {
+        "id": "EHV",
+        "title": "Evangelical Heritage Version",
+        "book_title": "EHV Bible",
+        "creator": "Evangelical Heritage Version",
+        "published": "2019",
+        "notice": "The Holy Bible, Evangelical Heritage Version ®, EHV ®, © 2017 Wartburg Project, Inc. "
+        "All rights reserved.",
+        "names": {"SNG": "Song of Songs"},
+        "verses": 31096,
+    },
 }
 
 # Sizes and styles follow the BSB's own PDF. The Bible reader always applies this
@@ -122,8 +135,17 @@ h4.letter { font-style: normal; font-weight: bold; text-align: center; margin: 0
 p.psalm-title { font-style: italic; text-align: center; margin: 0; }
 p.note { font-style: italic; text-align: center; margin: 0; }
 p.center { text-align: center; margin: 0; }
+p.inset { margin: 0 0 0 1.5em; }
+p.inset2 { margin: 0 0 0 3em; }
+p.inset3 { margin: 0 0 0 4.5em; }
+span.roman { font-style: normal; }
+span.sc { font-variant: small-caps; }
 """
 
+# Mark text missing from some manuscripts, as the omitted footnotes explain. Fonts lack them.
+HALF_BRACKETS = re.compile("[˻˼⸤⸥]")
+# Characters outside Latin letters and common punctuation, which a font may lack.
+UNDRAWABLE = re.compile("[^ -~\u00a0-\u017f\u2010-\u2026]")
 HEBREW = re.compile("[\u0590-\u05ff]")
 
 
@@ -132,9 +154,11 @@ class ConvertError(Exception):
 
 
 # --- Output model -----------------------------------------------------------
-# A run is a list of items: an int is a verse number, (text, italic) is text.
+# A run is a list of items: an int is a verse number, (text, style) is text.
+# A style is a string of letters: "i" italic, "c" small caps, "s" superscript,
+# "r" roman, "t" a title or foreign word, italic in roman text and roman in italic text.
 # A block is (kind, lines), where kind is a key of BLOCK_TAGS and each line is
-# (indented, run).
+# (indent level, run).
 
 # kind -> (tag, class). The chapter heading, written by Chapter.html, is the h2.
 BLOCK_TAGS = {
@@ -145,7 +169,12 @@ BLOCK_TAGS = {
     "subsection": ("h4", None),
     "letter": ("h4", "letter"),  # Psalm 119
     "p": ("p", None),
-    "list": ("p", None),
+    "inset": ("p", "inset"),
+    "inset2": ("p", "inset2"),
+    "inset3": ("p", "inset3"),
+    # The firmware wraps these lines at their own indent, as it does poetry.
+    "list": ("p", "list"),
+    "inset-list": ("p", "inset list"),
     "center": ("p", "center"),
     "note": ("p", "note"),
     # The firmware finds poetry by this exact markup.
@@ -153,6 +182,8 @@ BLOCK_TAGS = {
     "psalm-title": ("p", "psalm-title"),
 }
 ITALIC_KINDS = {"range", "note", "psalm-title"}
+BEFORE_CHAPTER = {"division", "range"}
+STYLE_TAGS = {"i": "i", "r": 'span class="roman"', "c": 'span class="sc"', "s": "sup"}
 
 
 def plain(run):
@@ -166,11 +197,11 @@ def normalize(run):
     for item in run:
         if isinstance(item, int):
             if out:
-                out.append((" ", False))
+                out.append((" ", ""))
             out.append(item)
             space = False
             continue
-        text, italic = item
+        text, style = item
         text = re.sub(r"\s+", " ", text)
         if not text:
             continue
@@ -183,31 +214,42 @@ def normalize(run):
         text = text.rstrip(" ")
         previous = out[-1] if out else None
         if space and previous is not None and not isinstance(previous, int):
-            if previous[1] == italic:
-                out[-1] = (previous[0] + " " + text, italic)
+            if previous[1] == style:
+                out[-1] = (previous[0] + " " + text, style)
                 space = trailing
                 continue
-            out.append((" ", False))
-        if out and not isinstance(out[-1], int) and out[-1][1] == italic:
-            out[-1] = (out[-1][0] + text, italic)
+            out.append((" ", ""))
+        if out and not isinstance(out[-1], int) and out[-1][1] == style:
+            out[-1] = (out[-1][0] + text, style)
         else:
-            out.append((text, italic))
+            out.append((text, style))
         space = trailing
     return out
 
 
+def resolve_style(style, all_italic):
+    """Turn "t" into italic or roman, so that it differs from the text around it."""
+    italic = "i" in style or all_italic
+    slants = ("i", "r") if "t" in style else ("", "i")
+    return "".join(c for c in "cs" if c in style) + slants[italic]
+
+
 def render_run(run, all_italic=False):
     parts = []
-    if all_italic:
-        run = [item if isinstance(item, int) else (item[0], True) for item in run]
+    run = [item if isinstance(item, int) else (item[0], resolve_style(item[1], all_italic)) for item in run]
     for item in normalize(run):
         if isinstance(item, int):
             # The firmware finds and hides verse numbers by this exact markup.
             parts.append(f'<span class="v"><sup>{item}</sup>&#160;</span>')
-        else:
-            text, italic = item
-            text = escape(text)
-            parts.append(f"<i>{text}</i>" if italic else text)
+            continue
+        text, style = item
+        if missing := UNDRAWABLE.search(text):
+            raise ConvertError(f"the reader's fonts may lack U+{ord(missing[0]):04X} in {text!r}")
+        text = escape(text)
+        for key in style if text.strip() else "":
+            tag = STYLE_TAGS[key]
+            text = f"<{tag}>{text}</{tag.split()[0]}>"
+        parts.append(text)
     return "".join(parts)
 
 
@@ -219,19 +261,24 @@ class Chapter:
     def add(self, kind, run):
         self.open_lines = False
         if normalize(run):
-            self.blocks.append((kind, [(False, list(run))]))
+            self.blocks.append((kind, [(0, list(run))]))
 
-    def add_line(self, run, indented=False, kind="poetry"):
-        """Append a poetry or list line to the open run of lines."""
+    def add_line(self, run, indent=0, kind="poetry"):
+        """Append a poetry, list or centered line to the open run of lines."""
         if not normalize(run):
             return
-        if not self.open_lines:
-            self.blocks.append((kind, []))
-            self.open_lines = True
-        elif kind == "list":
+        open_kind = self.blocks[-1][0] if self.open_lines else None
+        if open_kind in ("inset", "inset-list") and indent and kind != "center":
+            # A line indented under an inset paragraph, as the answers in Deuteronomy 27.
+            self.blocks[-1] = ("inset-list", self.blocks[-1][1])
+        elif open_kind in ("poetry", "list") and kind != "center":
             # The BSB mixes a few poetry-styled lines into lists; keep the list whole.
-            self.blocks[-1] = ("list", self.blocks[-1][1])
-        self.blocks[-1][1].append((indented, list(run)))
+            if kind == "list":
+                self.blocks[-1] = ("list", self.blocks[-1][1])
+        elif open_kind != kind:
+            self.blocks.append((kind, []))
+        self.open_lines = True
+        self.blocks[-1][1].append((indent, list(run)))
 
     def end_lines(self):
         self.open_lines = False
@@ -244,18 +291,16 @@ class Chapter:
 
     def html(self, heading=None):
         # A Psalm's number and title read as one heading, with little space between them.
-        titled = next((kind for kind, _ in self.blocks if kind not in ("division", "range")), None) == "psalm-section"
+        titled = next((kind for kind, _ in self.blocks if kind not in BEFORE_CHAPTER), None) == "psalm-section"
         name = "chapter psalm" if titled else "chapter"
         chapter = f'<h2 class="{name}">{escape(heading)}</h2>' if heading else None
         out = []
         for kind, lines in self.blocks:
             tag, name = BLOCK_TAGS[kind]
-            if chapter and kind not in ("division", "range"):
+            if chapter and kind not in BEFORE_CHAPTER:
                 out.append(chapter)
                 chapter = None
-            body = "<br/>\n".join(
-                (INDENT if indented else "") + render_run(run, kind in ITALIC_KINDS) for indented, run in lines
-            )
+            body = "<br/>\n".join(INDENT * indent + render_run(run, kind in ITALIC_KINDS) for indent, run in lines)
             start = f'{tag} class="{name}"' if name else tag
             out.append(f"<{start}>{body}</{tag}>")
         return "\n".join(out)
@@ -271,21 +316,54 @@ def strip_hebrew(text):
     return HEBREW.sub("", text)
 
 
-# --- BSB (USX) --------------------------------------------------------------
+# --- BSB and EHV (USX) --------------------------------------------------------------
 
-USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "mt1", "r"}
+# Includes the book titles (mt1, mt2) and introductions (ip, ie).
+USX_SKIPPED = {"h", "toc1", "toc2", "toc3", "ide", "mt1", "mt2", "ip", "ie", "cl", "r"}
 USX_BLOCKS = {
     "p": "p",
+    "m": "p",
+    "nb": "p",
     "lf": "p",
+    "pi": "inset",
+    "mi": "inset",
+    "pi2": "inset2",
+    "pi3": "inset3",
     "pc": "center",
     "d": "note",
     "ms": "division",
+    "ms1": "division",
     "s1": "section",
     "s2": "subsection",
+    "sp": "subsection",
     "qa": "letter",
 }
-USX_LINES = {"q1": False, "q2": True, "qr": True, "li1": False, "li2": True}
-USX_CHARS = {"add", "wj"}
+# style -> (indent level, kind)
+USX_LINES = {
+    "q": (0, "poetry"),
+    "q1": (0, "poetry"),
+    "q2": (1, "poetry"),
+    "q3": (2, "poetry"),
+    "qr": (1, "poetry"),
+    "qc": (0, "center"),
+    "li": (0, "list"),
+    "li1": (0, "list"),
+    "li2": (1, "list"),
+    "li3": (2, "list"),
+}
+# style -> letters of the output model's style
+USX_CHARS = {
+    "add": "",  # the BSB does not set off added words
+    "wj": "",
+    "nd": "c",
+    "sc": "c",
+    "tl": "t",
+    "bk": "t",
+    "em": "t",
+    "it": "i",
+    "qs": "i",
+    "ord": "s",
+}
 NOTE_GAP = "\x00"  # marks where a footnote was dropped
 
 
@@ -301,26 +379,59 @@ def tidy_bsb(text):
     return re.sub(r"([“‘(]) ", r"\1", text)
 
 
-def usx_run(element, where, run):
+def usx_run(element, where, run, style=""):
     if element.text:
-        run.append((element.text, False))
+        run.append((element.text, style))
     for child in element:
-        style = child.get("style")
+        name = child.get("style")
         if child.tag == "verse":
             if child.get("number") is not None:
                 run.append(number(child.get("number"), f"{where} verse"))
-        elif child.tag == "note" and style == "f":
-            run.append((NOTE_GAP, False))
-        elif child.tag == "char" and style in USX_CHARS:
-            usx_run(child, where, run)
+        elif child.tag == "note" and name in ("f", "x"):
+            run.append((NOTE_GAP, style))
+        elif child.tag == "char" and name in USX_CHARS:
+            usx_run(child, where, run, style + USX_CHARS[name])
+        elif child.tag == "ref":
+            usx_run(child, where, run, style)
         else:
-            raise ConvertError(f"{where}: unknown USX element <{child.tag} style={style!r}>")
+            raise ConvertError(f"{where}: unknown USX element <{child.tag} style={name!r}>")
         if child.tail:
-            run.append((child.tail, False))
+            run.append((child.tail, style))
     return run
 
 
-def parse_usx(data, code):
+def tidy_run(run):
+    """Apply tidy_bsb to the text between verse numbers. The BSB's text has no styles."""
+    out = []
+    pending = ""
+    for item in [*run, None]:
+        if item is None or isinstance(item, int):
+            out.append((tidy_bsb(pending), ""))
+            pending = ""
+            if item is not None:
+                out.append(item)
+        else:
+            pending += item[0]
+    return out
+
+
+def drop_notes(run):
+    return [item if isinstance(item, int) else (item[0].replace(NOTE_GAP, ""), item[1]) for item in run]
+
+
+def drop_half_brackets(run):
+    return [item if isinstance(item, int) else (HALF_BRACKETS.sub("", item[0]), item[1]) for item in run]
+
+
+def split_division(run):
+    """Split "BOOK I: PSALMS 1-41" into the two lines the BSB has: "BOOK I" and "Psalms 1–41"."""
+    match = re.fullmatch(r"(BOOK [IV]+): PSALMS (\d+)[-–](\d+)", plain(run).strip())
+    if not match:
+        return run, None
+    return [(match[1], "")], [(f"Psalms {match[2]}–{match[3]}", "")]
+
+
+def parse_usx(data, code, tidy=True):
     try:
         root = ET.fromstring(data)
     except ET.ParseError as error:
@@ -345,35 +456,35 @@ def parse_usx(data, code):
         if style in USX_SKIPPED:
             continue
         if not chapters:
-            raise ConvertError(f"{code}: <para style={style!r}> before the first chapter")
+            raise ConvertError(f"{code}: <para style={style!r}> in the wrong place")
         chapter = chapters[-1]
         if style == "b":
             chapter.end_lines()
             continue
-        run = []
-        pending = ""
-        for item in [*usx_run(element, where, []), None]:
-            if item is None or isinstance(item, int):
-                text = tidy_bsb(pending)
-                if style == "qa":
-                    text = strip_hebrew(text)
-                run.append((text, False))
-                pending = ""
-                if item is not None:
-                    run.append(item)
-            else:
-                pending += item[0]
+        run = usx_run(element, where, [])
+        run = tidy_run(run) if tidy else drop_half_brackets(drop_notes(run))
+        if style == "qa":
+            run = [item if isinstance(item, int) else (strip_hebrew(item[0]), item[1]) for item in run]
         if style in USX_LINES:
-            chapter.add_line(run, USX_LINES[style], "list" if style.startswith("li") else "poetry")
-        elif style == "d" and any(isinstance(i, int) for i in run):
-            # The BSB also styles Zechariah 12:1 as "d", but prints it as an ordinary verse.
-            chapter.add("psalm-title" if code == "PSA" else "p", run)
+            chapter.add_line(run, *USX_LINES[style])
+        elif style in ("ms", "ms1"):
+            title, psalms = split_division(run)
+            chapter.add("division", title)
+            if psalms:
+                chapter.add("range", psalms)
         elif style == "d" and chapter.blocks and chapter.blocks[-1][0] == "division":
             chapter.add("range", run)
-        elif style == "s1" and code == "PSA":
+        elif style == "d" and code == "PSA":
+            chapter.add("psalm-title", run)
+        elif style == "d" and any(isinstance(i, int) for i in run):
+            # The BSB also styles Zechariah 12:1 as "d", but prints it as an ordinary verse.
+            chapter.add("p", run)
+        elif style == "s1" and code == "PSA" and not chapter.verses():
             chapter.add("psalm-section", run)
         else:
             chapter.add(USX_BLOCKS[style], run)
+            # The EHV indents lines under this one.
+            chapter.open_lines = style == "mi"
     return chapters
 
 
@@ -397,7 +508,7 @@ class UsfmBook:
 
 
 def usfm_tokens(text, code):
-    """Yield (marker, None) for structure and (None, (text, italic)) for text."""
+    """Yield (marker, None) for structure and (None, (text, style)) for text."""
     text = re.sub(r"\\f\s.*?\\f\*", "", text, flags=re.S)
     stack = []
     pos = 0
@@ -406,7 +517,7 @@ def usfm_tokens(text, code):
         if "w" in stack:
             chunk = chunk.split("|", 1)[0]
         chunk = chunk.replace("¶", " ")
-        return (None, (chunk, "add" in stack)) if chunk else None
+        return (None, (chunk, "i" if "add" in stack else "")) if chunk else None
 
     for match in USFM_MARKER.finditer(text):
         token = emit(text[pos : match.start()])
@@ -474,7 +585,7 @@ def parse_usfm(data, code):
             raise ConvertError(f"{code} {chapter}: text outside a verse: {plain(run).strip()[:40]!r}")
         verse = book.verses[current]
         if verse:
-            verse.append((" ", False))
+            verse.append((" ", ""))
         if pending:
             book.breaks.setdefault(current, []).append((len(plain(verse)), pending))
             pending = None
@@ -543,7 +654,7 @@ def words(run):
     out = []
     word = []
     start = offset = 0
-    for text, italic in run:
+    for text, style in run:
         for match in re.finditer(r"\S+|\s+", text):
             piece = match.group(0)
             if piece[0].isspace():
@@ -553,7 +664,7 @@ def words(run):
             else:
                 if not word:
                     start = offset + match.start()
-                word.append((piece, italic))
+                word.append((piece, style))
         offset += len(text)
     if word:
         out.append((start, word))
@@ -630,7 +741,7 @@ def transfer_breaks(code, text_book, layout_book, warn):
 def join_words(run, pieces):
     for _, word in pieces:
         if run and not isinstance(run[-1], int):
-            run.append((" ", False))
+            run.append((" ", ""))
         run.extend(word)
 
 
@@ -851,6 +962,12 @@ def warn(message):
 def load_source(path, url):
     if path:
         try:
+            if Path(path).is_dir():
+                buffer = io.BytesIO()
+                with zipfile.ZipFile(buffer, "w") as archive:
+                    for file in sorted(Path(path).glob("*.usx")):
+                        archive.writestr(file.name, file.read_bytes())
+                return buffer.getvalue()
             return Path(path).read_bytes()
         except OSError as error:
             raise ConvertError(f"cannot read {path}: {error}") from error
@@ -884,18 +1001,20 @@ def read_books(data, pattern):
     return found
 
 
-USX_NAME = r"([0-9A-Z]{3})\.usx"
+USX_NAME = r"(?:\d{3})?([0-9A-Z]{3})\.usx"
 USFM_NAME = r"\d+-([0-9A-Z]{3})[^/]*\.u?sfm"
 
 
 def convert(name, source, layout=None):
-    if name == "bsb":
+    if name in ("bsb", "ehv"):
         files = read_books(source, USX_NAME)
-        books = [(book, parse_usx(files[book[1]], book[1])) for book in BOOKS]
+        books = [(book, parse_usx(files[book[1]], book[1], tidy=name == "bsb")) for book in BOOKS]
     else:
         files = read_books(source, USFM_NAME)
         layouts = read_books(layout, USFM_NAME)
         books = [(book, convert_kjv_book(book[1], files[book[1]], layouts[book[1]], warn)) for book in BOOKS]
+    names = VERSIONS[name].get("names", {})
+    books = [((g, code, names.get(code, n), names.get(code, short)), c) for (g, code, n, short), c in books]
     chapters = sum(len(c) for _, c in books)
     verses = sum(len(chapter.verses()) for _, c in books for chapter in c)
     expected = VERSIONS[name]["verses"]
@@ -929,16 +1048,18 @@ def write_atomic(path, data):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", choices=sorted(VERSIONS), default="bsb", help="translation (default: bsb)")
-    parser.add_argument("--source", help="local source zip (bsb_usx.zip or eng-kjv_usfm.zip) instead of downloading")
+    parser.add_argument("--source", help="local source zip, or a folder of USX files, instead of downloading")
     parser.add_argument("--breaks", help="local engkjvcpb_usfm.zip for KJV paragraph breaks instead of downloading")
     parser.add_argument("-o", "--output", help="output file (default: <version>.epub)")
     args = parser.parse_args(argv)
     version = VERSIONS[args.version]
     if args.breaks and "breaks_url" not in version:
         parser.error("--breaks applies only to --version kjv")
+    if not args.source and "url" not in version:
+        parser.error(f"--version {args.version} needs --source")
     output = args.output or f"{args.version}.epub"
     try:
-        source = load_source(args.source, version["url"])
+        source = load_source(args.source, version.get("url"))
         layout = load_source(args.breaks, version["breaks_url"]) if "breaks_url" in version else None
         books = convert(args.version, source, layout)
         write_atomic(output, build_epub(version, books, load_cover(args.version)))

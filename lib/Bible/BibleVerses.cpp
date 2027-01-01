@@ -13,8 +13,9 @@ bool isVerseSpan(const char* tag, const char** attributes) {
   return false;
 }
 
-bool isPoetryParagraph(const char* tag, const char* className) {
-  return strcmp(tag, "p") == 0 && strcmp(className, "poetry") == 0;
+bool isLineParagraph(const char* tag, const char* className) {
+  if (strcmp(tag, "p") != 0) return false;
+  return strcmp(className, "poetry") == 0 || strcmp(className, "list") == 0 || strcmp(className, "inset list") == 0;
 }
 
 void HiddenVerses::hide(const uint32_t offset) {

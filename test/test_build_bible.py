@@ -161,7 +161,7 @@ class BsbTest(unittest.TestCase):
             f"<p>{v(1)}In the very start was text.</p>\n"
             f"<p>{v(2)}He said, “Go now.” {v(3)}And went</p>\n"
             "<p>onward.</p>\n"
-            f"<p>{v(4)}one item<br/>\n{INDENT}sub item</p>\n"
+            f'<p class="list">{v(4)}one item<br/>\n{INDENT}sub item</p>\n'
             f"<p>{v(5)}Total: two.</p>",
         )
 
@@ -172,11 +172,11 @@ class BsbTest(unittest.TestCase):
         html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
         self.assertEqual(html, f"<p>{v(1)}He sang:</p>\n{POETRY}One line,<br/>\n{INDENT}Selah</p>\n<p>Then left.</p>")
 
-    def test_list_with_poetry_lines_unmarked(self):
+    def test_list_with_poetry_lines_is_a_list(self):
         for first, second in (("li1", "qr"), ("q1", "li1")):
             body = para(first, verse(1) + "Item.") + para(second, "Amen.") + '<para style="b"/>' + para("q1", "Song.")
             html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
-            self.assertTrue(html.startswith(f"<p>{v(1)}Item.<br/>\n"), html)
+            self.assertTrue(html.startswith(f'<p class="list">{v(1)}Item.<br/>\n'), html)
             self.assertTrue(html.endswith(f"Amen.</p>\n{POETRY}Song.</p>"), html)
 
     def test_kinds_of_title(self):
@@ -213,6 +213,102 @@ class BsbTest(unittest.TestCase):
             bb.convert("bsb", zipped({"PSA.usx": PSA_USX}))
         with self.assertRaisesRegex(bb.ConvertError, "missing books"):
             bb.convert("bsb", zipped({"PSA.usx": PSA_USX}))
+
+
+class EhvTest(unittest.TestCase):
+    """Markup that only the EHV uses, with made-up text: the EHV is copyrighted and this repository is public."""
+
+    def html(self, body, code="GEN", front=""):
+        chapters = bb.parse_usx(usx(code, front + chapter(1) + body), code, tidy=False)
+        return chapters[0].html("Heading 1").removeprefix('<h2 class="chapter">Heading 1</h2>\n')
+
+    def test_paragraphs(self):
+        body = "".join(para(s, s) for s in ("m", "nb", "pi", "pi2", "pi3", "mi", "sp"))
+        self.assertEqual(
+            self.html(body),
+            '<p>m</p>\n<p>nb</p>\n<p class="inset">pi</p>\n<p class="inset2">pi2</p>\n<p class="inset3">pi3</p>\n'
+            '<p class="inset">mi</p>\n<h4>sp</h4>',
+        )
+
+    def test_line_levels(self):
+        body = "".join(para(s, s) for s in ("q", "q1", "q2", "q3")) + '<para style="b"/>'
+        body += "".join(para(s, s) for s in ("li", "li2", "li3"))
+        self.assertEqual(
+            self.html(body),
+            f"{POETRY}q<br/>\nq1<br/>\n{INDENT}q2<br/>\n{INDENT * 2}q3</p>\n"
+            f'<p class="list">li<br/>\n{INDENT}li2<br/>\n{INDENT * 2}li3</p>',
+        )
+
+    def test_lines_under_an_inset_paragraph(self):
+        body = para("mi", "Call.") + para("li2", "Answer.") + para("mi", "Next.") + para("q", "Song.")
+        self.assertEqual(
+            self.html(body),
+            f'<p class="inset list">Call.<br/>\n{INDENT}Answer.</p>\n<p class="inset">Next.</p>\n{POETRY}Song.</p>',
+        )
+
+    def test_centered_lines_stay_together(self):
+        body = para("q1", "Song.") + para("qc", "Amen") + para("qc", "and Amen.") + para("q1", "More.")
+        self.assertEqual(
+            self.html(body),
+            f'{POETRY}Song.</p>\n<p class="center">Amen<br/>\nand Amen.</p>\n{POETRY}More.</p>',
+        )
+
+    def test_characters(self):
+        def char(style, text):
+            return f'<char style="{style}">{text}</char>'
+
+        body = para("p", f"the {char('nd', 'Lord')}’s {char('tl', 'word')} {char('qs', 'Pause')} 2{char('ord', 'nd')}")
+        lord = '<span class="sc">Lord</span>'
+        self.assertEqual(self.html(body), f"<p>the {lord}’s <i>word Pause</i> 2<sup>nd</sup></p>")
+        # A foreign word stands out in roman type where the text around it is italic.
+        self.assertEqual(
+            self.html(para("d", f"A {char('tl', 'word')} by"), "PSA"),
+            f'{PSALM_TITLE}<i>A</i> <span class="roman">word</span> <i>by</i></p>',
+        )
+
+    def test_notes_and_parallel_passages_left_out(self):
+        cross = '<note style="x" caller="-"><char style="xo">1:1</char><char style="xt">REF</char></note>'
+        body = para("s1", f"Title{NOTE}") + para("r", '(<ref loc="GEN 2">Genesis 2</ref>)')
+        body += para("p", f"{verse(1)}One{NOTE}, two.{cross}")
+        self.assertEqual(self.html(body), f"<h3>Title</h3>\n<p>{v(1)}One, two.</p>")
+
+    def test_characters_the_fonts_lack(self):
+        self.assertEqual(self.html(para("p", "˻One.˼ ⸤Two.⸥ ")), "<p>One. Two.</p>")
+        with self.assertRaisesRegex(bb.ConvertError, "U\\+2E22"):
+            self.html(para("p", "⸢One"))
+
+    def test_book_title_and_introduction_left_out(self):
+        front = para("mt2", "The Gospel According to") + para("mt1", "Mark")
+        front += para("ip", 'Called <char style="bk">Mark</char>.') + '<para style="ie"/>'
+        self.assertEqual(self.html(para("p", "Text."), "MRK", front), "<p>Text.</p>")
+
+    def test_psalm(self):
+        body = para("ms1", "BOOK I: PSALMS 1-41") + para("s1", "Title") + para("d", "By David.")
+        body += para("s2", "Part") + para("q1", verse(1) + "Line.") + para("s1", "Later")
+        self.assertEqual(
+            self.html(body, "PSA", para("cl", "Psalm")),
+            '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–41</i></p>\n<h2 class="chapter psalm">Heading 1</h2>\n'
+            f'<h3 class="psalm">Title</h3>\n{PSALM_TITLE}<i>By David.</i></p>\n<h4>Part</h4>\n'
+            f"{POETRY}{v(1)}Line.</p>\n<h3>Later</h3>",
+        )
+
+    def test_folder_source_and_book_name(self):
+        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stderr(io.StringIO()):
+            source = Path(temp) / "usx"
+            source.mkdir()
+            (source / "022SNG.usx").write_bytes(usx("SNG", chapter(1) + para("p", verse(1) + "Text.")))
+            (source / "100FRT_unknown.usx").write_bytes(b"ignored")
+            out = Path(temp) / "ehv.epub"
+            with self.assertRaises(SystemExit):
+                bb.main(["--version", "ehv", "-o", str(out)])
+            small = mock.patch.multiple(bb, BOOKS=table("SNG"), CHAPTER_COUNT=1)
+            verses = mock.patch.dict(bb.VERSIONS["ehv"], verses=1)
+            with small, verses, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(bb.main(["--version", "ehv", "--source", str(source), "-o", str(out)]), 0)
+            epub = out.read_bytes()
+        self.assertIn("book\tSNG\t1\tSong of Songs\tSong of Songs\n", read(epub, "META-INF/crosspoint-bible.txt"))
+        self.assertIn('<h2 class="chapter">Song of Songs 1</h2>', read(epub, "c/SNG001.xhtml"))
+        self.assertIn("Wartburg Project", read(epub, "content.opf"))
 
 
 class EpubTest(unittest.TestCase):
@@ -280,8 +376,11 @@ class EpubTest(unittest.TestCase):
                 self.assertIn('<link rel="stylesheet" type="text/css" href="../style.css"/>', html)
         # Every heading level and class gets its size or alignment from the stylesheet.
         for kind, (tag, name) in bb.BLOCK_TAGS.items():
-            if kind not in ("p", "list", "poetry"):
+            if kind not in ("p", "list", "inset-list", "poetry"):
                 self.assertIn(f"\n{tag}.{name} {{" if name else f"\n{tag} {{", f"\n{css}")
+        self.assertIn("\np.inset {", css)
+        self.assertIn("\nspan.sc {", css)
+        self.assertIn("\nspan.roman {", css)
         self.assertIn("\nh2 {", css)
         self.assertIn("\nh2.psalm {", css)
 

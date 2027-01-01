@@ -8,7 +8,8 @@ namespace bible {
 
 bool isVerseSpan(const char* tag, const char** attributes);
 
-bool isPoetryParagraph(const char* tag, const char* className);
+// Poetry and lists: one line per <br/>, each wrapped at its own indent and never justified.
+bool isLineParagraph(const char* tag, const char* className);
 
 // The layout cache header's imageRendering byte. Its two high bits mark hidden verse
 // numbers and a layout built with the Bible's rules.

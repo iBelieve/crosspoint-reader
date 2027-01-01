@@ -65,7 +65,7 @@ class ChapterHtmlSlimParser {
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
   bool bibleLayout = false;
-  bool poetryParagraph = false;
+  bool lineParagraph = false;
   bool inHiddenVerse = false;
   bible::HiddenVerses hiddenVerses;
 #endif
@@ -366,7 +366,7 @@ class ChapterHtmlSlimParser {
 #if CROSSPOINT_BIBLE
   void setHideVerseNumbers(const bool hide) { hideVerseNumbers = hide; }
   void setBibleLayout(const bool bible) { bibleLayout = bible; }
-  void markPoetryWrap();
+  void markLineWrap();
 #endif
 
   // One-shot parse: builds every page before returning (begin + step* + finish).
