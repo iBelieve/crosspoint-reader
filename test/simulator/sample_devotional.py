@@ -12,6 +12,9 @@ import sys
 import zipfile
 
 LEAP_YEAR = 2028
+STYLE = """h1 { font-size: 1.4em; text-align: center; }
+h2 { font-size: 1.1em; font-weight: normal; font-style: italic; text-align: center; margin-bottom: 1em; }
+"""
 THEMES = ["A Lamp by the Door", "The Patient Gardener", "Bread for the Road", "Still Water", "The Open Gate"]
 PARAGRAPHS = [
     "This is invented text that stands in for a devotional. The writer set a lamp by the door each evening, so "
@@ -34,7 +37,8 @@ def all_days(year=LEAP_YEAR):
 def page(title, body):
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n'
-        f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{title}</title></head>\n<body>\n{body}\n</body></html>\n'
+        f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{title}</title>'
+        f'<link rel="stylesheet" type="text/css" href="style.css"/></head>\n<body>\n{body}\n</body></html>\n'
     )
 
 
@@ -52,6 +56,7 @@ def make_sample_devotional(path, days=None):
     for month, day in all_days() if days is None else days:
         files.append((f"day-{month:02d}-{day:02d}.xhtml", *entry(month, day)))
     manifest = '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
+    manifest += '<item id="css" href="style.css" media-type="text/css"/>'
     spine = points = ""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as epub:
         epub.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
@@ -61,6 +66,7 @@ def make_sample_devotional(path, days=None):
             '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>'
             "</container>",
         )
+        epub.writestr("OEBPS/style.css", STYLE)
         for i, (name, title, text) in enumerate(files):
             epub.writestr(f"OEBPS/{name}", text)
             manifest += f'<item id="f{i}" href="{name}" media-type="application/xhtml+xml"/>'

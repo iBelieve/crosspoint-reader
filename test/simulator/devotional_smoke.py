@@ -78,6 +78,17 @@ def case_calendar(program, out):
         card.close()
 
 
+def case_hold(program, out):
+    # With no long-press action and no embedded styles set, holding still skips a day.
+    card = new_card(program, out, "hold")
+    try:
+        card.save("settings.json", {"longPressButtonBehavior": 0, "embeddedStyle": 0})
+        script = open_from_home(entry()).key("RIGHT", hold=1000).screen(entry(1))
+        card.run(go_home(script.key("LEFT", hold=1000).screen(entry())))
+    finally:
+        card.close()
+
+
 def case_wake(program, out):
     card = new_card(program, out, "wake")
     try:
@@ -152,6 +163,7 @@ def case_sync(program, out):
 CASES = {
     "home": case_home,
     "calendar": case_calendar,
+    "hold": case_hold,
     "wake": case_wake,
     "missing": case_missing,
     "sync": case_sync,

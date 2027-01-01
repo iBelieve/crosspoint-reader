@@ -43,6 +43,14 @@ struct ReaderRenderSpec {
     extraParagraphSpacing = true;
     paragraphIndentSpaces = 0;
   }
+
+  bool cssHeadingWeight = false;  // font-weight: normal makes a heading not bold
+
+  // The daily devotional keeps the reader's paragraph settings.
+  void useDevotionalLayout() {
+    cssHeadingWeight = true;
+    embeddedStyle = true;
+  }
 #endif
 };
 
@@ -73,6 +81,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(static_cast<uint8_t>(spec.publisherFonts));
 #if CROSSPOINT_BIBLE
   if (spec.hideVerseNumbers) mix(1);
+  if (spec.cssHeadingWeight) mix(2);
 #endif
   return signature == 0 ? 1 : signature;
 }

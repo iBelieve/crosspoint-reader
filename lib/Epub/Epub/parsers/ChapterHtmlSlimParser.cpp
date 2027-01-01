@@ -2371,9 +2371,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->armFirstLetterDropCap(name, classAttr, idAttr);
     self->applyFirstLineStyle(name, classAttr, idAttr);
 #if CROSSPOINT_BIBLE
-    // A Bible's lower headings are italic, not bold.
-    const bool boldHeading =
-        !self->bibleLayout || !cssStyle.hasFontWeight() || cssStyle.fontWeight == CssFontWeight::Bold;
+    // A Bible's lower headings are italic, not bold. A devotional's can be too.
+    const bool boldHeading = !(self->bibleLayout || self->cssHeadingWeight) || !cssStyle.hasFontWeight() ||
+                             cssStyle.fontWeight == CssFontWeight::Bold;
 #else
     constexpr bool boldHeading = true;
 #endif

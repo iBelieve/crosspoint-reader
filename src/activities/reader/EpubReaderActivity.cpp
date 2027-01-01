@@ -299,7 +299,8 @@ bool EpubReaderActivity::loadBook() {
     std::optional<GfxRenderer::FrameBufferLoan> loan;
     if (uncached) loan.emplace(renderer);
 #if CROSSPOINT_BIBLE
-    const bool skipCss = SETTINGS.embeddedStyle == 0 && !bible::isBiblePath(bookPath);
+    const bool skipCss =
+        SETTINGS.embeddedStyle == 0 && !bible::isBiblePath(bookPath) && !devotional::isDevotionalPath(bookPath);
 #else
     const bool skipCss = SETTINGS.embeddedStyle == 0;
 #endif
@@ -1234,7 +1235,9 @@ void EpubReaderActivity::loop() {
   }
 
 #if CROSSPOINT_BIBLE
-  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, bibleState != nullptr);
+  // Holding a page button skips a chapter of the Bible or a day of the devotional, whatever the setting.
+  const bool holdSkips = bibleState || devotionalState;
+  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, holdSkips);
 #else
   auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
 #endif
@@ -1260,7 +1263,7 @@ void EpubReaderActivity::loop() {
   const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
   const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
 #if CROSSPOINT_BIBLE
-  if (longPress && bibleState) {
+  if (longPress && holdSkips) {
     pendingManualTurn = 0;  // a tap queued before the skip belongs to the old chapter
     skipPages(nextTriggered ? 1 : -1);
     requestUpdate();

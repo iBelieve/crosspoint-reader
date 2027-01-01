@@ -11,12 +11,15 @@ bool isVerseSpan(const char* tag, const char** attributes);
 // Poetry and lists: one line per <br/>, each wrapped at its own indent and never justified.
 bool isLineParagraph(const char* tag, const char* className);
 
-// The layout cache header's imageRendering byte. Its two high bits mark hidden verse
-// numbers and a layout built with the Bible's rules.
+// The layout cache header's imageRendering byte. Its three high bits mark hidden verse
+// numbers, a layout built with the Bible's rules, and one whose headings follow the CSS font-weight.
 constexpr uint8_t HIDDEN_VERSES_BIT = 0x80;
 constexpr uint8_t BIBLE_LAYOUT_BIT = 0x40;
-constexpr uint8_t encodeImageRendering(const uint8_t value, const bool hideVerses, const bool bibleLayout = false) {
-  return static_cast<uint8_t>(value | (hideVerses ? HIDDEN_VERSES_BIT : 0) | (bibleLayout ? BIBLE_LAYOUT_BIT : 0));
+constexpr uint8_t CSS_HEADING_WEIGHT_BIT = 0x20;
+constexpr uint8_t encodeImageRendering(const uint8_t value, const bool hideVerses, const bool bibleLayout = false,
+                                       const bool cssHeadingWeight = false) {
+  return static_cast<uint8_t>(value | (hideVerses ? HIDDEN_VERSES_BIT : 0) | (bibleLayout ? BIBLE_LAYOUT_BIT : 0) |
+                              (cssHeadingWeight ? CSS_HEADING_WEIGHT_BIT : 0));
 }
 
 // Offsets of the hidden verse numbers in the paragraph being laid out.

@@ -69,6 +69,7 @@ class BibleVerseParser : public ::testing::Test {
   CssParser css{tempDir.path().string()};
   uint8_t alignment = static_cast<uint8_t>(CssTextAlign::Left);
   bool bibleLayout = false;
+  bool cssHeadingWeight = false;
   bool hyphenation = false;
   bool extraSpacing = false;
 
@@ -115,6 +116,7 @@ class BibleVerseParser : public ::testing::Test {
     parser.setParagraphIndentSpaces(spec.paragraphIndentSpaces);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
+    parser.setCssHeadingWeight(cssHeadingWeight);
     EXPECT_TRUE(parser.parseAndBuildPages());
     return out;
   }
@@ -552,4 +554,18 @@ TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
   const Layout ordinary = layout(false);
   EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::BOLD_ITALIC);
   EXPECT_EQ(ordinary.find("Title").align, CssTextAlign::Justify);
+}
+
+TEST_F(BibleVerseParser, DevotionalHeadingsFollowTheCssWeight) {
+  loadCss("h1 { font-weight: bold; } h2 { font-weight: normal; font-style: italic; }");
+  write("<h1>Date</h1><h2>Theme</h2><h3>Plain</h3><p>Text</p>");
+  cssHeadingWeight = true;
+  const Layout devotional = layout(false);
+  EXPECT_EQ(devotional.find("Date").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(devotional.find("Theme").style, EpdFontFamily::ITALIC);
+  EXPECT_EQ(devotional.find("Plain").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(devotional.find("Text").style, EpdFontFamily::REGULAR);
+
+  cssHeadingWeight = false;
+  EXPECT_EQ(layout(false).find("Theme").style, EpdFontFamily::BOLD_ITALIC);
 }

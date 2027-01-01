@@ -65,6 +65,7 @@ class ChapterHtmlSlimParser {
 #if CROSSPOINT_BIBLE
   bool hideVerseNumbers = false;
   bool bibleLayout = false;
+  bool cssHeadingWeight = false;
   bool lineParagraph = false;
   bool inHiddenVerse = false;
   bible::HiddenVerses hiddenVerses;
@@ -366,6 +367,7 @@ class ChapterHtmlSlimParser {
 #if CROSSPOINT_BIBLE
   void setHideVerseNumbers(const bool hide) { hideVerseNumbers = hide; }
   void setBibleLayout(const bool bible) { bibleLayout = bible; }
+  void setCssHeadingWeight(const bool follow) { cssHeadingWeight = follow; }
   void markLineWrap();
 #endif
 

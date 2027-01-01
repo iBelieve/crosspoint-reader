@@ -32,6 +32,16 @@ A minimal spine:
 <itemref idref="jan2"/>          <!-- day-01-02.xhtml -->
 ```
 
+### Stylesheet
+
+- The devotional's own CSS always applies, even with **Embedded Style** off.
+- Headings are bold and centered unless the CSS says otherwise. `font-weight: normal`
+  and `text-align` work on `h1` to `h6`.
+- Paragraph spacing, first-line indent and alignment follow the reader's settings,
+  as in other books. To use the CSS for a paragraph's `text-align` or `text-indent`,
+  choose **Book's Style** for that setting.
+- Fonts inside the EPUB still follow the reader's font settings.
+
 ### Days without an entry
 
 - **February 29** may be left out. Without it, February 28 opens on that day. If
