@@ -762,6 +762,7 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
     return 0;
   }
   if (blockStyle.textIndentDefined && blockStyle.textIndent < 0) return blockStyle.textIndent;
+  if (noIndent) return 0;
   if (paragraphIndentSpaces == PARAGRAPH_INDENT_BOOK_STYLE) {
     return blockStyle.textIndentDefined ? blockStyle.textIndent : 0;
   }

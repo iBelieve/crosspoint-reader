@@ -1011,7 +1011,9 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 void ChapterHtmlSlimParser::markLineWrap() {
   if (!currentTextBlock) return;
   currentTextBlock->setWrapIndent(lineParagraph);
-  currentTextBlock->setTightNumberGap(bibleLayout);
+  currentTextBlock->setTightNumberGap(bibleLayout || devotionalLayout);
+  // The reader's paragraph indent is for prose only.
+  currentTextBlock->setNoIndent(devotionalLayout && (lineParagraph || currentTextBlock->getBlockStyle().isHeading));
 }
 #endif
 
@@ -2372,7 +2374,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     self->applyFirstLineStyle(name, classAttr, idAttr);
 #if CROSSPOINT_BIBLE
     // A Bible's lower headings are italic, not bold. A devotional's can be too.
-    const bool boldHeading = !(self->bibleLayout || self->cssHeadingWeight) || !cssStyle.hasFontWeight() ||
+    const bool boldHeading = !(self->bibleLayout || self->devotionalLayout) || !cssStyle.hasFontWeight() ||
                              cssStyle.fontWeight == CssFontWeight::Bold;
 #else
     constexpr bool boldHeading = true;
@@ -2399,9 +2401,9 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
       auto accumulated =
           self->blockStyleStack.back().getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Horizontal);
       // After inheritance, so the user's setting and the book's style are both covered.
-      if (self->bibleLayout) {
+      if (self->bibleLayout || self->devotionalLayout) {
         self->lineParagraph = bible::isLineParagraph(name, classAttr.c_str());
-        // A Bible's stylesheet centers only titles and inscriptions, which the user's alignment must not move.
+        // These stylesheets align only titles and the like, which the user's alignment must not move.
         if (cssStyle.hasTextAlign()) {
           accumulated.alignment = cssStyle.textAlign;
           accumulated.textAlignDefined = true;
@@ -3640,6 +3642,8 @@ void ChapterHtmlSlimParser::makePages(const bool includeLastLine, const bool par
 #if CROSSPOINT_BIBLE
     // A Bible's stylesheet sets the space below its headings.
     addSpacing = addSpacing && !(bibleLayout && blockStyle.isHeading);
+    // A stanza of a devotional always has a gap after it.
+    addSpacing = addSpacing || (devotionalLayout && lineParagraph);
 #endif
     if (addSpacing) {
       currentPageNextY += lineHeight / 2;

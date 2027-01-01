@@ -190,7 +190,7 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.embeddedStyle);
 #if CROSSPOINT_BIBLE
   serialization::writePod(file, bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers,
-                                                            spec.bibleLayout, spec.cssHeadingWeight));
+                                                            spec.bibleLayout, spec.devotionalLayout));
 #else
   serialization::writePod(file, spec.imageRendering);
 #endif
@@ -255,7 +255,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
 #if CROSSPOINT_BIBLE
     // The high bits mark the Bible and devotional layouts. Undo them when they match; a mismatch fails below.
     if (fileImageRendering == bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers, spec.bibleLayout,
-                                                          spec.cssHeadingWeight)) {
+                                                          spec.devotionalLayout)) {
       fileImageRendering = spec.imageRendering;
     } else if (fileImageRendering == spec.imageRendering) {
       fileImageRendering = bible::encodeImageRendering(fileImageRendering, true);
@@ -528,7 +528,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
 #if CROSSPOINT_BIBLE
   ctx->parser->setHideVerseNumbers(spec.hideVerseNumbers);
   ctx->parser->setBibleLayout(spec.bibleLayout);
-  ctx->parser->setCssHeadingWeight(spec.cssHeadingWeight);
+  ctx->parser->setDevotionalLayout(spec.devotionalLayout);
 #endif
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());

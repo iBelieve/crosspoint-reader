@@ -13,7 +13,21 @@ import zipfile
 
 LEAP_YEAR = 2028
 STYLE = """h1 { font-size: 1.4em; text-align: center; }
-h2 { font-size: 1.1em; font-weight: normal; font-style: italic; text-align: center; margin-bottom: 1em; }
+h2 { font-size: 1.1em; font-weight: normal; font-style: italic; text-align: center; margin-bottom: 0.5em; }
+h3 { font-size: 1em; text-align: left; margin: 0.5em 0 0 0; }
+h4 { font-size: 1em; font-weight: normal; font-style: italic; text-align: center; margin: 0; }
+p.source { text-align: right; font-style: italic; }
+"""
+# Invented, in the markup for a psalm.
+PSALM = """<h3>A Song for the Day</h3>
+<h4>For the evening. A sample song.</h4>
+<p class="poetry"><span class="v"><sup>1</sup>&#160;</span>The lamp is lit beside the open door;<br/>
+&#160;&#160;&#160;&#160;&#160;the road is long, and someone may be walking still.<br/>
+The fields are quiet, and the work is done;<br/>
+&#160;&#160;&#160;&#160;&#160;the house is warm.</p>
+<p class="poetry"><span class="v"><sup>2</sup>&#160;</span>Sing, all you hills, and every stream reply;<br/>
+&#160;&#160;&#160;&#160;&#160;the morning comes to those who wait for it.</p>
+<p class="source">Sample Songbook</p>
 """
 THEMES = ["A Lamp by the Door", "The Patient Gardener", "Bread for the Road", "Still Water", "The Open Gate"]
 PARAGRAPHS = [
@@ -47,7 +61,9 @@ def entry(month, day):
     number = month * 31 + day
     texts = "".join(f"<p>{PARAGRAPHS[(number + i) % len(PARAGRAPHS)]}</p>\n" for i in range(len(PARAGRAPHS)))
     theme = THEMES[number % len(THEMES)]
-    return title, page(title, f"<h1>{title}</h1>\n<h2>{theme}</h2>\n<p>Sample entry {month:02d}{day:02d}</p>\n{texts}")
+    return title, page(
+        title, f"<h1>{title}</h1>\n<h2>{theme}</h2>\n<h3>Sample entry {month:02d}{day:02d}</h3>\n{PSALM}{texts}"
+    )
 
 
 def make_sample_devotional(path, days=None):

@@ -828,7 +828,7 @@ Copy a devotional EPUB to the root of the SD card as `devotional.epub`. **Daily 
 - Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day.
 - Hold **Confirm** while reading or in the calendar to open the reader menu, whatever **Menu long press** is set to.
 - Hold a page button to go to the next or previous day, whatever the long-press setting is. Going back first returns to the start of the entry you are in.
-- The devotional's own styling always applies, even with **Embedded Style** off. Paragraph spacing, indentation and alignment follow your reader settings.
+- The devotional's own styling always applies, even with **Embedded Style** off. Ordinary paragraphs follow your spacing, indentation and alignment settings, unless the devotional aligns them itself. Psalms and poetry keep their lines and indents, as in the Bible.
 - The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry. A new day starts at 4 AM.
 - If the clock is not set, the devotional opens where you left it and says so. Set the clock and the time zone in **Settings → System**.
 

@@ -36,11 +36,30 @@ A minimal spine:
 
 - The devotional's own CSS always applies, even with **Embedded Style** off.
 - Headings are bold and centered unless the CSS says otherwise. `font-weight: normal`
-  and `text-align` work on `h1` to `h6`.
-- Paragraph spacing, first-line indent and alignment follow the reader's settings,
-  as in other books. To use the CSS for a paragraph's `text-align` or `text-indent`,
-  choose **Book's Style** for that setting.
+  and `text-align` work on `h1` to `h6`. A heading never has a first-line indent.
+- `text-align` on a paragraph wins over the reader's Paragraph Alignment setting, so
+  set it only where the text must not follow that setting.
+- Paragraph spacing and first-line indent follow the reader's settings. Choose
+  **Book's Style** as the indent to use the CSS `text-indent`.
 - Fonts inside the EPUB still follow the reader's font settings.
+
+### Psalms and poetry
+
+Poetry uses the same markup as the [Bible](bible-format.md#poetry):
+
+```html
+<h3>Psalm title</h3>
+<p class="poetry"><span class="v"><sup>1</sup>&#160;</span>First line of the verse;<br/>
+&#160;&#160;&#160;&#160;&#160;its second line, indented.</p>
+<p class="poetry">The next stanza.</p>
+```
+
+- Use one `<p>` for each stanza, with a `class` of exactly `poetry`. Separate lines with
+  `<br/>`, and indent a line with no-break spaces (`&#160;`).
+- Poetry is never justified and has no first-line indent. A line that wraps continues at
+  its own indent, and a gap follows each stanza. These do not depend on the reader's settings.
+- `class="list"` works the same way, for lists, litanies, and prayers in lines.
+- A verse number is optional. Written as above, it stays close to its text.
 
 ### Days without an entry
 
