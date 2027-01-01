@@ -4092,7 +4092,7 @@ void EpubReaderActivity::addBookmark() {
         std::remove_if(cachedBookmarks.begin(), cachedBookmarks.end(),
                        [&](const BookmarkEntry& b) {
 #if CROSSPOINT_BIBLE
-                         if (bibleState) {
+                         if (bibleState || devotionalState) {
                            return bookmarkOnBiblePage(b, position, next, pageRange.start, pageRange.end);
                          }
 #endif
@@ -4152,7 +4152,7 @@ void EpubReaderActivity::updateBookmarkFlag() {
   const int pageCount = section->estimatedTotalPages();
   const ProgressRange pageRange = getPageProgressRange(epub, currentSpineIndex, section->currentPage, pageCount);
 #if CROSSPOINT_BIBLE
-  if (bibleState) {
+  if (bibleState || devotionalState) {
     const bool inChapter = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [this](const BookmarkEntry& b) {
       return b.computedSpineIndex == currentSpineIndex;
     });

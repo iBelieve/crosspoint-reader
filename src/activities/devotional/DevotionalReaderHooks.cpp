@@ -3,6 +3,7 @@
 #include "DevotionalReaderHooks.h"
 
 #include <BlePageTurner.h>
+#include <Epub.h>
 #include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -10,6 +11,7 @@
 #include <Memory.h>
 #include <PersistableStore.h>
 
+#include <algorithm>
 #include <climits>
 #include <cstdio>
 #include <ctime>
@@ -120,6 +122,22 @@ std::string devotionalReader::resumePath(const std::string& path) {
   return file ? file->path : path;
 }
 
+int devotionalReader::yearPercent(const Epub& epub) {
+  HalFile file;
+  uint8_t data[2];
+  if (!Storage.openFileForRead("DEVO", epub.getCachePath() + "/progress.bin", file) || file.read(data, 2) != 2) {
+    return -1;
+  }
+  // An undated file belongs to the day before it, and the front matter to none.
+  devotional::Day day;
+  for (int i = std::min(data[0] | data[1] << 8, epub.getSpineItemsCount() - 1); i >= 0; --i) {
+    if (devotional::parseDay(epub.getSpineItem(i).href, day)) {
+      return devotional::yearPercent(devotional::yearOfPath(epub.getPath()), day);
+    }
+  }
+  return 0;
+}
+
 void devotionalReader::openToday() {
   todayRequested = true;
   arrival = {};  // left behind when another year's file failed to open
@@ -157,6 +175,8 @@ void EpubReaderActivity::loadDevotional() {
   int target = -1;
   if (arrived.path == bookPath) {
     target = arrived.lastPage ? count - 1 : state.days.spineFor(arrived.day);
+    // Waking later today keeps this place.
+    if (today.start >= 0) state.openedDate = dateText(state.today);
   } else if (today.start >= 0) {
     const std::string date = dateText(state.today);
     const bool openedToday = loadSaved().opened == date;

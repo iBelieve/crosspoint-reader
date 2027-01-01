@@ -76,6 +76,10 @@ int daysInMonth(const int year, const int month) {
   return MONTH_DAYS[month - 1] + (month == 2 && isLeapYear(year) ? 1 : 0);
 }
 
+int yearPercent(const int year, const Day day) {
+  return (dayOfYear(year, day) + 1) * 100 / (isLeapYear(year) ? 366 : 365);
+}
+
 int weekday(const int year, const Day day) {
   const int past = year - 1;
   // January 1 of year 1 was a Monday.

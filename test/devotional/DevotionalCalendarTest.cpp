@@ -170,6 +170,15 @@ TEST(Devotional, AWeekStepStopsAtTheLastEntry) {
   EXPECT_EQ(step(days, 2027, {1, 3}, -7), (Day{1, 3}));
 }
 
+TEST(Devotional, CountsTheYearInPercent) {
+  EXPECT_EQ(yearPercent(2027, {1, 1}), 0);
+  EXPECT_EQ(yearPercent(2027, {7, 2}), 50);
+  EXPECT_EQ(yearPercent(2027, {12, 30}), 99);
+  EXPECT_EQ(yearPercent(2027, {12, 31}), 100);
+  EXPECT_EQ(yearPercent(2028, {12, 30}), 99);
+  EXPECT_EQ(yearPercent(2028, {12, 31}), 100);
+}
+
 TEST(Devotional, StepsByMonth) {
   const DayMap days = fullYear(2027);
   EXPECT_EQ(stepMonth(days, 2027, {1, 15}, 1), (Day{2, 15}));

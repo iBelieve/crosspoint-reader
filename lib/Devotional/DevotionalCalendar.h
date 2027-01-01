@@ -40,6 +40,8 @@ struct Day {
 // Year 0 counts as a leap year, so it has every day.
 bool isLeapYear(int year);
 int daysInMonth(int year, int month);
+// How much of the year has passed by the end of `day`, in percent.
+int yearPercent(int year, Day day);
 // 0 for Sunday.
 int weekday(int year, Day day);
 

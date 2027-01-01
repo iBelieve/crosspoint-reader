@@ -628,7 +628,7 @@ When using **Custom**, **Cover**, **Cover + Custom** or **Cover + Transparent**,
 
 - **Sleep Screen Cover Mode**: **Fit** (scale to fit, white borders) or **Crop** (scale and crop to fill the screen).
 - **Sleep Screen Cover Filter**: **None** (grayscale), **Contrast** (black & white), or **Inverted** (inverted black & white).
-- **Progress on Sleep Cover**: **On** (default) shows the percentage read on a ribbon across the top right corner of a book cover. Custom images and Bibles never show it.
+- **Progress on Sleep Cover**: **On** (default) shows the percentage read on a ribbon across the top right corner of a book cover. For the daily devotional it shows how far through the year the open day is. Custom images and Bibles never show it.
 
 #### Custom images
 

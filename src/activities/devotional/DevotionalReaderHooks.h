@@ -2,6 +2,8 @@
 
 #include <string>
 
+class Epub;
+
 namespace devotionalReader {
 // True when the card has a devotional for any year.
 bool installed();
@@ -9,6 +11,8 @@ bool installed();
 std::string path();
 // What to open instead of `path` when the reader resumes: in a new year, a devotional moves to its file.
 std::string resumePath(const std::string& path);
+// How far into the year the entry last read in `epub` is, in percent, or -1 when unknown.
+int yearPercent(const Epub& epub);
 // The next devotional reader opens on today's entry, wherever it was left.
 void openToday();
 }  // namespace devotionalReader

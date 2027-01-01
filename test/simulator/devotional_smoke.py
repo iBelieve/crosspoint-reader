@@ -22,7 +22,7 @@ from sample_devotional import make_sample_devotional
 
 # Rows from the top of the reader menu to Toggle Bookmark.
 MENU_BOOKMARK = 1
-# At least the pages of one sample entry.
+# The pages of one sample entry.
 SAMPLE_PAGES = 3
 
 
@@ -98,13 +98,23 @@ def case_calendar(program, out):
         card.close()
 
 
+def add_bookmark(script, first=False):
+    script.idle(300).key("ENTER", hold=700).screen("Calendar")
+    for _ in range(MENU_BOOKMARK if first else 0):  # the menu opens on the last row used
+        script.key("DOWN")
+    script.key("ENTER").screen("Bookmark Added")
+
+
 def case_menu(program, out):
     card = new_card(program, out, "menu")
     try:
-        script = open_from_home(entry()).key("ENTER", hold=700).screen("Calendar")
-        for _ in range(MENU_BOOKMARK):
-            script.key("DOWN")
-        script.key("ENTER").screen("Bookmark Added")
+        script = open_from_home(entry())
+        add_bookmark(script, first=True)
+        # A bookmark on a day's first page is not on the last page of the day before.
+        script.idle(1500).key("RIGHT" if other_day() > 0 else "LEFT", hold=1000).screen(entry(other_day()))
+        add_bookmark(script)
+        script.idle(1500).key("LEFT").screen(f"{SAMPLE_PAGES}/{SAMPLE_PAGES}")
+        add_bookmark(script)
         card.run(go_home(script))
     finally:
         card.close()

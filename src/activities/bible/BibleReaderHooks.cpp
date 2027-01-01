@@ -281,7 +281,7 @@ void EpubReaderActivity::saveFirstBibleMove() {
 }
 
 std::optional<uint32_t> EpubReaderActivity::nextBiblePageOffset() const {
-  if (!bibleState || !section) return std::nullopt;
+  if ((!bibleState && !devotionalState) || !section) return std::nullopt;
   if (section->currentPage + 1 < section->pageCount) {
     return section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage + 1));
   }

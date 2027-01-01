@@ -34,6 +34,7 @@
 #include "CrossPointState.h"
 #if CROSSPOINT_BIBLE
 #include "activities/bible/BibleLibrary.h"
+#include "activities/devotional/DevotionalReaderHooks.h"
 #endif
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
@@ -1252,6 +1253,9 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   const bool originalThresholds = useOriginalCoverThresholds(renderer);
   std::string coverBmpPath;
+#if CROSSPOINT_BIBLE && !CROSSPOINT_GRAY_UI
+  int yearPercent = -1;  // for the devotional
+#endif
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
 
   // Check if the current book is XTC, TXT, or EPUB
@@ -1278,6 +1282,9 @@ void SleepActivity::renderCoverSleepScreen() const {
       return (this->*renderNoCoverSleepScreen)();
     }
 
+#if CROSSPOINT_BIBLE && !CROSSPOINT_GRAY_UI
+    if (devotional::isDevotionalPath(coverBookPath)) yearPercent = devotionalReader::yearPercent(lastEpub);
+#endif
     coverBmpPath = lastEpub.getCoverBmpPath(cropped, originalThresholds);
     if (!lastEpub.generateCoverBmp(cropped, originalThresholds) && !Storage.exists(coverBmpPath.c_str())) {
       LOG_ERR("SLP", "Failed to generate cover bmp");
@@ -1295,10 +1302,13 @@ void SleepActivity::renderCoverSleepScreen() const {
 #if !CROSSPOINT_GRAY_UI
       bool showProgress = SETTINGS.sleepScreenCoverProgress != 0;
 #if CROSSPOINT_BIBLE
-      // Neither is read from start to end, so the percentage says little.
-      showProgress = showProgress && !bible::isBiblePath(coverBookPath) && !devotional::isDevotionalPath(coverBookPath);
-#endif
+      // A Bible is not read from start to end, so its percentage says little.
+      showProgress = showProgress && !bible::isBiblePath(coverBookPath);
+      const bool devotional = devotional::isDevotionalPath(coverBookPath);
+      coverBadge.percent = !showProgress ? -1 : devotional ? yearPercent : loadBookProgress(coverBookPath);
+#else
       coverBadge.percent = showProgress ? loadBookProgress(coverBookPath) : -1;
+#endif
 #endif
       if (withOverlay) overlayCover = &bitmap;
       renderBitmapSleepScreen(bitmap);
