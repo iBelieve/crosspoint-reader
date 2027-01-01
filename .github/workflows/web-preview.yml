@@ -10,6 +10,9 @@ name: Web preview
 # The token never reaches the job that runs PlatformIO, npm and the repo's
 # build scripts: that job uploads the site as an artifact, and the deploy job
 # runs only wrangler, with the config file and no other code from the repo.
+# For a PR that config comes from the base commit, so a change to it (a
+# build command, another Worker's name) takes effect only once merged.
+# wrangler itself is pinned, but its npm dependencies are not.
 
 on:
   push:
@@ -136,11 +139,12 @@ jobs:
     env:
       CAN_DEPLOY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
-      # Only the wrangler config: nothing from the repo runs in this job.
+      # Only the wrangler config, from the base commit for a PR: nothing from
+      # the PR runs in this job.
       - uses: actions/checkout@v6
         if: env.CAN_DEPLOY == 'true'
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
           sparse-checkout: ${{ env.WRANGLER_CONFIG }}
           sparse-checkout-cone-mode: false
