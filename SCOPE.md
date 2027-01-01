@@ -60,6 +60,10 @@ The hardware is the same as upstream's, so the technical rules in
   be migrated when its format changes, never discarded.
 * **Testable logic:** app logic (scheduling, parsing, indexing, storage) lives
   in `lib/` with host tests. The activity is a thin UI layer on top.
+* **Settings:** each one must be saved, migrated, translated, and tested. Add
+  one only when the owner needs the choice; otherwise pick a good default.
+* **Reuse first:** extend an existing screen, setting, or helper before adding
+  a new one.
 
 ## 5. Staying close to upstream
 

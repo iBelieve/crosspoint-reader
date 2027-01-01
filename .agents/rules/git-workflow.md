@@ -1,68 +1,19 @@
-## Git Workflow and Repository Awareness
+## Git Workflow
 
-### Repository Detection Protocol
-
-Use the session's branch, remote, and status checks; inspect their roles rather
-than assuming remote names. In this fork, `origin` is normally
-`iBelieve/crosspoint-reader`. An `upstream` remote, when present, is
-`crosspoint-reader/crosspoint-reader`; never push to it.
-
-### Git Operation Rules
-
-- Integration and PR comparisons target `develop`, not `master` or remote HEAD.
-- Authorization follows [How agents work here](../../AGENTS.md#how-agents-work-here),
-  which lists the decisions the owner keeps. Agents may branch, commit, push
-  their own branches, and open PRs.
-- PRs (and issues, if enabled) go to `iBelieve/crosspoint-reader` only. Pass the repository
-  explicitly (for example `gh pr create -R iBelieve/crosspoint-reader`, or the
-  REST API `repos/iBelieve/crosspoint-reader/pulls` where GraphQL is blocked),
-  since tools may resolve a fork's base to the upstream parent. Anything opened
-  upstream is the owner's decision.
+- Branches and PRs target `develop`, in `iBelieve/crosspoint-reader` only. Pass
+  the repository explicitly (`gh pr create -R iBelieve/crosspoint-reader`, or
+  the REST API where GraphQL is blocked), since tools may pick the upstream
+  parent. Never push to upstream.
+- Name branches `<type>/<short-description>` unless your environment assigns a
+  name. CI checks that PR titles follow Conventional Commits. Types: `feat`,
+  `fix`, `refactor`, `docs`, `test`, `chore`, `perf`.
 - Never force-push a branch with an open PR unless you created it and no one
-  else has pushed to it. Prefer a new commit over amending pushed commits.
-- Keep the attribution trailers your environment asks for (for example
-  `Co-Authored-By`).
-- When adapting another person's work, verify the original human author and
-  credit them with `Co-Authored-By`; skip bot authors.
-
-### Branch Naming Convention
-
-Use `<type>/<short-description>`, where type is `feat`, `fix`, `refactor`,
-`docs`, `test`, `chore`, or `perf`, matching PR title prefixes. If your
-environment assigns a branch name, use that instead.
-
-### Commit Message Format
-
-Use `<type>: <short summary>` (summary at most 50 characters), with an optional
-body containing relevant facts and verification. Types match branch prefixes.
-CI checks that PR titles follow Conventional Commits; use the types above.
-
-### When to Commit
-
-Commit when a logical step is complete and its checks pass. Do not commit
-experiments, failed builds, new warnings, or ignored outputs; inspect status
-and `.gitignore` before staging. Exclude unrelated work. One logical change per
-commit; a pure refactor preserves behavior and goes in its own commit.
-
-### Pull Requests
-
-- Open the PR against `develop` as a draft while work is in progress. Mark it
-  ready only after the
-  [verification checks](../../AGENTS.md#verification-is-not-optional) pass and,
-  for firmware changes, [firmware-handoff](../skills/firmware-handoff/SKILL.md)
-  steps 1-2 are done. Ready means ready for the owner to try, not reviewed.
-- Fill in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md): what
-  changed and why, checks run with results, checks that could not run and why,
-  memory/flash impact, and the device test plan.
-- Watch CI on the PR and fix failures. A PR is ready only when CI is green.
-- Wait for the owner to approve the PR before running a code review. Then,
-  before merging, run one full review and one check of just the fixes. Upstream
-  sync PRs do not wait for approval. See
-  [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
-  `high` or `xhigh` effort, and when to go beyond the one check.
-- Do not merge unless the owner asks you to. "Ship it" asks for the review, any
-  fixes, and then the merge. The owner normally approves after testing on
-  hardware. Upstream sync PRs are the exception; see below.
+  else has pushed to it.
+- When adapting another person's work, credit the original human author with
+  `Co-Authored-By`.
+- Open the PR as a draft while work is in progress, and fill in the
+  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md). Reviews and merging
+  follow [AGENTS.md](../../AGENTS.md#reviews-and-merging).
 
 ### Syncing With Upstream
 
@@ -72,23 +23,19 @@ required check fails on upstream's code (for example a compiler warning), make
 the smallest fix and list it in the PR. Paths below are from the repository
 root.
 
-- **Fork-owned; keep the fork's version:** `SCOPE.md`,
+- **Fork-owned; keep the fork's version:** `AGENTS.md`, `SCOPE.md`,
   `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`,
-  `.agents/rules/git-workflow.md`, `.agents/skills/firmware-handoff/`,
-  `.agents/skills/scope-discipline/`, `.clang-tidy`, `bin/clang-tidy-check`,
-  `ruff.toml`, `eslint.config.mjs`, `package.json`, and `package-lock.json`. Read upstream's change for technical
+  `.agents/rules/git-workflow.md`, `.agents/rules/testing-debugging.md`,
+  `.clang-tidy`, `bin/clang-tidy-check`, `ruff.toml`, `eslint.config.mjs`,
+  `package.json`, and `package-lock.json`. Read upstream's change for technical
   facts worth porting, but do not take its policy.
-- **Fork sections in shared files:** in `AGENTS.md`, keep the fork's "This
-  fork", "How agents work here", "Verification is not optional", and "Firmware
-  handoff" sections, the routing-table row for "New features, apps, ...", and
-  the "Start here" wording ("tie it to the requirement", verifying for the
-  owner). Upstream's "Human ownership" and "Mandatory firmware handoff"
-  sections stay deleted. The same applies to the fork edits in
-  `.agents/README.md`, `.agents/rules/testing-debugging.md`,
-  `.agents/rules/ui-activities.md`, the AGENTS.md intro paragraph (x4c memory
-  target), `.agents/rules/hardware-resources.md` (memory facts, "Resource
-  target", x4c size comparison), `.agents/rules/architecture-hal.md`
-  (framebuffer line), `.github/workflows/ci.yml` (x4c-only build matrix,
+- **Deleted in the fork; keep deleted:** `.agents/skills/`,
+  `.agents/README.md`, and `.agents/rules/environment.md`. If upstream changes
+  one, port any new technical fact to the matching rules file.
+- **Fork edits in shared files:** keep the fork's edits in
+  `.agents/rules/ui-activities.md`, `.agents/rules/hardware-resources.md`
+  (memory facts, "Resource target", x4c size comparison), `.agents/rules/architecture-hal.md`
+  (framebuffer and build lines), `.github/workflows/ci.yml` (x4c-only build matrix,
   `all-boards` label, concurrency, x4c cppcheck),
   `.github/scripts/pr-firmware-comment.js` and `firmware-size-comparison.js`
   (built-board list, cancelled and superseded runs, missing-baseline wording),
