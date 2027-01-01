@@ -7,7 +7,7 @@ and `src/activities/devotional`.
 ## Location
 
 Name the file `devotional.epub` and put it in the root of the SD card. Letter
-case does not matter. **Daily Devotional** is on the Home screen while the file
+case does not matter. **Daily Devotion** is on the Home screen while the file
 is there. The file does not appear in the Library or in recent books.
 
 ## EPUB layout

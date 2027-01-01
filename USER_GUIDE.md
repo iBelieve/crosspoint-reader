@@ -51,7 +51,7 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
     - [5.2 Bookmarks](#52-bookmarks)
     - [5.3 Clippings and Highlights](#53-clippings-and-highlights)
     - [5.4 Bible (X4 Classic only)](#54-bible-x4-classic-only)
-    - [5.5 Daily Devotional (X4 Classic only)](#55-daily-devotional-x4-classic-only)
+    - [5.5 Daily Devotion (X4 Classic only)](#55-daily-devotion-x4-classic-only)
   - [6. Current Limitations \& Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues \& Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
 
@@ -821,9 +821,9 @@ Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. 
 
 **Reading time:** in a Bible, time on a page also counts when you leave it by a chapter skip, a jump to a chapter, bookmark, or clipping, a version switch, or a forward turn from a remote. Time spent in the picker or the menu does not count.
 
-### 5.5 Daily Devotional (X4 Classic only)
+### 5.5 Daily Devotion (X4 Classic only)
 
-Copy a devotional EPUB to the root of the SD card as `devotional.epub`. **Daily Devotional** then appears on the Home screen and opens today's entry. The [devotional file format](docs/devotional-format.md) describes the EPUB, and includes a script that checks one. The devotional stays out of the Library and recent books, so your regular book keeps its place on Home. If the Library already lists it, choose **Refresh Library** once.
+Copy a devotional EPUB to the root of the SD card as `devotional.epub`. **Daily Devotion** then appears on the Home screen and opens today's entry. The [devotional file format](docs/devotional-format.md) describes the EPUB, and includes a script that checks one. The devotional stays out of the Library and recent books, so your regular book keeps its place on Home. If the Library already lists it, choose **Refresh Library** once.
 
 - Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day.
 - Hold **Confirm** while reading or in the calendar to open the reader menu, whatever **Menu long press** is set to.

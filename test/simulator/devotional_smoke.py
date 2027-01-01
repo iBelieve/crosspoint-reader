@@ -35,8 +35,8 @@ def new_card(program, out, name):
 
 
 def open_from_home(target):
-    # Home starts on the recent book; Library, Bible and then Daily Devotional follow.
-    script = Script().screen("Daily | Devotional")
+    # Home starts on the recent book; Library, Bible and then Daily Devotion follow.
+    script = Script().screen("Daily | Devotion")
     return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
 
 
@@ -89,7 +89,7 @@ def case_missing(program, out):
     card = Card(program, out, "devotional-missing", bibles=())
     try:
         screens = card.run(Script().screen("File | Transfer").idle(300))
-        check(not any("Devotional" in s for s in screens), "Home lists a devotional that is not there")
+        check(not any("Devotion" in s for s in screens), "Home lists a devotional that is not there")
         make_sample_epub(card.sd / "devotional.epub")
         card.run(go_home(open_from_home("No dated entries found")))
     finally:
