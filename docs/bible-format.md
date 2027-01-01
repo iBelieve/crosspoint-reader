@@ -105,7 +105,7 @@ italics come from `style.css`, which follows the look of the BSB's own PDF:
   with `font-weight: normal` is not bold.
 - In a Bible, a gap of half a line follows every paragraph, and nothing has a
   first-line indent, whatever the Extra Paragraph Spacing and Paragraph
-  Indentation settings and the stylesheet's `text-indent`. The firmware adds no
+  Indentation settings and a positive `text-indent` in the stylesheet. The firmware adds no
   gap below a heading, so the stylesheet sets that space.
 - Verse lookup reads only the verse wrapper, so digits in a heading are not verse
   numbers. Switching versions from the first page of a chapter opens the first

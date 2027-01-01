@@ -307,7 +307,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 - **Paragraph Indentation**: Set first-line paragraph indentation in **Text Settings → Layout** or the web settings page:
   - "Book's Style" - Follow the EPUB's CSS `text-indent` when **Embedded Style** is on, or use no indent when it is off.
   - "0"–"5" - Override non-negative first-line indentation with a fixed width in spaces ("0" keeps the first line flush). Negative hanging indents from the book's CSS are preserved when **Embedded Style** is on.
-  - Bibles ignore this setting: a gap separates their paragraphs, and every line starts at the margin.
+  - Bibles ignore this setting: a gap separates their paragraphs, and no paragraph has a first-line indent.
 
 - **Dictionary**: Select the StarDict dictionary used for word lookups while reading, or "None" to disable lookups. *(Only shown when at least one dictionary folder exists under `/dictionaries/` on the SD card — see [docs/dictionary.md](docs/dictionary.md) for setup and usage.)*
 
