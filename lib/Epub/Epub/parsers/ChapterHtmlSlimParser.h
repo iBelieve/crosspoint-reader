@@ -40,8 +40,8 @@ class ChapterHtmlSlimParser {
   int skipUntilDepth = INT_MAX;
   int boldUntilDepth = INT_MAX;
   int italicUntilDepth = INT_MAX;
-  // Headings are not hyphenated: a title split across lines mid-word reads badly.
-  bool blockHyphenationEnabled() const { return hyphenationEnabled && !blockStyleStack.back().isHeading; }
+  // Whether a block laid out with this style may hyphenate. Table cells do not ask: their columns are narrow.
+  bool blockHyphenationEnabled(const BlockStyle& style) const;
   // buffer for building up words from characters, will auto break if longer than this
   // leave one char at end for null pointer
   char partWordBuffer[MAX_WORD_SIZE + 1] = {};

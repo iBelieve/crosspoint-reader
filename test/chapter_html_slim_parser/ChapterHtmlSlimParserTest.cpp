@@ -516,6 +516,92 @@ TEST_F(ChapterHtmlSlimParserTest, HeadingBlocksAreNotHyphenated) {
   parser.abortParse();
 }
 
+TEST_F(ChapterHtmlSlimParserTest, OnlyJustifiedTextOrLeftAlignedProseIsHyphenated) {
+  const XML_Char* none[] = {nullptr};
+  const auto hyphenated = [&] {
+    ChapterHtmlSlimParser::characterData(&parser, "word ", 5);
+    return parser.currentTextBlock->isHyphenationEnabled();
+  };
+  const auto inBlock = [&](const char* name, const char* style) {
+    const XML_Char* attributes[] = {style ? "style" : nullptr, style, nullptr};
+    ChapterHtmlSlimParser::startElement(&parser, name, attributes);
+    const bool result = hyphenated();
+    ChapterHtmlSlimParser::endElement(&parser, name);
+    return result;
+  };
+  const auto inListItem = [&](const bool nestedParagraph) {
+    ChapterHtmlSlimParser::startElement(&parser, "ul", none);
+    ChapterHtmlSlimParser::startElement(&parser, "li", none);
+    if (nestedParagraph) ChapterHtmlSlimParser::startElement(&parser, "p", none);
+    const bool result = hyphenated();
+    if (nestedParagraph) ChapterHtmlSlimParser::endElement(&parser, "p");
+    ChapterHtmlSlimParser::endElement(&parser, "li");
+    ChapterHtmlSlimParser::endElement(&parser, "ul");
+    return result;
+  };
+  parser.hyphenationEnabled = true;
+  parser.embeddedStyle = true;
+  parser.cssParser = &cssParser;
+
+  // The book's own alignment.
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::None);
+  parser.beginParse();
+  EXPECT_TRUE(inBlock("p", nullptr));
+  EXPECT_TRUE(inBlock("p", "text-align: justify"));
+  EXPECT_FALSE(inBlock("p", "text-align: center"));
+  EXPECT_FALSE(inBlock("p", "text-align: right"));
+  EXPECT_FALSE(inBlock("p", "text-align: left"));
+  EXPECT_FALSE(inBlock("pre", nullptr));
+  EXPECT_TRUE(inListItem(false));
+  EXPECT_TRUE(inListItem(true));
+  EXPECT_TRUE(hyphenated());
+  parser.abortParse();
+
+  // The reader aligns everything left: prose follows the setting, lists do not.
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Left);
+  parser.beginParse();
+  EXPECT_TRUE(inBlock("p", nullptr));
+  EXPECT_FALSE(inBlock("pre", nullptr));
+  EXPECT_FALSE(inListItem(false));
+  EXPECT_FALSE(inListItem(true));
+  EXPECT_TRUE(hyphenated());  // straight after </ul>
+  parser.abortParse();
+
+  for (const auto align : {CssTextAlign::Center, CssTextAlign::Right}) {
+    parser.paragraphAlignment = static_cast<uint8_t>(align);
+    parser.beginParse();
+    EXPECT_FALSE(inBlock("p", nullptr));
+    parser.abortParse();
+  }
+
+  parser.hyphenationEnabled = false;
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  parser.beginParse();
+  EXPECT_FALSE(inBlock("p", nullptr));
+  parser.abortParse();
+}
+
+#if CROSSPOINT_BIBLE
+TEST_F(ChapterHtmlSlimParserTest, BiblePoetryAndListsAreNotHyphenated) {
+  parser.hyphenationEnabled = true;
+  for (const bool devotional : {false, true}) {
+    parser.setBibleLayout(!devotional);
+    parser.setDevotionalLayout(devotional);
+    for (const auto align : {CssTextAlign::Justify, CssTextAlign::Left}) {
+      parser.paragraphAlignment = static_cast<uint8_t>(align);
+      for (const char* kind : {"poetry", "list", "prose"}) {
+        const XML_Char* attributes[] = {"class", kind, nullptr};
+        parser.beginParse();
+        ChapterHtmlSlimParser::startElement(&parser, "p", attributes);
+        ChapterHtmlSlimParser::characterData(&parser, "word ", 5);
+        EXPECT_EQ(parser.currentTextBlock->isHyphenationEnabled(), std::string_view(kind) == "prose") << kind;
+        parser.abortParse();
+      }
+    }
+  }
+}
+#endif
+
 TEST_F(ChapterHtmlSlimParserTest, SpanWithHiddenAttributeShouldBeSkipped) {
   const XML_Char* attributes[] = {"hidden", "hidden", nullptr};
 

@@ -36,7 +36,9 @@ void relayout(PreviewLayout& layout, const GfxRenderer& renderer, int fontId, in
   style.alignment = toCssAlign(SETTINGS.paragraphAlignment);
   style.textAlignDefined = true;  // honor the user's choice; RTL auto-detected from text
 
-  ParsedText parsed(SETTINGS.hyphenationEnabled != 0, SETTINGS.focusReadingEnabled != 0, style,
+  // Centered and right-aligned text is never hyphenated, as in ChapterHtmlSlimParser::blockHyphenationEnabled().
+  const bool canHyphenate = style.alignment == CssTextAlign::Justify || style.alignment == CssTextAlign::Left;
+  ParsedText parsed(SETTINGS.hyphenationEnabled != 0 && canHyphenate, SETTINGS.focusReadingEnabled != 0, style,
                     SETTINGS.paragraphIndentSpaces);
 
   // Feed one space-separated word at a time; addWord handles NFC/CJK/RTL/focus splitting

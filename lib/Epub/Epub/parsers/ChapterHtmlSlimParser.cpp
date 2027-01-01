@@ -917,6 +917,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     currentTextBlock->suppressFirstLineIndent();
     auto& style = currentTextBlock->getBlockStyle();
     if (style.alignment == CssTextAlign::Justify) style.alignment = CssTextAlign::Left;
+    if (!insideTableCell) currentTextBlock->setHyphenationEnabled(false);
   }
 
 #if CROSSPOINT_BIBLE
@@ -1006,6 +1007,20 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
   if (currentTextBlock && (hasText || effectivePreserveWhitespace)) currentTextBlock->suppressFirstLineIndent();
 }
 
+bool ChapterHtmlSlimParser::blockHyphenationEnabled(const BlockStyle& style) const {
+  // A heading split across lines mid-word reads badly, and ragged text has no gaps for a hyphen to close.
+  if (!hyphenationEnabled || blockStyleStack.back().isHeading) return false;
+  if (style.alignment == CssTextAlign::Justify) return true;
+  // Left-aligned prose still hyphenates when the reader chose that alignment for everything.
+  if (style.alignment != CssTextAlign::Left || paragraphAlignment != static_cast<uint8_t>(CssTextAlign::Left)) {
+    return false;
+  }
+#if CROSSPOINT_BIBLE
+  if (lineParagraph) return false;
+#endif
+  return listStack.empty();
+}
+
 // start a new text block if needed
 #if CROSSPOINT_BIBLE
 void ChapterHtmlSlimParser::markLineWrap() {
@@ -1025,8 +1040,8 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     // already have a text block running and it is empty - just reuse it
     if (currentTextBlock->isEmpty()) {
       if (paragraphEnd) currentTextBlock->resetFirstLineIndent();
-      // The reused block may have been created on the other side of a heading boundary.
-      currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled());
+      // The reused block may have been created for a different kind of text.
+      currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled(blockStyle));
       // The stack accumulates horizontal margins and text properties from ancestors.
       // Vertical margins are per-element and not inherited through the stack, but
       // container elements deposit their vertical margins on the empty block when they
@@ -1044,6 +1059,7 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     // block-level child (<p>, <div>, etc.) opens, reuse the block instead of flushing
     // the bullet to its own line. The bullet stays inline with the child's text.
     if (listItemBulletOnly) {
+      currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled(blockStyle));
       const auto style = currentTextBlock->getBlockStyle();
       currentTextBlock->setBlockStyle(style.getCombinedBlockStyle(blockStyle, BlockStyle::CombineAxis::Vertical));
       listItemBulletOnly = false;
@@ -1058,13 +1074,13 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
   if (stopRequested) return;
   dropCap.firstLetterPending = false;
   inlineSize = InlineSizeState{};
-  currentTextBlock =
-      makeUniqueNoThrow<ParsedText>(blockHyphenationEnabled(), focusReadingEnabled, blockStyle, paragraphIndentSpaces);
+  currentTextBlock = makeUniqueNoThrow<ParsedText>(blockHyphenationEnabled(blockStyle), focusReadingEnabled, blockStyle,
+                                                   paragraphIndentSpaces);
   if (!currentTextBlock) {
     // Evict rebuildable caches and retry once before failing the build.
     freeink::MemoryManager::instance().ensureFree(4 * 1024);
-    currentTextBlock = makeUniqueNoThrow<ParsedText>(blockHyphenationEnabled(), focusReadingEnabled, blockStyle,
-                                                     paragraphIndentSpaces);
+    currentTextBlock = makeUniqueNoThrow<ParsedText>(blockHyphenationEnabled(blockStyle), focusReadingEnabled,
+                                                     blockStyle, paragraphIndentSpaces);
   }
   if (!currentTextBlock) {
     LOG_ERR("EHP", "OOM: ParsedText");
@@ -2651,8 +2667,8 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   if (!self->currentTextBlock) {
     const BlockStyle flowStyle =
         self->blockStyleStack.empty() ? BlockStyle() : self->blockStyleStack.back().withoutBottom();
-    self->currentTextBlock = makeUniqueNoThrow<ParsedText>(self->hyphenationEnabled, self->focusReadingEnabled,
-                                                           flowStyle, self->paragraphIndentSpaces);
+    self->currentTextBlock = makeUniqueNoThrow<ParsedText>(
+        self->blockHyphenationEnabled(flowStyle), self->focusReadingEnabled, flowStyle, self->paragraphIndentSpaces);
     if (!self->currentTextBlock) {
       LOG_ERR("EHP", "OOM: text block for character data");
       return;
@@ -3061,8 +3077,8 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
 
     const BlockStyle flowStyle =
         self->blockStyleStack.empty() ? BlockStyle() : self->blockStyleStack.back().withoutBottom();
-    self->currentTextBlock = makeUniqueNoThrow<ParsedText>(self->hyphenationEnabled, self->focusReadingEnabled,
-                                                           flowStyle, self->paragraphIndentSpaces);
+    self->currentTextBlock = makeUniqueNoThrow<ParsedText>(
+        self->blockHyphenationEnabled(flowStyle), self->focusReadingEnabled, flowStyle, self->paragraphIndentSpaces);
     if (!self->currentTextBlock) {
       LOG_ERR("EHP", "OOM: text block after table");
     }
@@ -3134,6 +3150,11 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   if ((strcmp(name, "ul") == 0 || strcmp(name, "ol") == 0) && !self->listStack.empty() &&
       self->listStack.back().depth == self->depth) {
     self->listStack.pop_back();
+    // The block opened by </ul> was made while the list was still open.
+    if (self->currentTextBlock && self->currentTextBlock->isEmpty()) {
+      self->currentTextBlock->setHyphenationEnabled(
+          self->blockHyphenationEnabled(self->currentTextBlock->getBlockStyle()));
+    }
   }
   if (strcmp(name, "html") == 0) {
     self->htmlEnded_ = true;
