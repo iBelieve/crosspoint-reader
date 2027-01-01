@@ -49,6 +49,8 @@
 #include "bible/BibleLibrary.h"
 #include "bible/BiblePickerActivity.h"
 #include "devotional/DevotionalReaderHooks.h"
+#include "readingplan/PlanReaderHooks.h"
+#include "readingplan/ReadingPlanActivity.h"
 #endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
@@ -443,14 +445,25 @@ void ActivityManager::goToDevotional() {
   goToReader(std::move(path));
 }
 
+void ActivityManager::goToReadingPlan() {
+  auto plan = makeUniqueNoThrow<ReadingPlanActivity>(renderer, mappedInput);
+  if (!plan) {
+    LOG_ERR("ACT", "OOM: reading plan");
+    return;
+  }
+  replaceActivity(std::move(plan));
+}
+
 HomeMenuItem ActivityManager::leavingReader() const {
   const Activity* root = stackActivities.empty() ? currentActivity.get() : stackActivities.front().get();
   if (!root) return HomeMenuItem::NONE;
   if (root->isReaderActivity()) {
     const std::string& path = static_cast<const ReaderActivity*>(root)->bookPath;
     if (devotional::isDevotionalPath(path)) return HomeMenuItem::DEVOTIONAL;
-    return bible::isBiblePath(path) ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+    if (!bible::isBiblePath(path)) return HomeMenuItem::NONE;
+    return planReader::reading() ? HomeMenuItem::READING_PLAN : HomeMenuItem::BIBLE;
   }
+  if (root->name == ReadingPlanActivity::NAME) return HomeMenuItem::READING_PLAN;
   return root->name == BiblePickerActivity::NAME ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
 }
 

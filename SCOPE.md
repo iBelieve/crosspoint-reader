@@ -23,6 +23,8 @@ owner will use on the device regularly.
     navigation, references, and search.
   * **Daily devotional:** an EPUB with one entry for each day, opened at
     today's entry.
+  * **Daily readings:** a Bible reading plan with five readings a week, opened
+    in the installed Bible, with progress tracking and Sunday readings.
 * **Other interactive apps** when they suit an e-ink screen and the device's
   buttons: short, mostly static screens and little animation.
 * **Sync or import for those apps** (for example deck or progress import) when

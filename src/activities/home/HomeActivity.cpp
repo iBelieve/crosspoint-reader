@@ -29,6 +29,7 @@
 #include "util/BookProgress.h"
 #if CROSSPOINT_BIBLE
 #include "activities/devotional/DevotionalReaderHooks.h"
+#include "activities/readingplan/ReadingPlanStore.h"
 #endif
 
 int HomeActivity::getMenuItemCount() const {
@@ -38,6 +39,7 @@ int HomeActivity::getMenuItemCount() const {
 #endif
 #if CROSSPOINT_BIBLE
   ++count;
+  if (hasPlan) ++count;
   if (hasDevotional) ++count;
 #endif
   if (!recentBooks.empty()) {
@@ -278,6 +280,7 @@ void HomeActivity::onEnter() {
   Activity::onEnter();
 
 #if CROSSPOINT_BIBLE
+  hasPlan = planStore::installed();
   hasDevotional = devotionalReader::installed();
 #endif
 
@@ -294,7 +297,7 @@ void HomeActivity::onEnter() {
     resolveGridCoverPaths();
     coverGridUi->begin(recentBooks, hasContinueReading);
 #if CROSSPOINT_BIBLE
-    coverGridUi->setShowDevotional(hasDevotional);
+    coverGridUi->setShown(hasPlan, hasDevotional);
 #endif
   } else if (hasContinueReading &&
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
@@ -371,6 +374,9 @@ void HomeActivity::loop() {
 #if CROSSPOINT_BIBLE
       case HomeMenuItem::BIBLE:
         activityManager.goToBible();
+        break;
+      case HomeMenuItem::READING_PLAN:
+        activityManager.goToReadingPlan();
         break;
       case HomeMenuItem::DEVOTIONAL:
         activityManager.goToDevotional();
@@ -606,6 +612,10 @@ void HomeActivity::render(RenderLock&&) {
   if (hasDevotional) {
     menuItems.insert(menuItems.begin() + 1, tr(STR_DEVOTIONAL));
     menuIcons.insert(menuIcons.begin() + 1, Devotional);
+  }
+  if (hasPlan) {
+    menuItems.insert(menuItems.begin() + 1, tr(STR_DAILY_READING));
+    menuIcons.insert(menuIcons.begin() + 1, Book);  // until the plan has an icon of its own
   }
   menuItems.insert(menuItems.begin() + 1, tr(STR_BIBLE));
   menuIcons.insert(menuIcons.begin() + 1, Bible);

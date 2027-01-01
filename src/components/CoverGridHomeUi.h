@@ -24,7 +24,10 @@ class CoverGridHomeUi final : public UiAppHost {
   void refreshCoverPaths();
   void setSelection(int selection) { selected = selection; }
 #if CROSSPOINT_BIBLE
-  void setShowDevotional(const bool show) { showDevotional = show; }
+  void setShown(const bool plan, const bool devotional) {
+    showPlan = plan;
+    showDevotional = devotional;
+  }
 #endif
   int selectedAction(const MappedInputManager& input);
   // Exact generation height, shared by every slot and recorded during draw.
@@ -64,8 +67,9 @@ class CoverGridHomeUi final : public UiAppHost {
   freeink::ui::Rect gridBounds{};
   freeink::ui::TabBarProps tabs;
 #if CROSSPOINT_BIBLE
-  std::array<freeink::ui::TabItem, 5> tabItems;
-  std::array<const uint8_t*, 5> tabIcons;
+  std::array<freeink::ui::TabItem, 6> tabItems;
+  std::array<const uint8_t*, 6> tabIcons;
+  bool showPlan = false;
   bool showDevotional = false;
 #else
   std::array<freeink::ui::TabItem, 3> tabItems;

@@ -24,6 +24,7 @@
 #if CROSSPOINT_BIBLE
 #include "activities/bible/BibleReaderState.h"
 #include "activities/devotional/DevotionalReaderState.h"
+#include "activities/readingplan/PlanReaderState.h"
 #endif
 
 class EpubReaderActivity final : public ReaderActivity {
@@ -346,6 +347,25 @@ class EpubReaderActivity final : public ReaderActivity {
   bool turnDevotionalYear(bool forward);
   bool openDevotionalYear(int year, devotional::Day day, bool lastPage);
   bool skipChapter(int amount);
+
+  // A reading of the plan in the open Bible, in activities/readingplan/PlanReaderHooks.cpp. Null otherwise.
+  std::unique_ptr<PlanReaderState> planState;
+  void loadPlan();
+  void closePlan();
+  bool setPlanReading(readingplan::Key key);
+  void findPlanOffsets();
+  void startPlanPassage(int passage, bool atEnd);
+  bool atPlanPassageEnd() const;
+  bool atPlanPassageStart() const;
+  bool turnPlanPassage(bool forward);
+  bool skipPlanPassage(int amount);
+  bool savePlanPlace(int spine, int page, int pageCount, std::optional<uint32_t> offset) const;
+  void openPlan();
+  void openPlanReading(readingplan::Key key);
+  void showPlanDone();
+  void carryPlanTo(const std::string& biblePath) const;
+  // True when the turn left the devotional's year or the plan's passage, and is done.
+  bool turnPastEnd(bool forward);
 
 #endif
   bool loadBook() override;

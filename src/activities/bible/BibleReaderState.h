@@ -11,6 +11,7 @@
 struct BibleReaderState {
   bible::Index index;
   bool hideVerses = false;
+  bool inPlan = false;  // open for a reading of the plan, which keeps its own place
   std::vector<bible::Version> versions;
   bool versionsScanned = false;
   bible::CarriedVerse carried;

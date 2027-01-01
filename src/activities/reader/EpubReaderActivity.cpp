@@ -266,6 +266,7 @@ EpubReaderActivity::~EpubReaderActivity() {
 #if CROSSPOINT_BIBLE
   saveBible();
   saveDevotional();
+  closePlan();
   if (bible::isBiblePath(bookPath) || devotional::isDevotionalPath(bookPath)) pendingReadFolderMove = false;
 #endif
   if (pendingReadFolderMove && epub) {
@@ -364,6 +365,7 @@ bool EpubReaderActivity::loadBook() {
 #if CROSSPOINT_BIBLE
   loadBible(progressLoaded);
   loadDevotional();
+  loadPlan();
 
 #endif
   // A finished book reopens on its last page.
@@ -847,6 +849,10 @@ void EpubReaderActivity::loop() {
   if (bibleState) {
     saveFirstBibleMove();
     if (bibleState->deferredAction >= 0 && runDeferredBibleAction()) return;
+    if (planState && planState->finished) {
+      showPlanDone();
+      return;
+    }
   }
   if (devotionalState) {
     noteDevotionalShown();
@@ -1071,6 +1077,8 @@ void EpubReaderActivity::loop() {
   if (bibleState && (confirmLongPressed || confirmReleased)) {
     if (confirmLongPressed) {
       openReaderMenu();
+    } else if (planState) {
+      openPlan();
     } else {
       openBiblePicker();
     }
@@ -1212,10 +1220,11 @@ void EpubReaderActivity::loop() {
     bool succeeded = false;
     while (queued > 0 && section && !isAtEndOfBook()) {
 #if CROSSPOINT_BIBLE
-      if (devotionalState && turnDevotionalYear(forward)) {
+      if (turnPastEnd(forward)) {
         queuedTurnTouch = pendingManualTurnTouch;
         pendingManualTurnTouch = false;
-        return 0;  // another year's file opens next
+        requestUpdate();
+        return 0;  // another passage or another year's file opens next
       }
 #endif
       if (!pageTurnLocked(forward)) break;
@@ -1243,7 +1252,7 @@ void EpubReaderActivity::loop() {
   }
 
 #if CROSSPOINT_BIBLE
-  // Holding a page button skips a chapter of the Bible or a day of the devotional, whatever the setting.
+  // Holding a page button skips a chapter, a passage of the plan, or a day of the devotional, whatever the setting.
   const bool holdSkips = bibleState || devotionalState;
   auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, holdSkips);
 #else
@@ -1794,10 +1803,16 @@ void EpubReaderActivity::toggleAutoPageTurn(const uint8_t selectedPageTurnOption
   }
 }
 
+#if CROSSPOINT_BIBLE
+bool EpubReaderActivity::turnPastEnd(const bool forward) {
+  return (planState && turnPlanPassage(forward)) || (devotionalState && turnDevotionalYear(forward));
+}
+
+#endif
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   RenderLock lock;
 #if CROSSPOINT_BIBLE
-  if (devotionalState && turnDevotionalYear(isForwardTurn)) return true;
+  if (turnPastEnd(isForwardTurn)) return true;
   const bool turned = pageTurnLocked(isForwardTurn);
   if (bibleState && turned) readerSession.noteTurn(isForwardTurn, true);
   return turned;
@@ -1816,8 +1831,8 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
   clearDeferredReposition();
   bool morePages = section->isBuilding();
 #if CROSSPOINT_BIBLE
-  // The render lays out the rest of a half-built day.
-  morePages = morePages || (devotionalState && section->isPartial());
+  // The render lays out the rest of a half-built chapter.
+  morePages = morePages || ((devotionalState || planState) && section->isPartial());
 #endif
   if (isForwardTurn) {
     if (section->currentPage < section->pageCount - 1 || morePages) {
@@ -1865,6 +1880,7 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
 
 #if CROSSPOINT_BIBLE
 bool EpubReaderActivity::skipPages(int amount) {
+  if (planState) return skipPlanPassage(amount);
   if (devotionalState && !devotionalState->days.empty()) return skipDevotionalDay(amount);
   if (!bibleState && !devotionalState) return skipChapter(amount);
   const bool skipped = skipChapter(amount);
@@ -2492,6 +2508,15 @@ void EpubReaderActivity::clearDeferredReposition() {
 }
 
 bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageCount) {
+#if CROSSPOINT_BIBLE
+  if (planState) {
+    const bool known =
+        section && spineIndex == currentSpineIndex && currentPage >= 0 && currentPage < section->pageCount;
+    return savePlanPlace(
+        spineIndex, currentPage, pageCount,
+        known ? section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage)) : std::nullopt);
+  }
+#endif
   // The fallback position may only mean that the saved one could not be read. Keep that file until the reader
   // moves, and report success: a sync started here can still restore the position.
   if (spineIndex == fallbackSpineIndex && currentPage == 0 &&

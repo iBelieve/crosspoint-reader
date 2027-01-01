@@ -89,11 +89,11 @@ void EpubReaderMenuActivity::setBible(BibleReaderState& state, const int spineIn
     offered |= bible::rowBit(row);
     labels[static_cast<size_t>(row)] = item.labelId;
   }
-  labels[static_cast<size_t>(MenuRow::GoToChapter)] = StrId::STR_BIBLE_GO_TO_CHAPTER;
+  labels[static_cast<size_t>(MenuRow::GoToChapter)] = state.inPlan ? StrId::STR_PLAN : StrId::STR_BIBLE_GO_TO_CHAPTER;
   labels[static_cast<size_t>(MenuRow::Version)] = StrId::STR_BIBLE_VERSION;
   labels[static_cast<size_t>(MenuRow::VerseNumbers)] = StrId::STR_BIBLE_VERSE_NUMBERS;
   MenuRow rows[static_cast<size_t>(MenuRow::Count)];
-  const size_t count = bible::selectMenuRows(offered, state.versions.size(), rows);
+  const size_t count = bible::selectMenuRows(offered, state.versions.size(), rows, state.inPlan);
   menuItems.clear();
   for (size_t i = 0; i < count; ++i) menuItems.push_back({actionOf(rows[i]), labels[static_cast<size_t>(rows[i])]});
   buildMenuRowItems();
@@ -251,7 +251,7 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
 void EpubReaderActivity::saveBible() {
   // A version that did not open leaves its switch behind, which must not move a later opening.
   if (pendingSwitch.path == bookPath) pendingSwitch = {};
-  if (!bibleState) return;
+  if (!bibleState || bibleState->inPlan) return;
   if (pageRendered.load(std::memory_order_acquire)) {
     bibleStore::rememberPlace(bibleState->index, bibleState->index.chapterAt(currentSpineIndex));
   }
@@ -263,7 +263,7 @@ void EpubReaderActivity::saveBible() {
 
 void EpubReaderActivity::noteBibleMove(const bool counted) {
   bibleState->moveDrawn = false;
-  bibleState->moved = true;
+  bibleState->moved = !bibleState->inPlan;
   bibleState->movedAt = readingSessionLog::clockNow();
   bibleState->carried = {};
   if (counted) readerSession.noteTurn(true, true);
@@ -389,7 +389,11 @@ void EpubReaderActivity::openBibleMenu() {
 bool EpubReaderActivity::handleBibleAction(const Action action) {
   const MenuRow row = rowOf(action);
   if (row == MenuRow::GoToChapter) {
-    openBiblePicker();
+    if (planState) {
+      openPlan();
+    } else {
+      openBiblePicker();
+    }
     return true;
   }
   if (row == MenuRow::Version) {
@@ -442,10 +446,12 @@ void EpubReaderActivity::switchBibleVersion() {
     const int64_t epoch = readingSessionLog::clockNow(&fromChip);
     readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
   }
+  if (planState) carryPlanTo(pendingSwitch.path);
   if (!activityManager.goToReader(pendingSwitch.path)) pendingSwitch = {};
 }
 
 void EpubReaderActivity::noteBibleForSleep(CrossPointPosition position) {
+  if (planState) return;  // a reading's place is not synced
   saveBible();
   saveDevotional();
   if (!section && !isAtEndOfBook()) {

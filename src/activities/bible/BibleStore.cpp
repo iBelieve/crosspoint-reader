@@ -65,6 +65,13 @@ void bibleStore::rememberPlace(const bible::Index& index, const bible::Chapter a
   if (bible::rememberPlace(saved, index, at)) saveState();
 }
 
+void bibleStore::rememberVersion(const std::string_view id) {
+  state();
+  if (saved.bible == id) return;
+  saved.bible = id;
+  saveState();
+}
+
 void bibleStore::setVerseNumbers(const bool shown) {
   state();
   saved.verseNumbers = shown;

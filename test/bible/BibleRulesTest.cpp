@@ -17,6 +17,15 @@ std::vector<MenuRow> rowsFor(const MenuRows offered, const size_t versions) {
 Version version(const std::string& file, const std::string& id) { return {"/Bibles/" + file, id, id + " title"}; }
 }  // namespace
 
+TEST(BibleMenu, LeavesOutRowsThatWouldLeaveAPlanReading) {
+  MenuRow rows[static_cast<size_t>(MenuRow::Count)];
+  const size_t count = selectMenuRows(0xFFFF, 2, rows, true);
+  EXPECT_EQ(count, 11u);
+  for (const MenuRow row : {MenuRow::Bookmarks, MenuRow::ViewClippings, MenuRow::Sync}) {
+    EXPECT_EQ(std::count(rows, rows + count, row), 0);
+  }
+}
+
 TEST(BibleMenu, OrdersEveryRow) {
   const auto rows = rowsFor(0xFFFF, 2);
   ASSERT_EQ(rows.size(), 14u);

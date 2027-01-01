@@ -1,9 +1,12 @@
 # Reading plan format
 
 The daily Bible reading on the X4 Classic follows a plan stored in a text file.
-The file names passages only; the text comes from a Bible in `/Bibles` (see
+The file names only passages; the text comes from a Bible in `/Bibles` (see
 [bible-format.md](bible-format.md)). The parser is in
 `lib/ReadingPlan/ReadingPlan.cpp`.
+
+The SD card holds the plan as `/Bibles/reading-plan.txt` and the optional Sunday
+readings as `/Bibles/lectionary.txt`.
 
 ## Plan file
 
@@ -66,7 +69,8 @@ crosspoint-lectionary	1
 
 After the first line, each line holds a date from 2000 to 2099, a name of at most
 64 bytes, and one to eight passages. Lines are sorted by date, which may be a
-weekday, and several lines may share one.
+weekday, and several lines may share one. The reader shows Sundays only, and the
+last line for a date.
 
 ## Calendar
 
@@ -90,3 +94,6 @@ lectionary readings. `done` lists the week and day of each finished reading. `st
 with some passages read, and a number whose bits say which: 1 for the first
 passage, 2 for the second, 4 for the third, 8 for the fourth. Readings that the plan no longer has
 are kept. Later firmware must keep reading version 1.
+
+`/.crosspoint/reading-plan.json` holds the page last read in a reading. It can be
+deleted safely.

@@ -12,6 +12,7 @@
 #include <PersistableStore.h>
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cstdio>
 #include <ctime>
@@ -136,6 +137,15 @@ int devotionalReader::yearPercent(const Epub& epub) {
     }
   }
   return 0;
+}
+
+int32_t devotionalReader::today() {
+  const devotional::Date date = dateNow();
+  if (date.year == 0) return -1;
+  const std::chrono::year_month_day day{std::chrono::year(date.year),
+                                        std::chrono::month(static_cast<unsigned>(date.day.month)),
+                                        std::chrono::day(static_cast<unsigned>(date.day.day))};
+  return static_cast<int32_t>(std::chrono::sys_days(day).time_since_epoch().count());
 }
 
 void devotionalReader::openToday() {

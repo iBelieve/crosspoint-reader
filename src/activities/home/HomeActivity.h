@@ -17,6 +17,7 @@ class HomeActivity final : public Activity {
   bool recentsLoaded = false;
   bool firstRenderDone = false;
 #if CROSSPOINT_BIBLE
+  bool hasPlan = false;
   bool hasDevotional = false;
 #endif
   bool hasContinueReading = false;
@@ -46,6 +47,8 @@ class HomeActivity final : public Activity {
 #if CROSSPOINT_BIBLE
     if (item == HomeMenuItem::BIBLE) return i;
     ++i;
+    if (hasPlan && item == HomeMenuItem::READING_PLAN) return i;
+    if (hasPlan) ++i;
     if (hasDevotional && item == HomeMenuItem::DEVOTIONAL) return i;
     if (hasDevotional) ++i;
 #endif
@@ -63,6 +66,7 @@ class HomeActivity final : public Activity {
     if (idx == i++) return HomeMenuItem::LIBRARY;
 #if CROSSPOINT_BIBLE
     if (idx == i++) return HomeMenuItem::BIBLE;
+    if (hasPlan && idx == i++) return HomeMenuItem::READING_PLAN;
     if (hasDevotional && idx == i++) return HomeMenuItem::DEVOTIONAL;
 #endif
 #if CROSSPOINT_FLASHCARDS

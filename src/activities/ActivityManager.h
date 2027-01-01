@@ -19,7 +19,7 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, SETTINGS_MENU, BIBLE, DEVOTIONAL };
+enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, SETTINGS_MENU, BIBLE, DEVOTIONAL, READING_PLAN };
 
 /**
  * ActivityManager
@@ -48,7 +48,7 @@ class ActivityManager {
 #endif
 
 #if CROSSPOINT_BIBLE
-  // BIBLE or DEVOTIONAL while that reader closes, otherwise NONE.
+  // The Home entry of the Bible, plan or devotional that is closing, otherwise NONE.
   HomeMenuItem leavingReader() const;
 #endif
   void exitActivity(const RenderLock& lock);
@@ -108,6 +108,7 @@ class ActivityManager {
 #if CROSSPOINT_BIBLE
   void goToBible();
   void goToDevotional();
+  void goToReadingPlan();
 #endif
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);
   bool goToSleep(bool fromTimeout = false);

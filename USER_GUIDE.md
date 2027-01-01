@@ -52,6 +52,7 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
     - [5.3 Clippings and Highlights](#53-clippings-and-highlights)
     - [5.4 Bible (X4 Classic only)](#54-bible-x4-classic-only)
     - [5.5 Daily Devotion (X4 Classic only)](#55-daily-devotion-x4-classic-only)
+    - [5.6 Daily Reading (X4 Classic only)](#56-daily-reading-x4-classic-only)
   - [6. Current Limitations \& Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues \& Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
 
@@ -837,6 +838,22 @@ Each devotional EPUB covers one calendar year. Name it for its year, such as `20
 - If there is no file for the current year, the closest earlier one opens, with a message.
 
 **Sync:** each year's devotional syncs as a separate book. The most recent reading wins, as in the [Bible](#54-bible-x4-classic-only). When you are in today's entry and the server has another day, today's place is uploaded.
+
+### 5.6 Daily Reading (X4 Classic only)
+
+Copy a plan to the SD card as `/Bibles/reading-plan.txt`, beside your Bibles. **Daily Reading** then appears on the Home screen. For Sunday readings, also copy `/Bibles/lectionary.txt`. The [reading plan format](docs/reading-plan-format.md) describes both files.
+
+**Daily Reading** opens the plan on your next unread reading. Each row is a week, with its Sunday's date and five numbered readings. The current week is underlined. The passages of the selected reading are below, with a check beside each one you have read.
+
+- The front buttons move by one reading and the side buttons by one week. Hold a front button to move by a week, or a side button to move by four.
+- Press **Confirm** to read in the Bible version you used last. Hold **Confirm** to mark the reading done or not done yourself.
+- Turning past the end of a passage opens the next one. Turning past the last one marks the reading done and shows what is next. Hold a page button to skip between passages without marking them.
+- While reading, press **Confirm** for the plan, or hold it for the Bible menu. Verse numbers and text settings are the same as in the [Bible](#54-bible-x4-classic-only). Your place in the Bible itself does not move.
+- Week 1 starts on the Sunday of the week you first open the plan, or on the next one from Wednesday on. Readings from past weeks count as readings to catch up. The plan never skips them.
+- The **S** box holds the Sunday readings. They never count as readings to catch up. On a Sunday the plan opens on them if you are caught up.
+- If the clock is not set, the plan works without dates and without Sunday readings.
+
+Progress stays on this device and is not synced.
 
 ## 6. Current Limitations & Roadmap
 

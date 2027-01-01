@@ -34,6 +34,12 @@ struct DevotionalDayResult {
   int month = 1;
   int day = 1;
 };
+
+// A reading of the plan; day 0 is its Sunday. Week 0 asks for the plan screen.
+struct PlanReadingResult {
+  uint8_t week = 0;
+  uint8_t day = 0;
+};
 #endif
 
 struct PercentResult {
@@ -95,7 +101,7 @@ using ResultVariant =
                  PageResult, ClippingResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult
 #if CROSSPOINT_BIBLE
                  ,
-                 DevotionalDayResult
+                 DevotionalDayResult, PlanReadingResult
 #endif
                  >;
 

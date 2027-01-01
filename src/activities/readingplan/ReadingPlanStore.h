@@ -1,0 +1,38 @@
+#pragma once
+
+#include <PlanGuide.h>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+
+// The plan and lectionary in /Bibles, and /.crosspoint/plan-<id>.json and reading-plan.json.
+// See docs/reading-plan-format.md.
+namespace planStore {
+
+// True when the card has a plan, valid or not.
+bool installed();
+// The plan with its progress, and today's date. nullptr when it is missing or invalid, which is logged.
+std::unique_ptr<readingplan::Guide> load();
+// False when the progress could not be saved.
+bool save(const readingplan::Guide& guide);
+
+// Where the reader was in a reading. The Bible's own place is separate.
+struct Place {
+  std::string plan;
+  std::string bible;  // path
+  readingplan::Key key;
+  int passage = 0;
+  int spine = 0;
+  int page = 0;
+  int pageCount = 0;
+  std::optional<uint32_t> offset;
+  // The Bible was last open for this reading, so waking up returns to it.
+  bool open = false;
+};
+// Empty `plan` when there is none.
+Place loadPlace();
+bool savePlace(const Place& place);
+
+}  // namespace planStore

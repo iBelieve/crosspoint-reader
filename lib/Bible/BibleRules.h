@@ -34,7 +34,8 @@ constexpr MenuRows rowBit(const MenuRow row) { return static_cast<MenuRows>(1u <
 
 // Writes the rows to show, in order, and returns how many. `offered` holds the rows the
 // stock reader menu offers; the Bible's own rows are added.
-size_t selectMenuRows(MenuRows offered, size_t versionCount, MenuRow* out);
+// During a reading of the plan, rows that would leave it or sync its place are left out.
+size_t selectMenuRows(MenuRows offered, size_t versionCount, MenuRow* out, bool inPlan = false);
 
 // Actions that need the chapter's layout in memory. The end-of-book screen has none,
 // and sync runs there without it.

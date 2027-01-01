@@ -9,10 +9,14 @@
 
 namespace bible {
 
-size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow* out) {
+size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow* out, const bool inPlan) {
   MenuRows rows = static_cast<MenuRows>(offered | rowBit(MenuRow::VerseNumbers));
   rows = static_cast<MenuRows>(rows & ~rowBit(MenuRow::Version));
   if (versionCount >= 2) rows = static_cast<MenuRows>(rows | rowBit(MenuRow::Version));
+  if (inPlan) {
+    const int left = rowBit(MenuRow::Bookmarks) | rowBit(MenuRow::ViewClippings) | rowBit(MenuRow::Sync);
+    rows = static_cast<MenuRows>(rows & ~left);
+  }
   size_t count = 0;
   for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) {
     const auto row = static_cast<MenuRow>(i);

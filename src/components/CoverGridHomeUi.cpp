@@ -301,6 +301,7 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
   addTab(LibraryIcon);
 #if CROSSPOINT_BIBLE
   addTab(BibleIcon);
+  if (showPlan) addTab(BookIcon);  // until the plan has an icon of its own
   if (showDevotional) addTab(DevotionalIcon);
 #endif
 #if CROSSPOINT_FLASHCARDS

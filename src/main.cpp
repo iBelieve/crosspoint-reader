@@ -57,6 +57,7 @@
 #include "activities/ActivityManager.h"
 #if CROSSPOINT_BIBLE
 #include "activities/devotional/DevotionalReaderHooks.h"
+#include "activities/readingplan/PlanReaderHooks.h"
 #endif
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #if CROSSPOINT_FLASHCARDS
@@ -248,9 +249,10 @@ void silentRestart() { silentRestartTo(SILENT_REBOOT_TARGET_HOME, "home"); }
 
 void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "reader"); }
 
-// A devotional resumes in the file of the current year.
+// A devotional resumes in the file of the current year, and a Bible in the reading it was open for.
 static std::string resumePath(const std::string& path) {
 #if CROSSPOINT_BIBLE
+  planReader::resume(path);
   return devotionalReader::resumePath(path);
 #else
   return path;
