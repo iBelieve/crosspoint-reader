@@ -72,6 +72,10 @@ class DayMap {
 // year; a longer one stops there.
 Day step(const DayMap& days, int year, Day from, int delta);
 
+// The spine position one day on or back from `spine`. Going back first returns to the start of the
+// entry, unless `atStart` says its file already shows the first page. The map must not be empty.
+int skipDay(const DayMap& days, int year, int spine, bool atStart, int delta);
+
 // Where the reader opens: the start of `today`, or -1 to keep the saved place. `today` is empty when unknown.
 // `fromHome` says the reader was opened from Home, and not by waking or returning from a sync.
 int openingSpine(int saved, Entry today, bool openedToday, bool fromHome);

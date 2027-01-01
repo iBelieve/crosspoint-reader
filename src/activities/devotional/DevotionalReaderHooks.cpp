@@ -2,6 +2,8 @@
 
 #include "DevotionalReaderHooks.h"
 
+#include <BlePageTurner.h>
+#include <HalClock.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -56,9 +58,11 @@ void devotionalReader::openToday() { todayRequested = true; }
 
 devotional::Entry EpubReaderActivity::devotionalToday() {
   DevotionalReaderState& state = *devotionalState;
-  const auto now = static_cast<time_t>(readingSessionLog::clockNow());
+  bool fromChip = false;
+  const auto now = static_cast<time_t>(readingSessionLog::clockNow(&fromChip));
   tm local{};
-  if (now <= 0 || !localtime_r(&now, &local)) return {};
+  // After a flat battery the chip has no time, and the fallback would pass an old day off as today.
+  if ((!fromChip && halClock.isAvailable()) || now <= 0 || !localtime_r(&now, &local)) return {};
   const devotional::Date read = devotional::readingDate(local);
   state.year = read.year;
   state.today = read.day;
@@ -94,7 +98,7 @@ void EpubReaderActivity::loadDevotional() {
   snprintf(date, sizeof(date), "%04d-%02d-%02d", state.year, state.today.month, state.today.day);
   const bool openedToday = openedOn(date);
   const int target = devotional::openingSpine(currentSpineIndex, today, openedToday, fromHome);
-  if (!openedToday) saveOpened(date);
+  if (!openedToday) state.openedDate = date;
   if (target < 0) return;
   clearDeferredReposition();
   currentSpineIndex = target;
@@ -111,6 +115,7 @@ void EpubReaderActivity::noteDevotionalShown() {
   DevotionalReaderState& state = *devotionalState;
   if (state.shown || !pageRendered.load(std::memory_order_acquire)) return;
   state.shown = true;
+  if (!state.openedDate.empty()) saveOpened(state.openedDate.c_str());
   if (!state.days.empty() && state.year != 0) return;
   clippingMessage = state.days.empty() ? StrId::STR_DEVOTIONAL_NO_DAYS : StrId::STR_DEVOTIONAL_NO_CLOCK;
   showClippingMessage = true;
@@ -135,13 +140,56 @@ void EpubReaderActivity::notePlaceMove(const bool counted) {
   if (bibleState) {
     noteBibleMove(counted);
   } else if (devotionalState) {
+    readerSession.jumped();  // a page turn reports itself afterwards
     devotionalState->moveDrawn = false;
     devotionalState->moved = true;
     devotionalState->movedAt = readingSessionLog::clockNow();
   }
 }
 
+bool EpubReaderActivity::skipDevotionalDay(const int amount) {
+  if (!section) return false;
+  bleturner::acknowledgeLinkNote();
+  RenderLock lock;
+  clearDeferredReposition();
+  bookFinished = false;
+  const int target = devotional::skipDay(devotionalState->days, devotionalState->year, currentSpineIndex,
+                                         section->currentPage == 0, amount);
+  if (target == currentSpineIndex) {
+    section->currentPage = 0;
+  } else {
+    currentSpineIndex = target;
+    nextPageNumber = 0;
+    section.reset();
+  }
+  notePlaceMove(false);
+  return true;
+}
+
+// The calendar frees the page layout, which most actions in the menu opened from it need.
+bool EpubReaderActivity::deferDevotionalAction(const EpubReaderMenuActivity::MenuAction action) {
+  if (!devotionalState || action == EpubReaderMenuActivity::MenuAction::GO_HOME || isAtEndOfBook()) return false;
+  RenderLock lock;
+  if (section) return false;
+  devotionalState->drawn = false;
+  devotionalState->deferredAction = static_cast<int>(action);
+  requestUpdate();
+  return true;
+}
+
+bool EpubReaderActivity::runDeferredDevotionalAction() {
+  if (devotionalState->deferredAction < 0 || !devotionalState->drawn) return false;
+  {
+    RenderLock lock;
+    if (!section) return false;
+  }
+  onReaderMenuConfirm(
+      static_cast<EpubReaderMenuActivity::MenuAction>(std::exchange(devotionalState->deferredAction, -1)));
+  return true;
+}
+
 void EpubReaderActivity::openDevotionalCalendar() {
+  devotionalState->deferredAction = -1;
   devotionalToday();  // the date may have changed since the book opened
   auto calendar = makeUniqueNoThrow<DevotionalCalendarActivity>(renderer, mappedInput, *devotionalState,
                                                                 devotionalState->days.dayAt(currentSpineIndex));

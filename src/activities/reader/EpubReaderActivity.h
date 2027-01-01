@@ -342,6 +342,9 @@ class EpubReaderActivity final : public ReaderActivity {
   // Today's entry by the clock as it is now, also kept in the state. Empty without a clock.
   devotional::Entry devotionalToday();
   void openDevotionalCalendar();
+  bool skipDevotionalDay(int amount);
+  bool deferDevotionalAction(EpubReaderMenuActivity::MenuAction action);
+  bool runDeferredDevotionalAction();
   bool skipChapter(int amount);
 
 #endif

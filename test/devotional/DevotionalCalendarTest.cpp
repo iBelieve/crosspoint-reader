@@ -129,6 +129,42 @@ TEST(Devotional, StepsOverDaysWithoutAnEntry) {
   EXPECT_EQ(step(leap, 0, {2, 28}, 1), (Day{2, 29}));
 }
 
+TEST(Devotional, AWeekStepStopsAtTheLastEntry) {
+  DayMap days;
+  for (const char* href : {"day-01-03.xhtml", "day-12-28.xhtml", "day-12-30.xhtml"}) {
+    days.add(days.empty() ? 0 : days.entryFor({12, 31}).start + 1, href);
+  }
+  EXPECT_EQ(step(days, 2027, {12, 28}, 7), (Day{12, 30}));
+  EXPECT_EQ(step(days, 2027, {12, 30}, 7), (Day{12, 30}));
+  EXPECT_EQ(step(days, 2027, {1, 3}, -7), (Day{1, 3}));
+}
+
+TEST(Devotional, SkipsWholeDays) {
+  DayMap days;  // a title page, then January 1 in two files
+  days.add(1, "day-01-01.xhtml");
+  days.add(3, "day-01-02.xhtml");
+  days.add(4, "day-12-31.xhtml");
+  EXPECT_EQ(skipDay(days, 2027, 0, true, 1), 1);
+  EXPECT_EQ(skipDay(days, 2027, 1, true, 1), 3);
+  EXPECT_EQ(skipDay(days, 2027, 2, false, 1), 3);
+  EXPECT_EQ(skipDay(days, 2027, 4, true, 1), 1);
+  EXPECT_EQ(skipDay(days, 2027, 3, false, -1), 3);
+  EXPECT_EQ(skipDay(days, 2027, 3, true, -1), 1);
+  EXPECT_EQ(skipDay(days, 2027, 2, true, -1), 1);
+  EXPECT_EQ(skipDay(days, 2027, 1, true, -1), 4);
+}
+
+TEST(Devotional, SkipsFebruary29InACommonYear) {
+  const DayMap days = fullYear(2028);
+  const int leapDay = days.spineOf({2, 29});
+  EXPECT_EQ(skipDay(days, 2027, leapDay - 1, true, 1), leapDay + 1);
+  EXPECT_EQ(skipDay(days, 2027, leapDay + 1, true, -1), leapDay - 1);
+  // Page turns can still reach it.
+  EXPECT_EQ(skipDay(days, 2027, leapDay, true, 1), leapDay + 1);
+  EXPECT_EQ(skipDay(days, 2027, leapDay, true, -1), leapDay - 1);
+  EXPECT_EQ(skipDay(days, 2028, leapDay - 1, true, 1), leapDay);
+}
+
 TEST(Devotional, AnEntryIncludesTheFilesThatContinueIt) {
   DayMap days;
   EXPECT_EQ(days.entryFor({1, 1}).start, -1);

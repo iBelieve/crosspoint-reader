@@ -111,13 +111,32 @@ Day DayMap::dayAt(const int spine) const {
 Day step(const DayMap& days, const int year, const Day from, const int delta) {
   const int length = yearLength(year);
   const int direction = delta < 0 ? -1 : 1;
-  int index = dayOfYear(year, from) + delta;
-  if (direction != delta) index = std::clamp(index, 0, length - 1);
-  for (int tried = 0; tried < length; ++tried, index += direction) {
-    const Day day = fromDayOfYear(year, (index + length) % length);
-    if (days.spineOf(day) >= 0) return day;
+  const int start = dayOfYear(year, from);
+  const auto hasEntry = [&](const int index) { return days.spineOf(fromDayOfYear(year, index)) >= 0; };
+  if (direction == delta) {
+    // February 29 in a common year has the index of March 1, which is then the next day.
+    const int leapDay = direction > 0 && from.day > daysInMonth(year, from.month) ? 1 : 0;
+    for (int tried = 1; tried <= length; ++tried) {
+      const int index = ((start + direction * tried - leapDay) % length + length) % length;
+      if (hasEntry(index)) return fromDayOfYear(year, index);
+    }
+    return from;
+  }
+  const int target = std::clamp(start + delta, 0, length - 1);
+  for (int index = target; index >= 0 && index < length; index += direction) {
+    if (hasEntry(index)) return fromDayOfYear(year, index);
+  }
+  for (int index = target; index != start; index -= direction) {
+    if (hasEntry(index)) return fromDayOfYear(year, index);
   }
   return from;
+}
+
+int skipDay(const DayMap& days, const int year, const int spine, const bool atStart, const int delta) {
+  const Day day = days.dayAt(spine);
+  const int start = days.spineOf(day);
+  const bool stay = delta < 0 ? spine > start || !atStart : spine < start;
+  return stay ? start : days.spineOf(step(days, year, day, delta < 0 ? -1 : 1));
 }
 
 int openingSpine(const int saved, const Entry today, const bool openedToday, const bool fromHome) {

@@ -21,6 +21,8 @@ from sample_book import make_sample_epub
 from sample_devotional import make_sample_devotional
 
 PATH = "/devotional.epub"
+# Rows from the top of the reader menu to Toggle Bookmark.
+MENU_BOOKMARK = 1
 
 
 def today():
@@ -73,6 +75,20 @@ def case_calendar(program, out):
         script.key("ENTER").screen(entry())  # from Home it is today again
         script.key("ENTER", hold=700).screen("Calendar")
         script.key("ENTER").screen("Sun.*Sat").key("BACK").screen(entry())
+        card.run(go_home(script))
+    finally:
+        card.close()
+
+
+def case_menu(program, out):
+    # The calendar frees the page layout; a bookmark added from the menu behind it needs the page.
+    card = new_card(program, out, "menu")
+    try:
+        script = open_from_home(entry()).key("ENTER").screen("Sun.*Sat")
+        script.key("ENTER", hold=700).screen("Calendar")
+        for _ in range(MENU_BOOKMARK):
+            script.key("DOWN")
+        script.key("ENTER").screen("Bookmark Added")
         card.run(go_home(script))
     finally:
         card.close()
@@ -168,6 +184,7 @@ def case_sync(program, out):
 CASES = {
     "home": case_home,
     "calendar": case_calendar,
+    "menu": case_menu,
     "hold": case_hold,
     "wake": case_wake,
     "missing": case_missing,

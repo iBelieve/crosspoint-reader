@@ -14,6 +14,8 @@ class ReaderSession {
   // Stops the page timer until the next render. A counted move then uses the time before the
   // pause; otherwise that time carries over to the same page.
   void pause(uint32_t monotonicMs);
+  // The next render starts a new page after a jump: the page left, even if paused, does not count.
+  void jumped();
 #endif
 
   bool isEmitWorthy() const { return startEpoch > 0 && duration >= 10 && endTime() > startEpoch; }
