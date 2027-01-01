@@ -11,6 +11,9 @@
 
 #include "SyncEngine.h"
 #if CROSSPOINT_BIBLE
+#include <ChapterXPathResolver.h>
+#include <DevotionalCalendar.h>
+
 #include "activities/bible/BibleStore.h"
 #endif
 
@@ -21,6 +24,7 @@ struct SleepBook {
   KOReaderProgress progress;  // filled by prepareSleepSync()
 #if CROSSPOINT_BIBLE
   std::string bibleId;  // empty for an ordinary book
+  int todaySpine = -1;
 #endif
 };
 // Lives only between the reader's pre-sleep hook and syncOnSleep().
@@ -87,8 +91,9 @@ void syncEngine::noteSleepBook(const std::string& bookPath, const CrossPointPosi
 }
 #if CROSSPOINT_BIBLE
 
-void syncEngine::noteSleepBible(const std::string& bookPath, const CrossPointPosition& position, const char* bibleId) {
-  sleepBook = SleepBook{bookPath, position, {}, bibleId};
+void syncEngine::noteSleepBible(const std::string& bookPath, const CrossPointPosition& position, const char* bibleId,
+                                const int todaySpine) {
+  sleepBook = SleepBook{bookPath, position, {}, bibleId, todaySpine};
 }
 #endif
 
@@ -131,8 +136,11 @@ void syncEngine::syncOnSleep() {
     if (remote.result == KOReaderSyncClient::NOT_FOUND) {
       choice = bible::SyncChoice::Upload;
     } else if (remote.result == KOReaderSyncClient::OK) {
-      choice = bibleStore::decideOnSleep(book.bibleId, remote.documentHash, progress.progress, remote.remote.progress,
-                                         remote.remote.timestamp);
+      const int remoteSpine = ChapterXPathResolver::spineIndexForXPath(remote.remote.progress);
+      choice = devotional::todayWins(book.todaySpine, book.position.spineIndex, remoteSpine)
+                   ? bible::SyncChoice::Upload
+                   : bibleStore::decideOnSleep(book.bibleId, remote.documentHash, progress.progress,
+                                               remote.remote.progress, remote.remote.timestamp);
     }
     LOG_INF("SYNC", "Sync on sleep: Bible choice=%d (result=%d)", static_cast<int>(choice), remote.result);
     if (choice == bible::SyncChoice::Nothing) {

@@ -13,6 +13,7 @@
 #include "icons/book.h"
 #if CROSSPOINT_BIBLE
 #include "icons/bible.h"
+#include "icons/devotional.h"
 #endif
 #include "icons/flashcards.h"
 #include "icons/library.h"
@@ -302,6 +303,7 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
   addTab(LibraryIcon);
 #if CROSSPOINT_BIBLE
   addTab(BibleIcon);
+  if (showDevotional) addTab(DevotionalIcon);
 #endif
 #if CROSSPOINT_FLASHCARDS
   addTab(FlashcardsIcon);

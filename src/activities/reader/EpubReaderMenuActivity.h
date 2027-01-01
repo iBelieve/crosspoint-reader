@@ -65,6 +65,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
 #if CROSSPOINT_BIBLE
   // Turns this into the Bible menu. `state` must outlive the menu.
   void setBible(BibleReaderState& state, int spineIndex);
+  // Renames the row that selects a chapter.
+  void nameChapters(StrId label);
 
 #endif
  private:

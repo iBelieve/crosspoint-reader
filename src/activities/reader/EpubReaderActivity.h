@@ -23,6 +23,7 @@
 #include "components/OptionPopup.h"
 #if CROSSPOINT_BIBLE
 #include "activities/bible/BibleReaderState.h"
+#include "activities/devotional/DevotionalReaderState.h"
 #endif
 
 class EpubReaderActivity final : public ReaderActivity {
@@ -327,7 +328,15 @@ class EpubReaderActivity final : public ReaderActivity {
   std::optional<uint32_t> nextBiblePageOffset() const;
   static bool bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,
                                   std::optional<uint32_t> next, float progressStart, float progressEnd);
+  // Also serves the devotional.
   void noteBibleForSleep(CrossPointPosition position);
+
+  // Daily devotional behavior, in activities/devotional/DevotionalReaderHooks.cpp. Null for other books.
+  std::unique_ptr<DevotionalReaderState> devotionalState;
+  void loadDevotional();
+  void noteDevotionalShown();
+  void saveDevotional();
+  void openDevotionalCalendar();
   bool skipChapter(int amount);
 
 #endif

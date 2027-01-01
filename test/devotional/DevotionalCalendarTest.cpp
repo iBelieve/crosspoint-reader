@@ -1,0 +1,132 @@
+#include <DevotionalCalendar.h>
+#include <gtest/gtest.h>
+
+#include <cstdio>
+
+using namespace devotional;
+
+namespace {
+// One cover page, then every day of `year`.
+DayMap fullYear(const int year) {
+  DayMap days;
+  int spine = 1;
+  for (int month = 1; month <= 12; ++month) {
+    for (int day = 1; day <= daysInMonth(year, month); ++day) {
+      char href[32];
+      snprintf(href, sizeof(href), "OEBPS/day-%02d-%02d.xhtml", month, day);
+      days.add(spine++, href);
+    }
+  }
+  return days;
+}
+}  // namespace
+
+TEST(Devotional, KnowsItsPath) {
+  EXPECT_TRUE(isDevotionalPath("/devotional.epub"));
+  EXPECT_TRUE(isDevotionalPath("/Devotional.EPUB"));
+  EXPECT_FALSE(isDevotionalPath("/Books/devotional.epub"));
+  EXPECT_FALSE(isDevotionalPath("/devotional.epub.bak"));
+}
+
+TEST(Devotional, ReadsTheDayFromTheFileName) {
+  Day day;
+  ASSERT_TRUE(parseDay("OEBPS/text/day-12-31.xhtml", day));
+  EXPECT_EQ(day, (Day{12, 31}));
+  ASSERT_TRUE(parseDay("day-02-29.html", day));
+  EXPECT_EQ(day, (Day{2, 29}));
+  for (const char* name : {"", "day-", "day-01-01", "day-1-1.xhtml", "day-00-10.xhtml", "day-13-01.xhtml",
+                           "day-04-31.xhtml", "day-02-30.xhtml", "day-01-00.xhtml", "day-01-011.xhtml",
+                           "today-01-01.xhtml", "day-aa-01.xhtml", "day-01-01/cover.xhtml", "Day-01-01.xhtml"}) {
+    EXPECT_FALSE(parseDay(name, day)) << name;
+  }
+  EXPECT_EQ(day, (Day{2, 29}));
+}
+
+TEST(Devotional, KnowsTheCalendar) {
+  EXPECT_EQ(weekday(2027, {1, 1}), 5);
+  EXPECT_EQ(weekday(2028, {2, 29}), 2);
+  EXPECT_EQ(weekday(2028, {3, 1}), 3);
+  EXPECT_EQ(weekday(2000, {12, 31}), 0);
+  EXPECT_EQ(daysInMonth(2027, 2), 28);
+  EXPECT_EQ(daysInMonth(2028, 2), 29);
+  EXPECT_EQ(daysInMonth(2100, 2), 28);
+  EXPECT_EQ(daysInMonth(0, 2), 29);
+}
+
+TEST(Devotional, FindsTheEntryForADay) {
+  const DayMap days = fullYear(2027);
+  EXPECT_EQ(days.spineFor({1, 1}), 1);
+  EXPECT_EQ(days.spineFor({12, 31}), 365);
+  // No entry for February 29: the day before.
+  EXPECT_EQ(days.spineOf({2, 29}), -1);
+  EXPECT_EQ(days.spineFor({2, 29}), 59);
+  EXPECT_EQ(days.spineFor({3, 1}), 60);
+  EXPECT_EQ(fullYear(2028).spineFor({2, 29}), 60);
+}
+
+TEST(Devotional, FallsBackToTheFirstEntry) {
+  DayMap days;
+  EXPECT_TRUE(days.empty());
+  EXPECT_EQ(days.spineFor({5, 5}), -1);
+  days.add(0, "cover.xhtml");
+  EXPECT_TRUE(days.empty());
+  days.add(1, "day-03-01.xhtml");
+  days.add(2, "day-03-01.xhtml");
+  EXPECT_FALSE(days.empty());
+  EXPECT_EQ(days.spineOf({3, 1}), 1);
+  EXPECT_EQ(days.spineFor({1, 1}), 1);
+}
+
+TEST(Devotional, NamesTheDayOnScreen) {
+  const DayMap days = fullYear(2027);
+  EXPECT_EQ(days.dayAt(0), (Day{1, 1}));
+  EXPECT_EQ(days.dayAt(1), (Day{1, 1}));
+  EXPECT_EQ(days.dayAt(60), (Day{3, 1}));
+  EXPECT_EQ(days.dayAt(366), (Day{12, 31}));  // the end-of-book screen
+}
+
+TEST(Devotional, StepsByDayAndWeek) {
+  const DayMap days = fullYear(2027);
+  EXPECT_EQ(step(days, 2027, {1, 31}, 1), (Day{2, 1}));
+  EXPECT_EQ(step(days, 2027, {2, 28}, 1), (Day{3, 1}));
+  EXPECT_EQ(step(days, 2027, {12, 31}, 1), (Day{1, 1}));
+  EXPECT_EQ(step(days, 2027, {1, 1}, -1), (Day{12, 31}));
+  EXPECT_EQ(step(days, 2027, {2, 25}, 7), (Day{3, 4}));
+  EXPECT_EQ(step(days, 2027, {1, 3}, -7), (Day{1, 1}));
+  EXPECT_EQ(step(days, 2027, {12, 28}, 7), (Day{12, 31}));
+  EXPECT_EQ(step(fullYear(2028), 2028, {2, 25}, 7), (Day{3, 3}));
+}
+
+TEST(Devotional, StepsOverDaysWithoutAnEntry) {
+  DayMap days;
+  days.add(0, "day-01-05.xhtml");
+  days.add(1, "day-06-10.xhtml");
+  EXPECT_EQ(step(days, 2027, {1, 5}, 1), (Day{6, 10}));
+  EXPECT_EQ(step(days, 2027, {6, 10}, 1), (Day{1, 5}));
+  EXPECT_EQ(step(days, 2027, {1, 5}, -1), (Day{6, 10}));
+  EXPECT_EQ(step(days, 2027, {1, 5}, 7), (Day{6, 10}));
+  // An entry for February 29 cannot be chosen in a common year.
+  const DayMap leap = fullYear(2028);
+  EXPECT_EQ(step(leap, 2027, {2, 28}, 1), (Day{3, 1}));
+  EXPECT_EQ(step(leap, 0, {2, 28}, 1), (Day{2, 29}));
+}
+
+TEST(Devotional, OpensOnToday) {
+  // The first opening of a day starts today's entry, also when yesterday's fell back to the same one.
+  EXPECT_EQ(openingSpine(4, 5, false, false), 5);
+  EXPECT_EQ(openingSpine(5, 5, false, true), 5);
+  // Later that day, Home goes to today but keeps the page in it. Waking and syncing keep the place.
+  EXPECT_EQ(openingSpine(3, 5, true, true), 5);
+  EXPECT_EQ(openingSpine(5, 5, true, true), -1);
+  EXPECT_EQ(openingSpine(3, 5, true, false), -1);
+  // No clock.
+  EXPECT_EQ(openingSpine(3, -1, false, true), -1);
+}
+
+TEST(Devotional, SyncKeepsTodayOverAnotherDay) {
+  EXPECT_TRUE(todayWins(5, 5, 4));
+  EXPECT_TRUE(todayWins(1, 1, 365));
+  EXPECT_FALSE(todayWins(5, 5, 5));
+  EXPECT_FALSE(todayWins(5, 4, 3));
+  EXPECT_FALSE(todayWins(-1, -1, 3));
+}

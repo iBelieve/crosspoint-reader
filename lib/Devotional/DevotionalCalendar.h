@@ -1,0 +1,62 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+// The days in a daily devotional EPUB, and movement between them. See docs/devotional-format.md.
+namespace devotional {
+
+inline constexpr char PATH[] = "/devotional.epub";
+// Names the devotional in the sync records it shares with the Bible reader.
+inline constexpr char SYNC_ID[] = "devotional";
+
+// True for /devotional.epub, in any letter case.
+bool isDevotionalPath(std::string_view path);
+
+struct Day {
+  int month = 1;
+  int day = 1;
+  bool operator==(const Day&) const = default;
+};
+
+// Year 0 means the clock is not set. It counts as a leap year, so every day can be reached.
+bool isLeapYear(int year);
+int daysInMonth(int year, int month);
+// 0 for Sunday. `year` must be known.
+int weekday(int year, Day day);
+
+// The day named by an entry's file, such as "text/day-01-31.xhtml". False for any other file.
+bool parseDay(std::string_view href, Day& day);
+
+// The spine position of each day's entry.
+class DayMap {
+ public:
+  DayMap() { spines.fill(-1); }
+  // Keeps the first entry for a day. Other files are ignored.
+  void add(int spine, std::string_view href);
+  bool empty() const { return first() < 0; }
+  // -1 when the day has no entry.
+  int spineOf(Day day) const;
+  // The entry for `day`, or the closest earlier one, or the first one. -1 when empty.
+  int spineFor(Day day) const;
+  // The last day that starts at or before `spine`, or the first day. The map must not be empty.
+  Day dayAt(int spine) const;
+
+ private:
+  int first() const;
+  std::array<int16_t, 366> spines;  // by day of a leap year
+};
+
+// Moves `delta` days through the days that have an entry. A single step wraps at both ends of the
+// year; a longer one stops there.
+Day step(const DayMap& days, int year, Day from, int delta);
+
+// Where the reader opens: `today`, or -1 to keep the saved place. `today` is -1 when unknown.
+// `fromHome` says the reader was opened from Home, and not by waking or returning from a sync.
+int openingSpine(int saved, int today, bool openedToday, bool fromHome);
+
+// True when sync should upload today's entry over a place outside it, although nobody turned a page.
+bool todayWins(int today, int local, int remote);
+
+}  // namespace devotional

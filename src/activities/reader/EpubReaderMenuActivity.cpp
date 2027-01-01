@@ -107,6 +107,15 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});
 }
 
+#if CROSSPOINT_BIBLE
+void EpubReaderMenuActivity::nameChapters(const StrId label) {
+  for (auto& item : menuItems) {
+    if (item.action == MenuAction::SELECT_CHAPTER) item.labelId = label;
+  }
+  buildMenuRowItems();
+}
+
+#endif
 void EpubReaderMenuActivity::toggleBluetooth() {
   SETTINGS.ble.enabled = SETTINGS.ble.enabled ? 0 : 1;
   if (!SETTINGS.ble.enabled) bleturner::switchOff();

@@ -18,6 +18,9 @@ class HomeActivity final : public Activity {
   bool firstRenderDone = false;
   // Shows the OPDS item. NetworkModeSelectionActivity lists OPDS when Home does not.
   bool hasOpdsServers = false;
+#if CROSSPOINT_BIBLE
+  bool hasDevotional = false;
+#endif
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
   bool coverRendered = false;      // Track if cover has been rendered once
@@ -38,13 +41,15 @@ class HomeActivity final : public Activity {
   const bool cleanInitialRefresh;
 
   // Convert HomeMenuItem to menu index (used in onEnter)
-  static int menuItemToIndex(HomeMenuItem item, bool showOpds) {
+  int menuItemToIndex(HomeMenuItem item, bool showOpds) const {
     int i = 0;
     if (item == HomeMenuItem::LIBRARY) return i;
     ++i;
 #if CROSSPOINT_BIBLE
     if (item == HomeMenuItem::BIBLE) return i;
     ++i;
+    if (hasDevotional && item == HomeMenuItem::DEVOTIONAL) return i;
+    if (hasDevotional) ++i;
 #endif
 #if CROSSPOINT_FLASHCARDS
     if (item == HomeMenuItem::FLASHCARDS) return i;
@@ -60,11 +65,12 @@ class HomeActivity final : public Activity {
   }
 
   // Convert menu index to HomeMenuItem (used in loop)
-  static HomeMenuItem indexToMenuItem(int idx, bool showOpds) {
+  HomeMenuItem indexToMenuItem(int idx, bool showOpds) const {
     int i = 0;
     if (idx == i++) return HomeMenuItem::LIBRARY;
 #if CROSSPOINT_BIBLE
     if (idx == i++) return HomeMenuItem::BIBLE;
+    if (hasDevotional && idx == i++) return HomeMenuItem::DEVOTIONAL;
 #endif
 #if CROSSPOINT_FLASHCARDS
     if (idx == i++) return HomeMenuItem::FLASHCARDS;

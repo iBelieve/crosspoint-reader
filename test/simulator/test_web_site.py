@@ -37,6 +37,7 @@ class WebSiteTest(unittest.TestCase):
         self.assertEqual(self.run_main(out, "--label", "PR #1"), 0)
         self.assertEqual((out / "index.html").read_text(), "program.html")
         self.assertTrue((out / "books" / "sample.epub").is_file())
+        self.assertTrue((out / "devotional.epub").is_file())
         self.assertEqual(json.loads((out / "files.json").read_text()), web_site.BOOKS)
         self.assertIn("Cross-Origin-Embedder-Policy: require-corp", (out / "_headers").read_text())
         self.assertEqual(json.loads((out / "build.json").read_text())["label"], "PR #1")

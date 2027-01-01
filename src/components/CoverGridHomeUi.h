@@ -23,6 +23,9 @@ class CoverGridHomeUi final : public UiAppHost {
   void begin(const std::vector<RecentBook>& books, bool showOpds, bool hasContinueReading);
   void refreshCoverPaths();
   void setSelection(int selection) { selected = selection; }
+#if CROSSPOINT_BIBLE
+  void setShowDevotional(const bool show) { showDevotional = show; }
+#endif
   int selectedAction(const MappedInputManager& input);
   // Exact generation height, shared by every slot and recorded during draw.
   // Thumbs must be generated at the drawn size: rescaling a dithered 1-bit
@@ -62,8 +65,9 @@ class CoverGridHomeUi final : public UiAppHost {
   freeink::ui::Rect gridBounds{};
   freeink::ui::TabBarProps tabs;
 #if CROSSPOINT_BIBLE
-  std::array<freeink::ui::TabItem, 6> tabItems;
-  std::array<const uint8_t*, 6> tabIcons;
+  std::array<freeink::ui::TabItem, 7> tabItems;
+  std::array<const uint8_t*, 7> tabIcons;
+  bool showDevotional = false;
 #else
   std::array<freeink::ui::TabItem, 5> tabItems;
   std::array<const uint8_t*, 5> tabIcons;

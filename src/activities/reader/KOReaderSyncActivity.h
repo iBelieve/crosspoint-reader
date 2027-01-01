@@ -33,8 +33,12 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
 
 #if CROSSPOINT_BIBLE
-  // Syncs a Bible, where the most recent reading wins.
-  void setBible(const char* id) { bibleId = id; }
+  // Syncs a Bible or the devotional, where the most recent reading wins. `today` is the spine position
+  // of today's devotional entry.
+  void setBible(const char* id, const int today = -1) {
+    bibleId = id;
+    todaySpine = today;
+  }
 
 #endif
  private:
@@ -87,6 +91,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
 
 #if CROSSPOINT_BIBLE
   std::string bibleId;
+  int todaySpine = -1;
   void noteBibleSynced(const std::string& xpath);
 
 #endif

@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Drive the daily devotional in the headless X4 Classic simulator.
+
+Checks that Home opens today's entry and keeps the page in it, that the calendar
+opens another day, that waking keeps the place until the date changes, that the
+devotional stays out of recent books, and that sync prefers today's entry. Usage:
+
+    pio run -e simulator_x4c
+    python3 test/simulator/devotional_smoke.py .pio/build/simulator_x4c/program
+"""
+
+import argparse
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from bible_smoke import REPO_ROOT, Card, Failure, Script, SyncServer, check, go_home
+from sample_book import make_sample_epub
+from sample_devotional import make_sample_devotional
+
+PATH = "/devotional.epub"
+
+
+def entry(days=0):
+    """What today's entry, or the one `days` later, shows. The simulator's clock runs in UTC."""
+    return f"{datetime.now(timezone.utc) + timedelta(days=days):%m%d}"
+
+
+def new_card(program, out, name):
+    card = Card(program, out, f"devotional-{name}", bibles=())
+    make_sample_devotional(card.sd / "devotional.epub")
+    return card
+
+
+def open_from_home(target):
+    # Home starts on the recent book; Library, Bible and then Daily Devotional follow.
+    script = Script().screen("Daily | Devotional")
+    return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
+
+
+def open_tomorrow(script):
+    month = f"{datetime.now(timezone.utc):%B}"
+    script.key("ENTER").screen(f"{month}.*Sun.*Sat")
+    return script.key("RIGHT").key("ENTER").screen(entry(1))
+
+
+def case_home(program, out):
+    card = new_card(program, out, "home")
+    try:
+        script = go_home(open_from_home(entry()).key("RIGHT").screen("Page|2/"))
+        # Home selects the devotional again, and it opens on the page left.
+        script.key("ENTER").idle(1500)
+        screens = card.run(go_home(script))
+        last_home = max(i for i, s in enumerate(screens) if "File Transfer" in s)
+        check("2/" in screens[last_home - 1], f"the page was not kept: {screens[last_home - 1]}")
+        check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the devotional entered recent books")
+        check(card.load("state.json")["openEpubPath"] == PATH, "state.json does not name the devotional")
+    finally:
+        card.close()
+
+
+def case_calendar(program, out):
+    card = new_card(program, out, "calendar")
+    try:
+        script = go_home(open_tomorrow(open_from_home(entry())))
+        script.key("ENTER").screen(entry())  # from Home it is today again
+        script.key("ENTER", hold=700).screen("Calendar")
+        script.key("ENTER").screen("Sun.*Sat").key("BACK").screen(entry())
+        card.run(go_home(script))
+    finally:
+        card.close()
+
+
+def case_wake(program, out):
+    card = new_card(program, out, "wake")
+    try:
+        card.run(open_tomorrow(open_from_home(entry())).idle(500).key("SLEEP").idle(1500))
+        card.run(Script().screen(entry(1)).idle(300).key("SLEEP").idle(1500))
+        check(card.load("devotional.json")["opened"] == f"{datetime.now(timezone.utc):%Y-%m-%d}", "wrong date saved")
+        card.save("devotional.json", {"version": 1, "opened": "2020-01-01"})
+        card.run(Script().screen(entry()).idle(300))
+    finally:
+        card.close()
+
+
+def case_missing(program, out):
+    card = Card(program, out, "devotional-missing", bibles=())
+    try:
+        screens = card.run(Script().screen("File | Transfer").idle(300))
+        check(not any("Devotional" in s for s in screens), "Home lists a devotional that is not there")
+        make_sample_epub(card.sd / "devotional.epub")
+        card.run(go_home(open_from_home("No dated entries found")))
+    finally:
+        card.close()
+
+
+def case_sync(program, out):
+    card = new_card(program, out, "sync")
+    server = SyncServer()
+    try:
+        ssid = "Simulator WiFi (fake)"
+        card.save("wifi.json", {"lastConnectedSsid": ssid, "credentials": [{"ssid": ssid, "password": ""}]})
+        # Strict KOSync, Smart sync, Sync On Sleep.
+        card.save(
+            "koreader.json",
+            {
+                "cfgVersion": 3,
+                "username": "reader",
+                "password": "test",
+                "serverUrl": server.url,
+                "serverType": 1,
+                "syncBehavior": 1,
+                "syncOnSleep": True,
+            },
+        )
+
+        def spine(progress):
+            return int(progress["progress"].split("DocFragment[")[1].split("]")[0])
+
+        # Today's entry goes up although no page was turned.
+        card.run(open_from_home(entry()).idle(800).key("SLEEP").wait("Sync on sleep: progress upload"))
+        check(len(server.uploads) == 1, f"{len(server.uploads)} uploads")
+        today = spine(server.progress)
+
+        # A newer place from another day does not replace today's.
+        other = today + 1 if today < 300 else today - 1
+        server.progress["progress"] = server.progress["progress"].replace(f"[{today}]", f"[{other}]", 1)
+        server.progress["timestamp"] = int(time.time()) + 3600
+        card.run(Script().screen(entry()).idle(800).key("SLEEP").wait("Sync on sleep: progress upload"))
+        check(spine(server.progress) == today, f"the server kept entry {spine(server.progress)}")
+
+        # After reading another day here, that place goes up, and the reader comes back to it.
+        script = open_tomorrow(Script().screen(entry())).idle(500)
+        script.key("ENTER", hold=700).screen("Calendar")
+        # Sync Progress is the third row from the end.
+        script.key("UP").key("UP").key("UP").key("ENTER")
+        script.wait("Update progress response").wait("Silent restart").screen(entry(1))
+        card.run(script.idle(300))
+        check(spine(server.progress) != today, "the move to another day was not uploaded")
+    finally:
+        server.close()
+        card.close()
+
+
+CASES = {
+    "home": case_home,
+    "calendar": case_calendar,
+    "wake": case_wake,
+    "missing": case_missing,
+    "sync": case_sync,
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("program", type=Path, help="simulator binary, e.g. .pio/build/simulator_x4c/program")
+    parser.add_argument("--out", type=Path, default=REPO_ROOT / "sim-artifacts/devotional", help="folder for logs")
+    parser.add_argument("--case", choices=sorted(CASES), action="append", help="run only this case")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for name in args.case or CASES:
+        try:
+            CASES[name](args.program.resolve(), out)
+            print(f"PASS {name}")
+        except (Failure, OSError, KeyError, IndexError, subprocess.TimeoutExpired) as error:
+            failed += 1
+            print(f"FAIL {name}: {error}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

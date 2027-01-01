@@ -4,7 +4,7 @@
     pio run -e simulator_web
     python3 test/simulator/web_site.py .pio/build/simulator_web sim-site --label "PR #12 · abc1234"
 
-The site holds the page, the wasm build, a sample book copied onto fresh SD
+The site holds the page, the wasm build, a sample book and devotional copied onto fresh SD
 cards (files.json), the COOP/COEP headers threads need on Cloudflare Pages
 (_headers), and build.json with the label shown in the page header.
 """
@@ -16,8 +16,9 @@ import sys
 from pathlib import Path
 
 from sample_book import make_sample_epub
+from sample_devotional import make_sample_devotional
 
-BOOKS = ["books/sample.epub"]
+BOOKS = ["books/sample.epub", "devotional.epub"]
 # Marks a folder this script made, so only such a folder is ever replaced.
 MARKER = ".crosspoint-sim-site"
 
@@ -57,6 +58,7 @@ def main():
 
     (args.out / "books").mkdir()
     make_sample_epub(args.out / BOOKS[0])
+    make_sample_devotional(args.out / BOOKS[1])
     (args.out / "files.json").write_text(json.dumps(BOOKS) + "\n")
     (args.out / "_headers").write_text(HEADERS)
     (args.out / "build.json").write_text(json.dumps({"label": args.label, "url": args.url}) + "\n")

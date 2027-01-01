@@ -41,6 +41,7 @@ gtest_discover_tests(BibleReaderSessionTest)
 add_executable(BibleRecentBooksTest
   BibleRecentBooksTest.cpp
   ${REPO_ROOT}/src/RecentBooksStore.cpp
+  ${REPO_ROOT}/lib/Devotional/DevotionalCalendar.cpp
   ${REPO_ROOT}/lib/Bible/BibleIndex.cpp
   ${REPO_ROOT}/lib/FsHelpers/FsHelpers.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
@@ -50,6 +51,7 @@ target_include_directories(BibleRecentBooksTest PRIVATE
   ${REPO_ROOT}/test/library_builder/stubs
   ${REPO_ROOT}/test/fs_helpers/stubs
   ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/Devotional
   ${REPO_ROOT}/lib/Bible
   ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/Utf8

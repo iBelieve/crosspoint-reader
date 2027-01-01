@@ -51,6 +51,7 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
     - [5.2 Bookmarks](#52-bookmarks)
     - [5.3 Clippings and Highlights](#53-clippings-and-highlights)
     - [5.4 Bible (X4 Classic only)](#54-bible-x4-classic-only)
+    - [5.5 Daily Devotional (X4 Classic only)](#55-daily-devotional-x4-classic-only)
   - [6. Current Limitations \& Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues \& Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
 
@@ -602,7 +603,7 @@ Once any of the options above is set up, press **Confirm** while reading to open
 - **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossPoint joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
 - With **Sync Behavior** set to **Ask every time**, choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress.
 - With **Sync Behavior** set to **Smart sync**, CrossPoint auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
-- In a Bible, the most recently read position wins, even when it is earlier in the text. This applies to both **Smart sync** and **Sync On Sleep**. See [Bible](#54-bible-x4-classic-only).
+- In a Bible and in the daily devotional, the most recently read position wins, even when it is earlier in the text. This applies to both **Smart sync** and **Sync On Sleep**. See [Bible](#54-bible-x4-classic-only).
 
 ### 3.7 Sleep Screen
 
@@ -819,6 +820,17 @@ Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. 
 **Sync:** hold **Confirm** and select **Sync Progress**. Each version syncs as a separate book. If only this device moved since the last sync, its position is uploaded, even when it is earlier in the text. If only the server changed, **Smart sync** applies the server's position. If both changed, the newer one wins, and you are asked when the times are unknown. You are also asked the first time a version syncs from this device, unless you have read in it since setting up sync. **Sync On Sleep** follows the same rule but never moves your local position. The server still receives a whole-Bible percentage.
 
 **Reading time:** in a Bible, time on a page also counts when you leave it by a chapter skip, a jump to a chapter, bookmark, or clipping, a version switch, or a forward turn from a remote. Time spent in the picker or the menu does not count.
+
+### 5.5 Daily Devotional (X4 Classic only)
+
+Copy a devotional EPUB to the root of the SD card as `devotional.epub`. **Daily Devotional** then appears on the Home screen and opens today's entry. The [devotional file format](docs/devotional-format.md) describes the EPUB, and includes a script that checks one. The devotional stays out of the Library and recent books, so your regular book keeps its place on Home. If the Library already lists it, choose **Refresh Library** once.
+
+- Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Today is underlined. Press **Confirm** again to open the day.
+- Hold **Confirm** while reading or in the calendar to open the reader menu, whatever **Menu long press** is set to.
+- The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry.
+- If the clock is not set, the devotional opens where you left it and says so. Set the clock and the time zone in **Settings → System**.
+
+**Sync:** the devotional syncs as a separate book. The most recent reading wins, as in the [Bible](#54-bible-x4-classic-only). When you are in today's entry and the server has another day, today's place is uploaded.
 
 ## 6. Current Limitations & Roadmap
 

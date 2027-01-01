@@ -141,7 +141,8 @@ enum UIIcon {
   Usb,
   Blocks,
   Flashcards,
-  Bible
+  Bible,
+  Devotional
 };
 
 // Default theme implementation (Classic Theme)

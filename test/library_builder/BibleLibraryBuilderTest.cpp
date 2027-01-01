@@ -66,6 +66,15 @@ TEST_F(BibleLibrary, SkipsOnlyTheTopLevelFolders) {
                                              "/books/Bibles/e.epub"}));
 }
 
+TEST_F(BibleLibrary, SkipsOnlyTheDevotionalInTheRoot) {
+  EXPECT_FALSE(isLibraryBookFile("/Devotional.epub"));
+  for (const char* path : {"/devotional.epub", "/devotional-2.epub", "/Books/devotional.epub"}) fake::add(path, path);
+  build();
+  auto found = paths(SortOrder::TitleAsc);
+  std::sort(found.begin(), found.end());
+  EXPECT_EQ(found, (std::vector<std::string>{"/Books/devotional.epub", "/devotional-2.epub"}));
+}
+
 TEST_F(BibleLibrary, ReplacesAnOlderIndexAndKeepsArrivalOrder) {
   fake::add("/z.epub", "first");
   fake::add("/Biblex/bsb.epub", "bible text");

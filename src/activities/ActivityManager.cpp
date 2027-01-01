@@ -46,9 +46,11 @@
 #endif
 #if CROSSPOINT_BIBLE
 #include <BibleIndex.h>
+#include <DevotionalCalendar.h>
 
 #include "bible/BibleLibrary.h"
 #include "bible/BiblePickerActivity.h"
+#include "devotional/DevotionalReaderHooks.h"
 #endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
@@ -243,8 +245,7 @@ void ActivityManager::loop() {
       // A missing book can pop the reader before it paints over the A4 splash.
       const bool cleanHome = BoardConfig::isEegoA4() && stackActivities.empty() && currentActivity->isReaderActivity();
 #if CROSSPOINT_BIBLE
-      const HomeMenuItem homeItem =
-          stackActivities.empty() && leavingBible() ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+      const HomeMenuItem homeItem = stackActivities.empty() ? leavingReader() : HomeMenuItem::NONE;
 #endif
       exitActivity(lock);
       pendingAction = PendingAction::None;
@@ -435,11 +436,20 @@ void ActivityManager::goToBible() {
   replaceActivity(std::move(message));
 }
 
-bool ActivityManager::leavingBible() const {
+void ActivityManager::goToDevotional() {
+  devotionalReader::openToday();
+  goToReader(devotional::PATH);
+}
+
+HomeMenuItem ActivityManager::leavingReader() const {
   const Activity* root = stackActivities.empty() ? currentActivity.get() : stackActivities.front().get();
-  if (!root) return false;
-  if (root->isReaderActivity()) return bible::isBiblePath(static_cast<const ReaderActivity*>(root)->bookPath);
-  return root->name == BiblePickerActivity::NAME;
+  if (!root) return HomeMenuItem::NONE;
+  if (root->isReaderActivity()) {
+    const std::string& path = static_cast<const ReaderActivity*>(root)->bookPath;
+    if (devotional::isDevotionalPath(path)) return HomeMenuItem::DEVOTIONAL;
+    return bible::isBiblePath(path) ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+  }
+  return root->name == BiblePickerActivity::NAME ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
 }
 
 #endif
@@ -497,8 +507,8 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
     } else if (activityName == "Settings" || activityName == "SettingsList") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
 #if CROSSPOINT_BIBLE
-    } else if (leavingBible()) {
-      initialMenuItem = HomeMenuItem::BIBLE;
+    } else {
+      initialMenuItem = leavingReader();
 #endif
     }
   }
