@@ -17,6 +17,8 @@
 
 #include "../ScopedTempDir.h"
 
+extern bool breakEveryWordForTest;  // ParserLinkStubs.cpp
+
 namespace {
 
 std::string verse(const int n) { return "<span class=\"v\"><sup>" + std::to_string(n) + "</sup>&#160;</span>"; }
@@ -474,6 +476,29 @@ TEST_F(BibleVerseParser, HyphenationKeepsTheWholeWidthOfAnIndentedPoetryLine) {
     EXPECT_EQ(lastY(true), plain) << length;
     wrapped = plain > 16;
   }
+}
+
+TEST_F(BibleVerseParser, PoetryListsAndCenteredTextAreNotHyphenated) {
+  loadCss(".center { text-align: center; }");
+  hyphenation = true;
+  breakEveryWordForTest = true;
+  const auto hyphenated = [&](const std::string& kind) {
+    std::string body = "<p class=\"" + kind + "\">a ";
+    for (int i = 0; i < 60; ++i) body += "sevenly ";
+    write(body + "</p>");
+    const Layout out = layout(false);
+    return std::any_of(out.words.begin(), out.words.end(), [](const auto& w) { return w.text == "se-"; });
+  };
+  for (const bool devotional : {false, true}) {
+    bibleLayout = !devotional;
+    devotionalLayout = devotional;
+    for (const auto align : {CssTextAlign::Justify, CssTextAlign::Left}) {
+      alignment = static_cast<uint8_t>(align);
+      EXPECT_TRUE(hyphenated("prose"));
+      for (const char* kind : {"poetry", "list", "center"}) EXPECT_FALSE(hyphenated(kind)) << kind;
+    }
+  }
+  breakEveryWordForTest = false;
 }
 
 TEST_F(BibleVerseParser, WrappedPoetryReachesTheRightMargin) {

@@ -67,21 +67,6 @@ Initialize a needed guard from the logical button's `isPressed()` state: a
 callback may run after the originating edge's frame. Clear it on release and
 consume that release frame. Keep independent touch usable.
 
-### Input verification matrix
-
-The main agent runs applicable host checks; put device steps in the PR test plan, with
-button remapping and relevant orientations. Verify these changed paths:
-
-| Scenario | Expected result |
-| --- | --- |
-| Press opens child/popup | Inherited hold/release causes no unintended action |
-| Release opens child/popup | New owner waits for a new gesture |
-| Child closes on press | Parent ignores that gesture's release |
-| Long press | One long action; no short release action |
-| Held navigation | Intended repeats; no extra release action |
-| Remapping/orientation | Gesture reaches the intended logical action |
-| Touch | Physical-button guards leave independent touch usable |
-
 ### Activity Lifecycle and Memory Management
 
 `ActivityManager` owns heap-allocated activities through `std::unique_ptr`.
@@ -106,14 +91,6 @@ before activity destruction.
 Network flows release WiFi and power locks when they end. Trace the existing
 `HalPowerManager` low-power protocol before changing network, sleep, or logging.
 For non-PSRAM dictionary memory and `.dict.dz`, consult [dictionary.md](../../docs/dictionary.md).
-
-### Global Font Loading
-
-Built-ins are registered in `src/main.cpp`; inspect
-`lib/EpdFont/builtinFonts/all.h` and `src/fontIds.h` for the current set.
-Built-in glyph data uses static flash storage; rendering caches consume DRAM.
-SD/vector fonts have separate runtime ownership. Check `OMIT_FONTS` when changing
-registration or build footprint.
 
 ### Runtime fonts and cache ownership
 

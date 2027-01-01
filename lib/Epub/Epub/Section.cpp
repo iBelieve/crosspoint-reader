@@ -102,7 +102,8 @@ namespace {
 // v85: A Bible's stylesheet decides the alignment of its paragraphs and the weight of its headings.
 // v86: Bible verse number gaps, wrapped poetry and the space below headings changed.
 // v87: Bible lists wrap like poetry.
-constexpr uint8_t SECTION_FILE_VERSION = 87;
+// v88: Text that is not justified is not hyphenated, unless the reader aligns all text left.
+constexpr uint8_t SECTION_FILE_VERSION = 88;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
