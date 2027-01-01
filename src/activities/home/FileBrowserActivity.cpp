@@ -1,5 +1,6 @@
 #include "FileBrowserActivity.h"
 
+#include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -32,7 +33,7 @@ constexpr size_t NAME_BUFFER_SIZE = 500;
 std::string getBookCachePath(const std::string& path) {
   const char* prefix = nullptr;
   if (FsHelpers::hasReflowableBookExtension(path)) {
-    prefix = "epub_";
+    return Epub::findCachePath(path, "/.crosspoint");
   } else if (FsHelpers::hasXtcExtension(path)) {
     prefix = "xtc_";
   } else {
@@ -493,7 +494,10 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   }
 
   const std::string oldCachePath = getBookCachePath(oldPath);
-  const std::string newCachePath = getBookCachePath(newPath);
+  // Key only: an old path-only cache for newPath belongs to a different book.
+  const std::string newCachePath = FsHelpers::hasReflowableBookExtension(newPath)
+                                       ? Epub::makeCachePath(newPath, "/.crosspoint", oldPath)
+                                       : getBookCachePath(newPath);
   const bool hasBookmarks = FsHelpers::hasReflowableBookExtension(oldPath);
   const std::string oldBookmarkPath = hasBookmarks ? BookmarkUtil::getBookmarkPath(oldPath) : "";
   const std::string newBookmarkPath = hasBookmarks ? BookmarkUtil::getBookmarkPath(newPath) : "";
@@ -563,7 +567,7 @@ bool FileBrowserActivity::handleButtons() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    // Short press: go up one directory, or go home if at root
+    // Short press: go up one directory, or leave if at root
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
       if (basepath != "/") {
         const std::string oldPath = basepath;
@@ -585,13 +589,13 @@ bool FileBrowserActivity::handleButtons() {
 
         requestUpdate();
       } else if (mode == Mode::PickFirmware) {
-        // Firmware picker at root: cancel back to caller instead of going home.
+        // Firmware picker at root: cancel back to caller.
         ActivityResult res;
         res.isCancelled = true;
         setResult(std::move(res));
         finish();
       } else {
-        onGoHome();
+        finish();  // back to Settings, or Home when nothing is below
       }
     }
     return true;
@@ -615,10 +619,7 @@ std::string getFileExtension(const std::string& filename) {
 
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  screen.setContentMarginFromScreen(fullWidthContentMargin());
 
   // Full path band at the bottom: separator on top, left-truncated so the
   // deepest directory stays visible.
@@ -655,7 +656,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
     return;
   }
 
-  fui::ListProps props;
+  fui::ListProps props = makeListProps();
   props.rowProvider = &FileBrowserActivity::provideRow;
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(files.size());
@@ -696,7 +697,7 @@ void FileBrowserActivity::drawChrome() {
 }
 
 void FileBrowserActivity::drawFooter() {
-  const char* backLabel = (basepath == "/") ? (mode == Mode::PickFirmware ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
+  const char* backLabel = tr(STR_BACK);
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
   const bool selectingFirmwareFile = mode == Mode::PickFirmware && !files.empty() && nav.selected >= 0 &&

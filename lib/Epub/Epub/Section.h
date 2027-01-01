@@ -75,6 +75,7 @@ class Section {
   // Builds write here and are swapped over filePath only on commit, so a prior
   // partial/finalized file stays readable while a rebuild is in progress.
   std::string binTmpPath() const { return filePath + ".part"; }
+  std::string htmlCachePath() const;
   std::unique_ptr<Page> loadPageAt(int page) const;
   // Read a page already laid out by the in-progress build (page < build LUT size), from
   // the partially-written tmp .bin without disturbing the build's write cursor.
@@ -130,12 +131,19 @@ class Section {
   // Resolve an anchor from the in-progress build first, then the on-disk anchor map
   // (covers finalized sections and partials from a previous session).
   std::optional<uint16_t> findAnchor(const std::string& anchor) const;
+  // Find an anchor the map does not hold (a <span id>, or one past the cap) by scanning the cached HTML.
+  std::optional<uint16_t> findUnindexedAnchor(const std::string& anchor) const;
   // Select a TOC boundary without reopening the anchor map for every story.
   int getTocIndexForPage(int page) const;
 
   // True if this spine's unzipped HTML is already cached, so a build won't pay the (multi-second on a
   // giant spine) zip inflation. Lets the reader skip the indexing popup on a fast reopen/rebuild.
   bool hasHtmlCache() const;
+#if CROSSPOINT_BIBLE
+  // Verse lookups in this chapter's XHTML; see parsers/VerseTextOffset.h.
+  int findVerseAtOffset(uint32_t offset) const;
+  std::optional<uint32_t> findVerseOffset(int verse) const;
+#endif
 
   // Look up the page number for an anchor id from the section cache file.
   std::optional<uint16_t> getPageForAnchor(const std::string& anchor) const;

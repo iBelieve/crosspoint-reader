@@ -73,7 +73,7 @@ bool FontCacheManager::prewarmCache(int fontId, const char* utf8Text, uint8_t st
   }
 
   // Standard compressed font prewarm path: loop over all requested styles
-  if (!fontDecompressor_ || !fontMap_.contains(fontId)) return true;
+  if (!fontDecompressor_ || fontMap_.count(fontId) == 0) return true;
 
   for (uint8_t i = 0; i < 4; i++) {
     if (!(styleMask & (1 << i))) continue;
@@ -95,13 +95,6 @@ int FontCacheManager::getIdleLookaheadPages(const int fontId) const {
   (void)fontId;
   return 1;
 #endif
-}
-
-void FontCacheManager::resetStats() {
-  if (fontDecompressor_) fontDecompressor_->resetStats();
-  for (auto& [id, font] : sdCardFonts_) {
-    font->resetStats();
-  }
 }
 
 bool FontCacheManager::isScanning() const { return scanMode_ == ScanMode::Scanning; }
@@ -177,10 +170,7 @@ void FontCacheManager::recordText(const char* text, int fontId, EpdFontFamily::S
 FontCacheManager::PrewarmScope::PrewarmScope(FontCacheManager& manager, const bool accumulate)
     : manager_(&manager), accumulate_(accumulate) {
   manager_->scanMode_ = ScanMode::Scanning;
-  if (!accumulate_) {
-    manager_->clearCache();
-    manager_->resetStats();
-  }
+  if (!accumulate_) manager_->clearCache();
   manager_->scanCodepointCount_ = 0;
   manager_->scanFontCount_ = 0;
   manager_->scanOverflowWarned_ = false;

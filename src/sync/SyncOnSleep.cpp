@@ -10,12 +10,18 @@
 #include <utility>
 
 #include "SyncEngine.h"
+#if CROSSPOINT_BIBLE
+#include "activities/bible/BibleStore.h"
+#endif
 
 namespace {
 struct SleepBook {
   std::string path;
   CrossPointPosition position;
   KOReaderProgress progress;  // filled by prepareSleepSync()
+#if CROSSPOINT_BIBLE
+  std::string bibleId;  // empty for an ordinary book
+#endif
 };
 // Lives only between the reader's pre-sleep hook and syncOnSleep().
 std::optional<SleepBook> sleepBook;
@@ -79,6 +85,12 @@ KOReaderProgress syncEngine::localProgress(const std::string& documentHash, cons
 void syncEngine::noteSleepBook(const std::string& bookPath, const CrossPointPosition& position) {
   sleepBook = SleepBook{bookPath, position, {}};
 }
+#if CROSSPOINT_BIBLE
+
+void syncEngine::noteSleepBible(const std::string& bookPath, const CrossPointPosition& position, const char* bibleId) {
+  sleepBook = SleepBook{bookPath, position, {}, bibleId};
+}
+#endif
 
 void syncEngine::sleepBookMoved(const std::string& from, const std::string& to) {
   if (sleepBook && sleepBook->path == from) sleepBook->path = to;
@@ -113,6 +125,28 @@ void syncEngine::syncOnSleep() {
     LOG_ERR("SYNC", "Sync on sleep: stopped before progress");
     return;
   }
+#if CROSSPOINT_BIBLE
+  if (!book.bibleId.empty()) {
+    bible::SyncChoice choice = bible::SyncChoice::Ask;
+    if (remote.result == KOReaderSyncClient::NOT_FOUND) {
+      choice = bible::SyncChoice::Upload;
+    } else if (remote.result == KOReaderSyncClient::OK) {
+      choice = bibleStore::decideOnSleep(book.bibleId, remote.documentHash, progress.progress, remote.remote.progress,
+                                         remote.remote.timestamp);
+    }
+    LOG_INF("SYNC", "Sync on sleep: Bible choice=%d (result=%d)", static_cast<int>(choice), remote.result);
+    if (choice == bible::SyncChoice::Nothing) {
+      bibleStore::noteSynced(book.bibleId, remote.documentHash, remote.remote.progress);
+    } else if (choice == bible::SyncChoice::Upload) {
+      progress.document = remote.documentHash;
+      const KOReaderSyncClient::Error result = push(progress);
+      LOG_INF("SYNC", "Sync on sleep: progress upload result=%d", result);
+      if (result == KOReaderSyncClient::OK)
+        bibleStore::noteSynced(book.bibleId, remote.documentHash, progress.progress);
+    }
+    return;
+  }
+#endif
   // Never move the server backwards without the user: a further remote position waits for a manual sync.
   const bool upload = remote.result == KOReaderSyncClient::NOT_FOUND ||
                       (remote.result == KOReaderSyncClient::OK && progress.percentage >= remote.remote.percentage);

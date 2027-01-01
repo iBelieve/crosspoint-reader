@@ -2,7 +2,6 @@
 #include <functional>
 #include <vector>
 
-#include "./FileBrowserActivity.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
@@ -17,15 +16,8 @@ class HomeActivity final : public Activity {
   bool recentsLoading = false;
   bool recentsLoaded = false;
   bool firstRenderDone = false;
+  // Shows the OPDS item. NetworkModeSelectionActivity lists OPDS when Home does not.
   bool hasOpdsServers = false;
-  bool hasPlugins = false;
-  // The home "library" slot (index 2) shows Plugins while the plugin system is
-  // enabled, otherwise OPDS when a server is configured. NONE hides the slot.
-  // NetworkModeSelectionActivity lists OPDS in exactly the other cases.
-  HomeMenuItem slotItem() const {
-    if (hasPlugins) return HomeMenuItem::PLUGINS;
-    return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
-  }
   bool hasContinueReading = false;
   int continueReadingProgress = -1;
   bool coverRendered = false;      // Track if cover has been rendered once
@@ -46,16 +38,21 @@ class HomeActivity final : public Activity {
   const bool cleanInitialRefresh;
 
   // Convert HomeMenuItem to menu index (used in onEnter)
-  static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {
+  static int menuItemToIndex(HomeMenuItem item, bool showOpds) {
     int i = 0;
-    if (item == HomeMenuItem::FILE_BROWSER) return i;
-    ++i;
     if (item == HomeMenuItem::LIBRARY) return i;
     ++i;
-    if (slot != HomeMenuItem::NONE && item == slot) return i;
-    if (item == HomeMenuItem::PLUGINS) return 0;
-    if (slot != HomeMenuItem::NONE) ++i;
-    // File Transfer also opens the OPDS browser, so it returns there without its slot.
+#if CROSSPOINT_BIBLE
+    if (item == HomeMenuItem::BIBLE) return i;
+    ++i;
+#endif
+#if CROSSPOINT_FLASHCARDS
+    if (item == HomeMenuItem::FLASHCARDS) return i;
+    ++i;
+#endif
+    if (showOpds && item == HomeMenuItem::OPDS_BROWSER) return i;
+    if (showOpds) ++i;
+    // File Transfer also opens the OPDS browser, so it returns there when Home has no OPDS item.
     if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
     ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
@@ -63,29 +60,33 @@ class HomeActivity final : public Activity {
   }
 
   // Convert menu index to HomeMenuItem (used in loop)
-  static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem slot) {
+  static HomeMenuItem indexToMenuItem(int idx, bool showOpds) {
     int i = 0;
-    if (idx == i++) return HomeMenuItem::FILE_BROWSER;
     if (idx == i++) return HomeMenuItem::LIBRARY;
-    if (slot != HomeMenuItem::NONE && idx == i++) return slot;
+#if CROSSPOINT_BIBLE
+    if (idx == i++) return HomeMenuItem::BIBLE;
+#endif
+#if CROSSPOINT_FLASHCARDS
+    if (idx == i++) return HomeMenuItem::FLASHCARDS;
+#endif
+    if (showOpds && idx == i++) return HomeMenuItem::OPDS_BROWSER;
     if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
     return HomeMenuItem::NONE;
   }
   void onRecentBookSelected(const std::string& path);
-  void onFileBrowserOpen();
   void onLibraryOpen();
   void onSettingsOpen();
   void onFileTransferOpen();
   void onOpdsBrowserOpen();
-  void onPluginsOpen();
 
   int getMenuItemCount() const;
   bool storeCoverBuffer();    // Store frame buffer for cover image
   bool restoreCoverBuffer();  // Restore frame buffer from stored cover
   void freeCoverBuffer();     // Free the stored cover buffer
   void loadRecentBooks(int maxBooks);
-  void loadRecentCovers(int coverHeight);
+  // Returns whether a cover-grid book's cover changed (made, or found missing).
+  bool loadRecentCovers(int coverHeight);
   void fillCoverGridFromLibrary();
   void resolveGridCoverPaths();
   void loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect);

@@ -28,107 +28,99 @@ struct Rect {
 };
 
 struct ThemeMetrics {
-  int batteryWidth = 0;
-  int batteryHeight = 0;
+  int batteryWidth;
+  int batteryHeight;
 
-  int topPadding = 0;
-  int batteryBarHeight = 0;
-  int headerHeight = 0;
-  int verticalSpacing = 0;
+  int topPadding;
+  int batteryBarHeight;
+  int headerHeight;
+  int verticalSpacing;
 
-  int previewPadding = 0;
-  int previewHeightPercent = 0;
+  int previewPadding;
+  int previewHeightPercent;
 
-  int contentSidePadding = 0;
-  int listRowHeight = 0;
-  int listWithSubtitleRowHeight = 0;
+  int contentSidePadding;
+  int listRowHeight;
   // FreeInkUI list shape, consumed by uiThemeTokens() for screens rendered
   // through FreeInkApp: the theme supplies geometry and selection style, the
   // uiScale fonts supply the sizes. Plain data by design — the eventual
   // SD-card theme files will provide exactly these values.
-  int listRowGap = 0;          // vertical gap between rows
-  int listRowRadius = 0;       // row corner radius (RoundedRaff cards, Lyra pill)
-  int listInset = 0;           // horizontal inset of the whole list band
-  int listSidePadding = 0;     // text inset within a row
-  int listSelectionStyle = 0;  // 0=invert fill, 1=light pill, 2=underline, 3=triangle (fui::SelectionStyle order)
-  int listScrollWidth = 0;     // scroll indicator thickness
-  int listScrollSide = 0;      // 0 = right edge, 1 = left edge
-  bool listTitleBold = false;  // bold row titles (RoundedRaff)
+  int listRowGap;          // vertical gap between rows
+  int listRowRadius;       // row corner radius (RoundedRaff cards, Lyra pill)
+  int listInset;           // horizontal inset of the whole list band
+  int listSidePadding;     // text inset within a row
+  int listSelectionStyle;  // 0=invert fill, 1=light pill, 2=underline, 3=triangle (fui::SelectionStyle order)
+  int listScrollWidth;     // scroll indicator thickness
+  int listScrollSide;      // 0 = right edge, 1 = left edge
+  bool listTitleBold;      // bold row titles (RoundedRaff)
   // FreeInkUI header shape, same contract as the list fields above.
-  int headerSidePadding = 0;    // title text inset
-  int headerUnderlineSize = 0;  // bottom rule thickness (Lyra), 0 = none
-  int headerTitleAlign = 0;     // 0 = left, 1 = center, 2 = right (fui::TextAlign order)
-  int headerBatterySide = 0;    // 0 = right edge, 1 = left edge
-  // Header status positioning is shared across built-in themes.
-  // These legacy metrics no longer determine clock visibility or placement.
-  bool headerShowsClock = true;
-  // Ignored: the clock stays in the top-left corner until a user setting exists.
-  bool headerClockCentered = false;
-  int menuRowHeight = 0;
-  int menuSpacing = 0;
+  int headerSidePadding;    // title text inset
+  int headerUnderlineSize;  // bottom rule thickness (Lyra), 0 = none
+  int headerTitleAlign;     // 0 = left, 1 = center, 2 = right (fui::TextAlign order)
+  int menuRowHeight;
+  int menuSpacing;
 
-  int tabSpacing = 0;
-  int tabBarHeight = 0;
+  int tabSpacing;
+  int tabBarHeight;
   int coverGridTabBarHeight = 72;
   // Selected-tab pill fills its equal-width slot (legacy RoundedRaff tabs)
   // instead of shrinking to hug the label (legacy Lyra tabs).
   bool tabPillFullSlot = false;
 
-  int scrollBarWidth = 0;
-  int scrollBarRightOffset = 0;
+  int scrollBarWidth;
+  int scrollBarRightOffset;
 
-  int homeTopPadding = 0;
-  int homeCoverHeight = 0;
-  int homeCoverTileHeight = 0;
-  int homeRecentBooksCount = 0;
-  bool homeContinueReadingInMenu = false;
-  int homeMenuTopOffset = 0;
+  int homeTopPadding;
+  int homeCoverHeight;
+  int homeCoverTileHeight;
+  int homeRecentBooksCount;
+  bool homeContinueReadingInMenu;
+  int homeMenuTopOffset;
 
-  int buttonHintsHeight = 0;
-  int sideButtonHintsWidth = 0;
+  int buttonHintsHeight;
+  int sideButtonHintsWidth;
 
-  int progressBarHeight = 0;
-  int progressBarMarginTop = 0;
-  int statusBarHorizontalMargin = 0;
-  int statusBarVerticalMargin = 0;
-  int keyboardKeyHeight = 0;
-  int keyboardKeySpacing = 0;
-  bool keyboardCenteredText = false;
-  int keyboardVerticalOffset = 0;
-  int keyboardTextFieldWidthPercent = 0;
-  int keyboardWidthPercent = 0;
+  int progressBarHeight;
+  int progressBarMarginTop;
+  int statusBarHorizontalMargin;
+  int statusBarVerticalMargin;
+  int keyboardKeyHeight;
+  int keyboardKeySpacing;
+  bool keyboardCenteredText;
+  int keyboardVerticalOffset;
+  int keyboardTextFieldWidthPercent;
 
-  float popupTopOffsetRatio = 0.0f;
-  int popupMarginX = 0;
-  int popupMarginY = 0;
-  int popupFrameThickness = 0;
-  int popupCornerRadius = 0;
-  bool popupTextBold = false;
-  bool popupTextInverted = false;
-  int popupTextBaselineOffsetY = 0;
-  int popupProgressBarHeight = 0;
-  bool popupProgressDrawOutline = false;
-  bool popupProgressClampPercent = false;
-  bool popupProgressFillInverted = false;
-  bool popupProgressOutlineInverted = false;
+  float popupTopOffsetRatio;
+  int popupMarginX;
+  int popupMarginY;
+  int popupFrameThickness;
+  int popupCornerRadius;
+  bool popupTextBold;
+  bool popupTextInverted;
+  int popupTextBaselineOffsetY;
+  int popupProgressBarHeight;
+  bool popupProgressDrawOutline;
+  bool popupProgressClampPercent;
+  bool popupProgressFillInverted;
+  bool popupProgressOutlineInverted;
 
-  int optionPopupItemSpacing = 0;
-  int optionPopupInnerPadding = 0;
-  int optionPopupSelectionVPadding = 0;
-  int optionPopupDialogSideMargin = 0;
+  int optionPopupItemSpacing;
+  int optionPopupInnerPadding;
+  int optionPopupSelectionVPadding;
+  int optionPopupDialogSideMargin;
 
-  int textFieldHorizontalPadding = 0;
-  int textFieldNormalThickness = 0;
-  int textFieldCursorThickness = 0;
-  int textFieldLineEndOffset = 0;
+  int textFieldHorizontalPadding;
+  int textFieldNormalThickness;
+  int textFieldCursorThickness;
+  int textFieldLineEndOffset;
 
   // FreeInkUI control shape (the control center panel), same contract as the
   // list fields above: quick-setting tiles and slider step buttons, the
   // sheet's free-edge corners, and the capsule slider's corners (255 = full
   // stadium, i.e. radius = half the control height).
-  int controlRadius = 0;
-  int sheetRadius = 0;
-  int capsuleRadius = 0;
+  int controlRadius;
+  int sheetRadius;
+  int capsuleRadius;
 };
 
 enum UIIcon {
@@ -147,7 +139,9 @@ enum UIIcon {
   Hotspot,
   Bookmark,
   Usb,
-  Blocks
+  Blocks,
+  Flashcards,
+  Bible
 };
 
 // Default theme implementation (Classic Theme)
@@ -164,7 +158,6 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .previewHeightPercent = 30,
                                  .contentSidePadding = 20,
                                  .listRowHeight = 30,
-                                 .listWithSubtitleRowHeight = 50,
                                  .listRowGap = 0,
                                  .listRowRadius = 0,
                                  .listInset = 0,
@@ -176,9 +169,6 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .headerSidePadding = 18,
                                  .headerUnderlineSize = 0,
                                  .headerTitleAlign = 1,  // centered
-                                 .headerBatterySide = 0,
-                                 // Corner clock: a centered clock would collide with the centered title.
-                                 .headerClockCentered = false,
                                  .menuRowHeight = 45,
                                  .menuSpacing = 8,
                                  .tabSpacing = 10,
@@ -202,7 +192,6 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .keyboardCenteredText = false,
                                  .keyboardVerticalOffset = -13,
                                  .keyboardTextFieldWidthPercent = 85,
-                                 .keyboardWidthPercent = 94,
                                  .popupTopOffsetRatio = 0.075f,
                                  .popupMarginX = 15,
                                  .popupMarginY = 15,
@@ -239,12 +228,18 @@ class BaseTheme {
   // Draws a pre-dithered cover thumb 1:1, centered and clipped to fill the
   // slot. Rescaling a dithered bitmap aliases badly, so overflow is cropped.
   static bool drawCoverThumbFill(const GfxRenderer& renderer, const Bitmap& bitmap, Rect slot, int xOffset = 0);
+  static constexpr int PROGRESS_LABEL_GAP = 15;
   static void drawProgressBar(const GfxRenderer& renderer, Rect rect, size_t current, size_t total);
   void drawBatteryLeft(const GfxRenderer& renderer, Rect rect,
                        bool showPercentage = true) const;  // Left aligned (reader mode)
-  virtual void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const;
   virtual void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                const char* btn4) const;
+  // The hint row is a picture of four front buttons under the screen. Touch
+  // boards drive the UI by tapping, and boards with only a side rocker never had
+  // that row, so on both the labels name controls the user cannot see. Every
+  // theme's drawButtonHints() returns early on this, and UITheme::getMetrics()
+  // reclaims the reserved strip.
+  static bool buttonHintsHidden();
   // Shared by every theme's drawButtonHints(): centres a hint label in its box,
   // wrapping to two lines rather than overflowing when it's too wide to fit.
   static void drawHintLabel(const GfxRenderer& renderer, int fontId, const char* label, int x, int boxWidth, int boxTop,
@@ -286,6 +281,8 @@ class BaseTheme {
   virtual void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
                                    const int selectorIndex, bool& coverRendered, bool& coverBufferStored,
                                    bool& bufferRestored, std::function<bool()> storeCoverBuffer, int progress) const;
+  // Distance between menu rows: `normal`, or less when the rows would reach the button hints.
+  static int menuRowStep(const GfxRenderer& renderer, int top, int count, int normal);
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<std::string(int index)>& buttonLabel,
                               const std::function<UIIcon(int index)>& rowIcon) const;
@@ -296,7 +293,11 @@ class BaseTheme {
   static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
                             std::string title, const int paddingBottom = 0, const int textYOffset = 0,
                             const bool fillMargin = true, const bool isPageBookmarked = false,
+#if CROSSPOINT_BIBLE
+                            const bool pageCountEstimated = false, const bool chapterProgressOnly = false);
+#else
                             const bool pageCountEstimated = false);
+#endif
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;
@@ -305,8 +306,5 @@ class BaseTheme {
   // Themes with slots wider than 0.6 aspect override this so covers still fill.
   virtual int homeCoverThumbHeight(const GfxRenderer&) const { return 0; }
 
-  // Shared constants and helpers for battery drawing (used by all themes)
   static constexpr int batteryPercentSpacing = 4;
-  static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight);
-  static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY);
 };

@@ -2,11 +2,13 @@
 
 #include <cstdint>
 
-struct DictionarySettingsStub {
+struct CrossPointSettings {
+  static constexpr uint8_t LEFT_ALIGN = 1;
   bool extraParagraphSpacing = false;
   uint8_t paragraphAlignment = 0;
   bool hyphenationEnabled = false;
   bool focusReadingEnabled = false;
+  bool readingGuidelinesEnabled = false;
   uint8_t wordSpacing = 100;
   uint8_t paragraphIndentSpaces = 0;
   int getReaderFontId() const { return 0; }
@@ -14,4 +16,4 @@ struct DictionarySettingsStub {
   int8_t getCharacterSpacing() const { return 0; }
 };
 
-inline DictionarySettingsStub SETTINGS;
+inline CrossPointSettings SETTINGS;

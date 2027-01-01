@@ -7,6 +7,10 @@
 
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
+#if CROSSPOINT_BIBLE
+
+struct BibleReaderState;
+#endif
 
 class EpubReaderMenuActivity final : public UiListActivity {
  public:
@@ -30,7 +34,13 @@ class EpubReaderMenuActivity final : public UiListActivity {
     GO_HOME,
     SYNC,
     DELETE_CACHE,
+#if CROSSPOINT_BIBLE
+    DICTIONARY,
+    BIBLE_VERSION,
+    BIBLE_VERSE_NUMBERS
+#else
     DICTIONARY
+#endif
   };
 
   struct MenuItem {
@@ -52,6 +62,11 @@ class EpubReaderMenuActivity final : public UiListActivity {
   bool handleHomeGesture() override;
   bool acceptsRemoteInput() const override { return routingReady(); }
 
+#if CROSSPOINT_BIBLE
+  // Turns this into the Bible menu. `state` must outlive the menu.
+  void setBible(BibleReaderState& state, int spineIndex);
+
+#endif
  private:
   // Row storage: menuItems is at most MAX_MENU_ITEMS, so a
   // fixed-capacity array avoids any heap allocation for the row list. Labels
@@ -82,10 +97,17 @@ class EpubReaderMenuActivity final : public UiListActivity {
   std::string title = "Reader Menu";
   uint8_t pendingOrientation = 0;
   uint8_t selectedPageTurnOption = 0;
-  const std::vector<StrId> orientationLabels = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_INVERTED,
-                                                StrId::STR_LANDSCAPE_CCW};
   const std::vector<const char*> pageTurnLabels = {I18N.get(StrId::STR_STATE_OFF), "1", "3", "6", "12"};
   int currentPage = 0;
   int totalPages = 0;
+#if CROSSPOINT_BIBLE
+  BibleReaderState* bibleState = nullptr;
+  int bibleSpine = 0;
+  void buildBibleScreen(UiScreen& screen);
+  bool handleBibleAction(MenuAction action);
+  void chooseBibleVersion();
+  void switchBibleVersion(int choice);
+
+#endif
   int bookProgressPercent = 0;
 };

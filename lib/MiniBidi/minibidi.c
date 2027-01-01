@@ -17,7 +17,7 @@
  * flip_runs / find_run  (UAX#9 rule L2)
  * ═══════════════════════════════════════════════════════════════════════ */
 
-static int find_run(const uchar* levels, int start, int count, int tlevel) {
+static int find_run(uchar* levels, int start, int count, int tlevel) {
   for (int i = start; i < count; i++)
     if (tlevel <= levels[i]) return i;
   return count;
@@ -64,11 +64,6 @@ uchar bidi_class(ucschar ch) {
 /* ═══════════════════════════════════════════════════════════════════════
  * Character class predicates
  * ═══════════════════════════════════════════════════════════════════════ */
-
-bool is_rtl_class(uchar bc) {
-  const int mask = (1 << R) | (1 << AL) | (1 << RLE) | (1 << RLO) | (1 << RLI) | (1 << FSI);
-  return (mask >> bc) & 1;
-}
 
 static inline bool is_NI(uchar bc) {
   const int mask = (1 << B) | (1 << S) | (1 << WS) | (1 << ON) | (1 << FSI) | (1 << LRI) | (1 << RLI) | (1 << PDI);
@@ -346,6 +341,9 @@ static ucschar shape_form(ucschar c, uchar form) {
     else
       return form < xshapeforms[k].forms ? xshapeforms[k].isolated + form : c;
   }
+  /* AE (U+06D5) has no Unicode presentation form; keep its base codepoint
+    when isolated and borrow Heh final (U+FEEA) when right-joined. */
+  if (c == 0x06D5 && form == SHAPE_FINAL) return 0xFEEA;
   return c;
 }
 
@@ -408,8 +406,6 @@ int do_shape(bidi_char* line, bidi_char* to, int count) {
             case 0x627: /* Alef → لا */
               ligFlag = 1;
               to[i].wc = (tempShape == SL || tempShape == SD || tempShape == SC) ? 0xFEFC : 0xFEFB;
-              break;
-            default:
               break;
           }
           if (ligFlag) {
@@ -550,7 +546,10 @@ int do_bidi(bool autodir, int paragraphLevel, bidi_char* line, int count) {
     }
   }
 
-  if (autodir && resLevel >= 0) paragraphLevel = resLevel;
+  if (autodir) {
+    if (resLevel >= 0) paragraphLevel = resLevel;
+  } else
+    resLevel = paragraphLevel;
 
   /* Fast path: pure LTR line with LTR paragraph — nothing to reorder */
   if (!hasRTL && !paragraphLevel) return 0;

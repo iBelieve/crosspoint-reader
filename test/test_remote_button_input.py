@@ -1,27 +1,27 @@
 """Run with python3 test/test_remote_button_input.py (requires a host C++ compiler)."""
 
+from pathlib import Path
 import subprocess
 import tempfile
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "src/MappedInputManager.cpp").read_text()
 settings_header = (ROOT / "src/CrossPointSettings.h").read_text()
-power_actions = "enum SHORT_PWRBTN {" + settings_header.split("enum SHORT_PWRBTN {", 1)[1].split("};", 1)[0] + "};"
+power_actions = "enum SHORT_PWRBTN {" + settings_header.split(
+    "enum SHORT_PWRBTN {", 1
+)[1].split("};", 1)[0] + "};"
 # Exercise production frame/dispatch methods with physical input under test control.
 methods = []
 for signature, following in (
     ("void MappedInputManager::update(", "bool MappedInputManager::isNavDirectionSwapped("),
+    ("bool MappedInputManager::wasHomeGesture(", "bool MappedInputManager::wasLightPanelGesture("),
     ("bool MappedInputManager::injectRemoteClick(", "bool MappedInputManager::wasLongPressed("),
     ("bool MappedInputManager::isPressed(", "MappedInputManager::Labels MappedInputManager::mapLabels("),
 ):
     methods.append(signature + source.split(signature, 1)[1].split(following, 1)[0])
-methods.append(
-    "#if FREEINK_CAP_TOUCH\n"
-    + "bool MappedInputManager::wasPowerConfirmClick() const"
-    + source.split("bool MappedInputManager::wasPowerConfirmClick() const", 1)[1].split("#endif", 1)[0]
-    + "#endif\n"
-)
+methods.append("#if FREEINK_CAP_TOUCH\n" + "bool MappedInputManager::wasPowerConfirmClick() const" + source.split(
+    "bool MappedInputManager::wasPowerConfirmClick() const", 1
+)[1].split("#endif", 1)[0] + "#endif\n")
 
 stub = r"""
 #pragma once
@@ -33,6 +33,9 @@ struct HalGPIO {
   uint8_t button = 0;
   unsigned long powerHeldMs = 20;
   void update() {}
+  uint32_t captureAt = 1000;
+  bool homePresent = false, homeTap = false, homePress = false;
+  uint32_t touchFrameTime() const { return captureAt; }
   bool wasAnyPressed() const { return pressed; }
   bool wasAnyReleased() const { return released; }
   bool wasPressed(uint8_t b) const { return b == button && pressed; }
@@ -43,14 +46,14 @@ struct HalGPIO {
   unsigned long getHeldTime() const { return 900; }
   unsigned long getPowerButtonHeldTime() const { return powerHeldMs; }
   bool wasCapacitivePagePressed() const { return false; }
-  bool hasHomeKey() const { return false; }
-  bool wasHomeKeyTapped() const { return false; }
+  bool hasHomeKey() const { return homePresent; }
+  bool wasHomeKeyTapped() const { return homeTap; }
   bool wasHomeKeyLongPressed() const { return false; }
-  bool wasHomeKeyPressed() const { return false; }
+  bool wasHomeKeyPressed() const { return homePress; }
+  bool wasPinch(float&) const { return false; }
 };
 """
-harness = (
-    r"""
+harness = r"""
 #include <cassert>
 #include "MappedInputManager.h"
 class GfxRenderer {};
@@ -63,10 +66,12 @@ namespace BoardConfig {
   bool isX4Pro() { return x4Pro; }
   bool paperMono = false;
   bool isPaperMono() { return paperMono; }
+  bool isMetalioEInk4Plus() { return false; }
 }
 unsigned long clockMs = 1000;
 unsigned long millis() { return clockMs; }
 constexpr unsigned long TOUCH_HELD_OVERRIDE_WINDOW_MS = 250;
+constexpr unsigned long SHORTCUT_BUTTON_LONG_PRESS_MS = 500;
 struct CrossPointSettings {
   enum { VIBRATION_OFF, VIBRATION_TOUCH_PAGE };
   POWER_ACTIONS
@@ -77,6 +82,7 @@ struct CrossPointSettings {
   uint16_t getPowerButtonDuration() const { return shortPwrBtn == SLEEP ? 10 : 400; }
   int vibration = VIBRATION_OFF, hapticIntensity = 0;
   int homeButtonTapAction = 0, homeButtonDoubleTapAction = 0, homeButtonLongPressAction = 0;
+  int shortcutButtonTapAction = 0, shortcutButtonDoubleTapAction = 0, shortcutButtonLongPressAction = 0;
 } SETTINGS;
 struct HalHaptics {
   static void feedback(bool, bool, int) {}
@@ -85,16 +91,22 @@ struct HalHaptics {
 bool MappedInputManager::mapButton(Button b, bool (HalGPIO::*fn)(uint8_t) const) const {
   return (gpio.*fn)(static_cast<uint8_t>(b));
 }
+bool MappedInputManager::wasBottomEdgeUpSwipe() const { return false; }
 bool MappedInputManager::wasBackGesture() const { return false; }
 MappedInputManager::SwipeDir MappedInputManager::wasSwipe(int*, int*) const { return SwipeDir::None; }
-"""
-    + "\n".join(methods)
-    + r"""
+""" + "\n".join(methods) + r"""
 int main() {
   HalGPIO gpio;
   GfxRenderer renderer;
   MappedInputManager input(gpio, renderer);
   using Button = MappedInputManager::Button;
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+  input.update();
+  assert(input.injectRemoteClick(RemoteButton::Home));
+  assert(input.wasHomeGesture() && !input.wasReleased(Button::Back));
+  input.update();
+  assert(!input.wasHomeGesture());
+#endif
   struct Mapping { RemoteButton remote; Button button; Button other; };
   for (const auto mapping : {
       Mapping{RemoteButton::Confirm, Button::Confirm, Button::Back},
@@ -223,20 +235,32 @@ int main() {
   }
 #endif
   SETTINGS.doublePwrBtn = doubleAction;
+
+  // HOME taps replay in one wall-clock instant but retain their capture spacing.
+  gpio.held = false; gpio.released = false;
+  gpio.homePresent = true;
+  SETTINGS.homeButtonTapAction = static_cast<int>(HomeButtonAction::Home);
+  SETTINGS.homeButtonDoubleTapAction = static_cast<int>(HomeButtonAction::ToggleFrontlight);
+  const auto home = [&](uint32_t at, bool tap, bool press=false) {
+    gpio.captureAt = at; gpio.homeTap = tap; gpio.homePress = press;
+    input.update();
+    return input.homeButtonAction();
+  };
+  assert(home(100, true) == HomeButtonAction::Ignore);
+  assert(home(500, false, true) == HomeButtonAction::Home);
+  assert(home(520, true) == HomeButtonAction::Ignore);
+  assert(home(871, false) == HomeButtonAction::Home);
+  assert(home(1000, true) == HomeButtonAction::Ignore);
+  assert(home(1100, false, true) == HomeButtonAction::Ignore);
+  assert(home(1120, true) == HomeButtonAction::ToggleFrontlight);
 }
 """
-)
 harness = harness.replace("POWER_ACTIONS", power_actions)
 manager_source = (ROOT / "src/activities/ActivityManager.cpp").read_text()
-remote_turn = (
-    "bool ActivityManager::remoteTurn("
-    + manager_source.split("bool ActivityManager::remoteTurn(", 1)[1].split(
-        "bool ActivityManager::handleForcedRefresh()", 1
-    )[0]
-)
-harness = harness.replace(
-    "int main() {",
-    r"""
+remote_turn = "bool ActivityManager::remoteTurn(" + manager_source.split(
+    "bool ActivityManager::remoteTurn(", 1
+)[1].split("bool ActivityManager::handleForcedRefresh()", 1)[0]
+harness = harness.replace("int main() {", r"""
 #include <atomic>
 #include <memory>
 #include "activities/reader/RemoteTurnGate.h"
@@ -259,9 +283,7 @@ struct ActivityManager {
   void requestUpdate() {}
   bool remoteTurn(bool forward, bool chapter);
 };
-"""
-    + remote_turn
-    + r"""
+""" + remote_turn + r"""
 void checkRouting(MappedInputManager& input) {
   ActivityManager manager{input};
   input.update();
@@ -286,15 +308,14 @@ void checkRouting(MappedInputManager& input) {
   assert(!manager.remoteTurn(true, false));
 }
 int main() {
-""",
-)
+""")
 harness = harness.replace("  using Button =", "  checkRouting(input);\n  using Button =")
 # Remote dispatch must work on both the button board and X4 Pro with click classification enabled.
 harness = harness.replace("int main() {", "void checkRemoteButtons() {")
 picker = (ROOT / "src/activities/reader/EpubReaderFootnoteSelectActivity.cpp").read_text()
-picker_confirm = (
-    "  if ((mappedInput.wasReleased(" + picker.split("  if ((mappedInput.wasReleased(", 1)[1].split(" {", 1)[0]
-)
+picker_confirm = "  if ((mappedInput.wasReleased(" + picker.split(
+    "  if ((mappedInput.wasReleased(", 1
+)[1].split(" {", 1)[0]
 harness += r"""
 #include <vector>
 bool pickerConfirms(const MappedInputManager& mappedInput) {
@@ -421,13 +442,10 @@ wake_validation_end = main_source.index("\n  }\n", wake_validation) + len("\n  }
 frontlight_init = main_source.index("  Frontlight.begin(")
 assert wake_validation_end < frontlight_init < main_source.index("  handleSlideSwitch();", wake_validation_end)
 release_guard = main_source.split("  if (mappedInputManager.wasPowerReleaseConsumed()) {", 1)[1].split(
-    "  const bool powerDoubleClickEnabled =", 1
-)[0]
-sleep_dispatch = main_source.split("  const bool awaitingClickWindow =", 1)[1].split("#if FREEINK_DEVICE_PAPERMONO", 1)[
-    0
-]
-dispatch_harness = (
-    r"""
+    "  const bool powerDoubleClickEnabled =", 1)[0]
+sleep_dispatch = main_source.split("  const bool awaitingClickWindow =", 1)[1].split(
+    "#if FREEINK_DEVICE_PAPERMONO", 1)[0]
+dispatch_harness = r"""
 bool slept = false, forwardedRelease = false;
 void enterDeepSleep() { slept = true; }
 #define LOG_DBG(...) ((void)0)
@@ -436,11 +454,7 @@ void dispatchSleep(MappedInputManager& mappedInputManager, HalGPIO& gpio,
                    unsigned long loopStartTime = millis()) {
   slept = forwardedRelease = false;
   if (mappedInputManager.wasPowerReleaseConsumed()) {
-"""
-    + release_guard
-    + "  const bool awaitingClickWindow ="
-    + sleep_dispatch
-    + r"""
+""" + release_guard + "  const bool awaitingClickWindow =" + sleep_dispatch + r"""
   forwardedRelease = true;
 }
 void checkSleepDispatch(MappedInputManager& input, HalGPIO& gpio) {
@@ -461,29 +475,18 @@ void checkSleepDispatch(MappedInputManager& input, HalGPIO& gpio) {
   assert(!slept);  // Short click still waits for X4 Pro's double-click window.
 }
 """
-)
 harness = harness.replace("void checkRemoteButtons() {", dispatch_harness + "void checkRemoteButtons() {")
-with tempfile.TemporaryDirectory() as temporary:
-    directory = Path(temporary)
+with tempfile.TemporaryDirectory() as directory:
+    directory = Path(directory)
     (directory / "HalGPIO.h").write_text(stub)
     cpp = directory / "remote_input.cpp"
     executable = directory / "remote_input"
     cpp.write_text("#include <initializer_list>\n" + harness)
-    for touch in (0, 1):
-        subprocess.run(
-            [
-                "c++",
-                "-std=c++20",
-                f"-DFREEINK_CAP_TOUCH={touch}",
-                "-I",
-                str(directory),
-                "-I",
-                str(ROOT / "src"),
-                str(cpp),
-                "-o",
-                str(executable),
-            ],
-            check=True,
-        )
-        subprocess.run([str(executable)], check=True)
+    for hook_flags in ([], ["-DCROSSPOINT_SERIAL_TEST_HOOKS"]):
+        for touch in (0, 1):
+            subprocess.run([
+                "c++", "-std=c++20", *hook_flags, f"-DFREEINK_CAP_TOUCH={touch}", "-I", str(directory),
+                "-I", str(ROOT / "src"), str(cpp), "-o", str(executable),
+            ], check=True)
+            subprocess.run([str(executable)], check=True)
 print("Remote button input regression checks passed")

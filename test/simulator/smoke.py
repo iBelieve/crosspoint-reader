@@ -2,7 +2,7 @@
 """Boot the firmware in the headless desktop simulator and read a book.
 
 The run fails if the firmware crashes, hangs, or does not show the expected
-screens: Home, the file browser, page 1 of a generated EPUB, then page 2
+screens: Home, Settings, the file browser, page 1 of a generated EPUB, then page 2
 after a page turn. Usage:
 
     pio run -e simulator
@@ -37,9 +37,14 @@ def input_script(out):
     # that never matches ends the run with exit status 1 after WAIT_TIMEOUT_MS.
     steps = [
         "0:WAIT:Entering activity: Home",
-        "500:WAIT:SCREEN:.*Browse Files",
+        "500:WAIT:SCREEN:.*File Transfer",
         f"0:SHOT:{shot(out, 0)}",
-        "300:ENTER",
+        # Up wraps to the last row: Settings on Home, then Browse Files.
+        "300:UP",
+        "500:ENTER",
+        "300:WAIT:SCREEN:.*Browse Files",
+        "300:UP",
+        "500:ENTER",
         "300:WAIT:Entering activity: FileBrowser",
         # The browser lists the name, with or without ".epub", or the title.
         # The page text never has "smoke" as a separate word.

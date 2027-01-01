@@ -1,5 +1,6 @@
 #include "LyraTheme.h"
 
+#include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
@@ -14,10 +15,14 @@
 
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
+#if CROSSPOINT_BIBLE
+#include "components/icons/bible.h"
+#endif
 #include "components/icons/blocks.h"
 #include "components/icons/book.h"
 #include "components/icons/bookmark.h"
 #include "components/icons/cover.h"
+#include "components/icons/flashcards.h"
 #include "components/icons/folder.h"
 #include "components/icons/hotspot.h"
 #include "components/icons/library.h"
@@ -59,31 +64,19 @@ const uint8_t* iconForName(UIIcon icon) {
       return BookmarkIcon;
     case UIIcon::Blocks:
       return BlocksIcon;
+#if CROSSPOINT_FLASHCARDS
+    case UIIcon::Flashcards:
+      return FlashcardsIcon;
+#endif
+#if CROSSPOINT_BIBLE
+    case UIIcon::Bible:
+      return BibleIcon;
+#endif
     default:
       return nullptr;
   }
 }
 }  // namespace
-
-void LyraTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const {
-  const bool charging = gpio.isUsbConnected();
-
-  if (charging) {
-    // Solid fill when charging so lightning bolt is visible
-    renderer.fillRect(rect.x + 2, rect.y + 2, rect.width - 5, rect.height - 4);
-    drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2);
-  } else {
-    if (percentage > 10) {
-      renderer.fillRect(rect.x + 2, rect.y + 2, 3, rect.height - 4);
-    }
-    if (percentage > 40) {
-      renderer.fillRect(rect.x + 6, rect.y + 2, 3, rect.height - 4);
-    }
-    if (percentage > 70) {
-      renderer.fillRect(rect.x + 10, rect.y + 2, 3, rect.height - 4);
-    }
-  }
-}
 
 void LyraTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
   const int contentWidth = std::max(0, rect.width - LyraMetrics::values.contentSidePadding * 2);
@@ -108,7 +101,7 @@ void LyraTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char
 
 void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                 const char* btn4) const {
-  if (gpio.hasTouch()) {
+  if (buttonHintsHidden()) {
     return;
   }
 
@@ -116,14 +109,14 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
 
   const int pageHeight = renderer.getScreenHeight();
-  constexpr int buttonWidth = 80;
+  constexpr int buttonWidth = 92;
   constexpr int smallButtonHeight = 15;
   constexpr int buttonHeight = LyraMetrics::values.buttonHintsHeight;
   constexpr int buttonY = LyraMetrics::values.buttonHintsHeight;  // Distance from bottom
   // Keyed to the portrait panel width: the 528-wide X3 gets more spacing than
   // the 480-wide boards (X4, X4 Pro, and the other 800x480 panels).
-  constexpr int narrowButtonPositions[] = {58, 146, 254, 342};
-  constexpr int wideButtonPositions[] = {65, 157, 291, 383};
+  constexpr int narrowButtonPositions[] = {40, 136, 252, 348};
+  constexpr int wideButtonPositions[] = {57, 153, 283, 379};
   const int* buttonPositions = renderer.getScreenWidth() >= 528 ? wideButtonPositions : narrowButtonPositions;
   const char* labels[] = {btn1, btn2, btn3, btn4};
   const bool grayscale = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
@@ -234,7 +227,7 @@ void LyraTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
         if (Storage.openFileForRead("HOME", coverBmpPath, file)) {
           Bitmap bitmap(file);
           if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-            coverWidth = bitmap.getWidth();
+            coverWidth = renderer.bitmapWidth(bitmap);
             // Narrow covers come out taller than the slot; fill 1:1 and crop
             // vertically instead of rescaling the dither.
             drawCoverThumbFill(renderer, bitmap,
@@ -286,11 +279,12 @@ void LyraTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
     const int titleBlockHeight = titleLineHeight * static_cast<int>(titleLines.size());
     const int authorHeight = book.author.empty() ? 0 : smallLineHeight * 3 / 2;
     constexpr int progressGap = 12;
-    constexpr int barGap = 2;
-    constexpr int barHeight = 4;
-    const bool showProgress =
-        progress >= 0 && textWidth >= renderer.getTextWidth(UI_10_FONT_ID, "100%", EpdFontFamily::BOLD);
-    const int progressHeight = showProgress ? progressGap + smallLineHeight + barGap + barHeight : 0;
+    // The progress row of the cover grid's book card: the percentage, then
+    // the bar on the same line.
+    constexpr int labelGap = 8;
+    constexpr int barHeight = 6;
+    const bool showProgress = progress >= 0 && textWidth > renderer.getTextWidth(UI_10_FONT_ID, "100%") + labelGap;
+    const int progressHeight = showProgress ? progressGap + smallLineHeight : 0;
     const int totalBlockHeight = titleBlockHeight + authorHeight + progressHeight;
     int titleY = tileY + tileHeight / 2 - totalBlockHeight / 2;
     const int textX = tileX + hPaddingInSelection + coverWidth + LyraMetrics::values.verticalSpacing;
@@ -307,11 +301,20 @@ void LyraTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
       const int progressY = titleY + progressGap;
       char label[12];
       snprintf(label, sizeof(label), "%d%%", progress);
-      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, true, EpdFontFamily::BOLD);
-      const int barY = progressY + smallLineHeight + barGap;
-      renderer.drawRect(textX, barY, textWidth, barHeight);
-      renderer.fillRect(textX + 1, barY + 1, textWidth - 2, barHeight - 2, false);
-      renderer.fillRect(textX + 1, barY + 1, (textWidth - 2) * progress / 100, barHeight - 2);
+      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, true);
+      const int barX = textX + renderer.getTextWidth(UI_10_FONT_ID, label) + labelGap;
+      const int barY = progressY + (smallLineHeight - barHeight) / 2;
+      // Its gray track would vanish on the selection box's gray, so a selected
+      // tile gets a white one.
+      namespace fui = freeink::ui;
+      fui::GfxRendererFrame<1> ui(renderer, UI_10_FONT_ID);
+      fui::ProgressBarProps bar;
+      bar.value = progress;
+      bar.track = bookSelected ? fui::Paint::solid(fui::Color::White) : fui::Paint::dither(fui::Color::LightGray);
+      fui::progressBar(ui.frame,
+                       fui::Rect{static_cast<int16_t>(barX), static_cast<int16_t>(barY),
+                                 static_cast<int16_t>(textX + textWidth - barX), static_cast<int16_t>(barHeight)},
+                       bar);
     }
   } else {
     drawEmptyRecents(renderer, rect);
@@ -329,11 +332,12 @@ void LyraTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) c
 void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
+  const int step =
+      menuRowStep(renderer, rect.y, buttonCount, LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing);
+  const int rowHeight = step - LyraMetrics::values.menuSpacing;
   for (int i = 0; i < buttonCount; ++i) {
     int tileWidth = rect.width - LyraMetrics::values.contentSidePadding * 2;
-    Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding,
-                         rect.y + i * (LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing), tileWidth,
-                         LyraMetrics::values.menuRowHeight};
+    Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding, rect.y + i * step, tileWidth, rowHeight};
 
     const bool selected = selectedIndex == i;
 
@@ -345,7 +349,7 @@ void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     const char* label = labelStr.c_str();
     int textX = tileRect.x + 16;
     const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-    const int textY = tileRect.y + (LyraMetrics::values.menuRowHeight - lineHeight) / 2;
+    const int textY = tileRect.y + (rowHeight - lineHeight) / 2;
 
     if (rowIcon != nullptr) {
       UIIcon icon = rowIcon(i);

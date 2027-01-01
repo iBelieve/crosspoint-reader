@@ -2,6 +2,7 @@ find_package(EXPAT REQUIRED)
 
 add_executable(ContentOpfParserTest
   ContentOpfParserTest.cpp
+  BibleOpfTest.cpp
   EncryptionManifestProbeTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/parsers/ContentOpfParser.cpp
 )
@@ -19,3 +20,4 @@ target_link_libraries(ContentOpfParserTest PRIVATE
 )
 
 gtest_discover_tests(ContentOpfParserTest)
+target_compile_definitions(ContentOpfParserTest PRIVATE BIBLE_FIXTURE_DIR="${REPO_ROOT}/test/bible/fixtures")

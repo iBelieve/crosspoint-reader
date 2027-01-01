@@ -13,12 +13,13 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "settings/SettingsSection.h"
+#include "util/EdgeLightSlide.h"
 #include "util/ScreenshotInfo.h"
 
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU };
+enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, BIBLE };
 
 /**
  * ActivityManager
@@ -42,7 +43,13 @@ class ActivityManager {
   MappedInputManager& mappedInput;
   std::vector<std::unique_ptr<Activity>> stackActivities;
   std::unique_ptr<Activity> currentActivity;
+#if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT
+  EdgeLightSlide edgeLightSlide;
+#endif
 
+#if CROSSPOINT_BIBLE
+  bool leavingBible() const;
+#endif
   void exitActivity(const RenderLock& lock);
 
   // Pending activity to be launched on next loop iteration
@@ -90,15 +97,23 @@ class ActivityManager {
   // openSection jumps straight into one group (End = the section list).
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToFileBrowser(std::string path = {});
-  void goToLibrary();
+  bool goToLibrary();
   void goToBrowser();
   void goToPlugins();
-  void goToReader(std::string path, bool allowFastInitialRefresh = false);
-  void goToSleep(bool fromTimeout = false);
+#if CROSSPOINT_FLASHCARDS
+  // `deck`: opens this deck at once, or -1.
+  void goToFlashcards(int32_t deck = -1);
+#endif
+#if CROSSPOINT_BIBLE
+  void goToBible();
+#endif
+  bool goToReader(std::string path, bool allowFastInitialRefresh = false);
+  bool goToSleep(bool fromTimeout = false);
   void goToBoot();
   void goToFullScreenMessage(std::string message, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
   void goToCrashReport();
-  void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE, bool cleanInitialRefresh = false);
+  void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE, bool cleanInitialRefresh = false,
+              bool forceDefaultHome = false);
 
   // This will move current activity to stack instead of deleting it
   void pushActivity(std::unique_ptr<Activity>&& activity);

@@ -62,6 +62,7 @@ class HalFile {
   size_t position() const { return file_ ? static_cast<size_t>(std::ftell(file_)) : 0; }
   size_t size() const {
     if (!file_) return 0;
+    // NOLINTNEXTLINE(clang-analyzer-unix.Stream): only a failed fread, a test-host I/O error, loses the position
     const long offset = std::ftell(file_);
     std::fseek(file_, 0, SEEK_END);
     const long end = std::ftell(file_);
@@ -100,7 +101,7 @@ class HalStorage {
     std::fclose(file);
     return true;
   }
-  bool remove(const char* path) { return std::remove(resolvePath(path).c_str()) == 0; }
+  bool remove(const std::string& path) { return std::remove(resolvePath(path).c_str()) == 0; }
   bool rename(const char* from, const char* to) { return std::rename(from, to) == 0; }
 };
 

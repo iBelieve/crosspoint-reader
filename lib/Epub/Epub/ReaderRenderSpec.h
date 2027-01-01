@@ -1,6 +1,9 @@
 #pragma once
 #include <cstdint>
 
+// Numeric indent widths use 0..5; PARAGRAPH_INDENT_BOOK_STYLE follows the book's CSS text-indent.
+inline constexpr uint8_t PARAGRAPH_INDENT_BOOK_STYLE = UINT8_MAX;
+
 // Which book-embedded (@font-face) fonts replace the reader font. Accents keeps the
 // reader font wherever the book uses its body font.
 enum class PublisherFonts : uint8_t { Off = 0, Accents = 1, All = 2 };
@@ -29,6 +32,18 @@ struct ReaderRenderSpec {
   uint8_t imageRendering = 0;
   bool focusReadingEnabled = false;
   PublisherFonts publisherFonts = PublisherFonts::Off;
+#if CROSSPOINT_BIBLE
+  bool hideVerseNumbers = false;
+  bool bibleLayout = false;  // poetry paragraphs are never justified
+
+  void useBibleLayout() {
+    bibleLayout = true;
+    embeddedStyle = true;  // a Bible's heading tags give no sizes, so its stylesheet always applies
+    // A gap alone separates paragraphs, as in the BSB's PDF.
+    extraParagraphSpacing = true;
+    paragraphIndentSpaces = 0;
+  }
+#endif
 };
 
 // Stable signature for clipping anchors. Page-local word ordinals are valid
@@ -45,6 +60,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(static_cast<uint32_t>(spec.fontId));
   mix(static_cast<uint32_t>(spec.lineCompression * 1000.0f));
   mix(spec.extraParagraphSpacing);
+  mix(spec.paragraphIndentSpaces);
   mix(static_cast<uint8_t>(spec.characterSpacing));
   mix(spec.wordSpacingPercent);
   mix(spec.paragraphAlignment);
@@ -55,5 +71,8 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
   mix(spec.imageRendering);
   mix(spec.focusReadingEnabled);
   mix(static_cast<uint8_t>(spec.publisherFonts));
+#if CROSSPOINT_BIBLE
+  if (spec.hideVerseNumbers) mix(1);
+#endif
   return signature == 0 ? 1 : signature;
 }

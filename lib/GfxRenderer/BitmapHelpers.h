@@ -2,15 +2,40 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 
 #include "../Memory/Memory.h"
 
-struct BmpHeader;
+class Print;
 
 // Helper functions
 uint8_t quantize(int gray, int x, int y);
+
+// How light the panel's four image gray levels look (black, dark, light, white;
+// 0 = black, 255 = white), from the display driver. Panel-level dithering
+// quantizes to these, splitting at the midpoints. Even spacing until set.
+inline uint8_t g_panelGrayLevels[4] = {0, 85, 170, 255};
+// "" for even spacing, else "_lv" + the four levels in hex: part of cached
+// image names, so a panel with different levels converts its own copies.
+inline char g_panelGrayLevelsTag[12] = "";
+inline void setPanelGrayLevels(const uint8_t levels[4]) {
+  memcpy(g_panelGrayLevels, levels, sizeof(g_panelGrayLevels));
+  if (levels[0] == 0 && levels[1] == 85 && levels[2] == 170 && levels[3] == 255)
+    g_panelGrayLevelsTag[0] = '\0';
+  else
+    snprintf(g_panelGrayLevelsTag, sizeof(g_panelGrayLevelsTag), "_lv%02x%02x%02x%02x", levels[0], levels[1], levels[2],
+             levels[3]);
+}
+inline const char* panelGrayLevelsTag() { return g_panelGrayLevelsTag; }
+inline uint8_t quantizePanelLevel(const int value, int& levelValue) {
+  const uint8_t* levels = g_panelGrayLevels;
+  uint8_t level = 0;
+  while (level < 3 && value * 2 >= levels[level] + levels[level + 1]) ++level;
+  levelValue = levels[level];
+  return level;
+}
 uint8_t quantizeSimple(int gray);
 uint8_t quantize1bit(int gray, int x, int y);
 int adjustPixel(int gray);
@@ -28,8 +53,8 @@ constexpr GrayPlanePixel grayPlanePixel(uint8_t level, bool msb, bool absolute) 
 
 enum class BmpRowOrder { BottomUp, TopDown };
 
-// Populates a 1-bit BMP header in the provided memory.
-void createBmpHeader(BmpHeader* bmpHeader, int width, int height, BmpRowOrder rowOrder);
+// Writes the headers and evenly spaced gray palette of a 1-bit or 2-bit BMP.
+bool writeBmpHeader(Print& out, int width, int height, int bitsPerPixel, BmpRowOrder rowOrder);
 
 // 1-bit Atkinson dithering - better quality than noise dithering for thumbnails
 // Error distribution pattern (same as 2-bit but quantizes to 2 levels):
@@ -58,7 +83,6 @@ class Atkinson1BitDitherer {
 
   // EXPLICITLY DELETE THE COPY ASSIGNMENT OPERATOR
   Atkinson1BitDitherer& operator=(const Atkinson1BitDitherer& other) = delete;
-  ~Atkinson1BitDitherer() = default;
 
   uint8_t processPixel(int gray, int x) {
     if (!isValid()) return adjustPixel(gray) < 128 ? 0 : 1;
@@ -141,7 +165,6 @@ class AtkinsonDitherer {
 
   // **2. EXPLICITLY DELETE THE COPY ASSIGNMENT OPERATOR**
   AtkinsonDitherer& operator=(const AtkinsonDitherer& other) = delete;
-  ~AtkinsonDitherer() = default;
 
   uint8_t processPixel(int gray, int x) {
     // Add accumulated error
@@ -153,19 +176,7 @@ class AtkinsonDitherer {
     uint8_t quantized;
     int quantizedValue;
     if (originalThresholds) {
-      if (adjusted < 43) {
-        quantized = 0;
-        quantizedValue = 0;
-      } else if (adjusted < 128) {
-        quantized = 1;
-        quantizedValue = 85;
-      } else if (adjusted < 213) {
-        quantized = 2;
-        quantizedValue = 170;
-      } else {
-        quantized = 3;
-        quantizedValue = 255;
-      }
+      quantized = quantizePanelLevel(adjusted, quantizedValue);
     } else {  // Legacy panel tuning; slightly darker midtones.
       if (adjusted < 30) {
         quantized = 0;
@@ -253,7 +264,6 @@ class FloydSteinbergDitherer {
 
   // **2. EXPLICITLY DELETE THE COPY ASSIGNMENT OPERATOR**
   FloydSteinbergDitherer& operator=(const FloydSteinbergDitherer& other) = delete;
-  ~FloydSteinbergDitherer() = default;
 
   // Process a single pixel and return quantized 2-bit value
   // x is the logical x position (0 to width-1), direction handled internally
@@ -269,19 +279,7 @@ class FloydSteinbergDitherer {
     uint8_t quantized;
     int quantizedValue;
     if (originalThresholds) {
-      if (adjusted < 43) {
-        quantized = 0;
-        quantizedValue = 0;
-      } else if (adjusted < 128) {
-        quantized = 1;
-        quantizedValue = 85;
-      } else if (adjusted < 213) {
-        quantized = 2;
-        quantizedValue = 170;
-      } else {
-        quantized = 3;
-        quantizedValue = 255;
-      }
+      quantized = quantizePanelLevel(adjusted, quantizedValue);
     } else {  // Legacy panel tuning; slightly darker midtones.
       if (adjusted < 30) {
         quantized = 0;

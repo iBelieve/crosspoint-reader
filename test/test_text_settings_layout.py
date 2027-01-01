@@ -1,9 +1,9 @@
 """Run with python3 test/test_text_settings_layout.py (requires a host C++ compiler)."""
 
+from pathlib import Path
 import re
 import subprocess
 import tempfile
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 activity = (ROOT / "src/activities/settings/TextSettingsActivity.cpp").read_text()
@@ -30,11 +30,16 @@ style_labels = re.sub(
 )
 enter = activity.split("  metrics_ =", 1)[1].split("\n  fonts_.clear();", 1)[0]
 build = activity.split("void TextSettingsActivity::buildScreen(UiScreen& screen) {", 1)[1]
-rows = "  fui::ListProps props;" + build.split("  fui::ListProps props;", 1)[1]
+rows_start = "  fui::ListProps props = makeListProps();"
+rows = rows_start + build.split(rows_start, 1)[1]
 rows = rows.split("\nconst char* TextSettingsActivity::confirmLabelText", 1)[0]
 build = build.split("\n  // rowItems_", 1)[0]
+host = (ROOT / "src/components/UiAppHost.cpp").read_text()
+make_props = method(host, "fui::ListProps UiAppHost::makeListProps() {").replace("UiAppHost::", "")
 sync = lists.split("void UiListActivity::syncListViewport(", 1)[1]
-sync = "void TextSettingsActivity::syncListViewport(" + sync.split("\nvoid UiListActivity::drawChrome", 1)[0]
+sync = "void TextSettingsActivity::syncListViewport(" + sync.split(
+    "\nvoid UiListActivity::drawChrome", 1
+)[0]
 tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen) {", 1)[1]
 chrome = activity.split("void TextSettingsActivity::drawChrome() {", 1)[1]
 chrome = chrome.split("\nvoid TextSettingsActivity::drawFooter()", 1)[0]
@@ -49,8 +54,7 @@ preview_caption = preview_caption.replace(
 orientation = (ROOT / "lib/GfxRenderer/GfxRenderer.h").read_text()
 orientation = "enum Orientation {" + orientation.split("enum Orientation {", 1)[1].split("\n  };", 1)[0] + "\n  };"
 
-harness = (
-    r"""
+harness = r"""
 #include <FreeInkApp.h>
 #include <BoardConfig.h>
 #include <EpdFont.h>
@@ -67,11 +71,13 @@ harness = (
 namespace fui = freeink::ui;
 using UiScreen = fui::Screen<32>;
 struct GfxRenderer {
-"""
-    + orientation
-    + r"""
+""" + orientation + r"""
   Orientation orientation = Portrait;
   int panelWidth = 800, panelHeight = 480;
+  // UI scale stays off here; the copied renderer methods only need the names.
+  mutable bool uiScaleActive_ = false;
+  int lp(int v) const { return v; }
+  struct PhysicalScope { explicit PhysicalScope(const GfxRenderer&) {} };
   Rect header{};
   mutable Rect preview{}, caption{};
   mutable std::string captionText;
@@ -103,15 +109,12 @@ struct UITheme {
 #define GUI UITheme::getInstance()
 #define tr(id) id
 constexpr const char* STR_TEXT_SETTINGS = "Text Settings";
-constexpr const char* STR_PREVIEW = """
-    + english.split("STR_PREVIEW: ", 1)[1].splitlines()[0]
-    + r""";
+constexpr const char* STR_PREVIEW = """ + english.split("STR_PREVIEW: ", 1)[1].splitlines()[0] + r""";
 constexpr int UI_10_FONT_ID = 0, TOUCH_TAB_BAR_HEIGHT = 50, ACTION_TAB = 1, ACTION_ROW = 2;
+""" + make_props + r"""
 namespace textsettings {
   struct PreviewLayout {};
-"""
-    + preview_caption
-    + r"""
+""" + preview_caption + r"""
 }
 struct UiTabListActivity {
   struct { bool touch = false; bool hasTouch() const { return touch; } } mappedInput;
@@ -146,33 +149,27 @@ struct TextSettingsActivity : UiTabListActivity {
     syncListViewport(screen, props, 1);
   }
   void enterGeometry() {
-    metrics_ ="""
-    + enter
-    + r"""
+    metrics_ =""" + enter + r"""
   }
-  void buildScreen(UiScreen& screen) {"""
-    + build
-    + r"""
+  void buildScreen(UiScreen& screen) {""" + build + r"""
   }
-  void buildRows(UiScreen& screen) {"""
-    + rows
-    + r"""
-  void drawChrome() {"""
-    + chrome
-    + r"""
+  void buildRows(UiScreen& screen) {""" + rows + r"""
+  void drawChrome() {""" + chrome + r"""
 };
-"""
-    + sync
-    + method(renderer, "int GfxRenderer::getScreenWidth() const")
-    + method(renderer, "int GfxRenderer::getScreenHeight() const")
-    + method(renderer, "void GfxRenderer::getOrientedViewableTRBL(")
-    + method(theme, "Rect UITheme::getContentArea(")
-    + method(theme, "Rect UITheme::getScreenSafeArea(")
-    + method(theme, "Rect UITheme::getHeaderRect(")
-    + r"""
-void UiTabListActivity::buildTabBar(UiScreen& screen) {"""
-    + tab_bar
-    + r"""
+""" + sync + method(
+    renderer, "int GfxRenderer::getScreenWidth() const"
+) + method(
+    renderer, "int GfxRenderer::getScreenHeight() const"
+) + method(
+    renderer, "void GfxRenderer::getOrientedViewableTRBL("
+) + method(
+    theme, "Rect UITheme::getContentArea("
+) + method(
+    theme, "Rect UITheme::getScreenSafeArea("
+) + method(
+    theme, "Rect UITheme::getHeaderRect("
+) + r"""
+void UiTabListActivity::buildTabBar(UiScreen& screen) {""" + tab_bar + r"""
 namespace freeink::ui {
 struct GfxRendererTarget : DrawTarget { static constexpr FontId FONT_BODY = 1; };
 }
@@ -207,9 +204,7 @@ struct Target : fui::GfxRendererTarget {
   }
   void bitmap(fui::Rect, fui::BitmapRef, fui::BitmapMode, fui::Paint, fui::Rotation) override {}
 };
-"""
-    + method(tokens, "inline freeink::ui::ThemeTokens uiThemeTokens(")
-    + r"""
+""" + method(tokens, "inline freeink::ui::ThemeTokens uiThemeTokens(") + r"""
 void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientation orientation,
                  ThemeMetrics metrics, TextSettingsActivity::Tab tab) {
   BoardConfig::ACTIVE = profile;
@@ -314,9 +309,8 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
   activity.renderer.panelHeight = profile.displayHeight;
   activity.renderer.orientation = orientation;
   activity.enterGeometry();
-  const char* labels[] = {"""
-    + style_labels
-    + r"""};
+  const char* labels[] = {""" + style_labels + r"""};
+  const int rowCount = std::size(labels);
   for (const char* label : labels) {
     fui::ListItem row;
     row.label = label;
@@ -338,7 +332,7 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
   auto theme = uiThemeTokens(target);
   for (bool checked : {false, true}) {
     for (auto& row : activity.rowItems_) row.toggleChecked = checked;
-    for (int focus : {0, 1, 2, 3, 4}) {
+    for (int focus = 0; focus <= rowCount; ++focus) {
       activity.selected = focus;
       activity.nav.reset(focus);
       interactions.clear();
@@ -348,20 +342,23 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
       target.textStrings.clear();
       target.clippedText = false;
       activity.buildRows(screen);
-      if (activity.nav.drawnRows != 4) {
+      // Only the X4 in landscape is too short for every row, so its list scrolls.
+      const int top = activity.nav.top, drawn = activity.nav.drawnRows;
+      if (drawn < rowCount && device.height != 480) {
         std::fprintf(stderr, "%s orientation %d: list height %d, full rows %d\n",
-                     profile.name, static_cast<int>(orientation), screen.contentRect().height, activity.nav.drawnRows);
+                     profile.name, static_cast<int>(orientation), screen.contentRect().height, drawn);
       }
-      assert(activity.nav.top == 0);
-      assert(activity.nav.drawnRows == 4);
-      assert(target.textRects.size() == 4);
-      assert(!target.clippedText);
-      assert(target.textStrings[0].find("(no preview)") == std::string::npos);
-      for (int row = 0; row < 4; ++row) {
-        assert(target.textStrings[row] == labels[row]);
-        assert(target.measureText(theme.smallText.font, labels[row], theme.smallText).width <=
-               target.textRects[row].width);
-        if (row != 0) assert(target.textStrings[row].find("(no preview)") != std::string::npos);
+      assert(drawn == rowCount || (device.height == 480 && drawn == 4));
+      assert(top + drawn <= rowCount);
+      assert(focus == 0 ? top == 0 : focus - 1 >= top && focus - 1 < top + drawn);
+      assert(static_cast<int>(target.textRects.size()) >= drawn);
+      assert(drawn < rowCount || !target.clippedText);
+      for (int row = 0; row < drawn; ++row) {
+        const char* label = labels[top + row];
+        assert(target.textStrings[row] == label);
+        assert(target.measureText(theme.smallText.font, label, theme.smallText).width <= target.textRects[row].width);
+        // Focus Reading and Reading Guidelines change the preview.
+        assert((target.textStrings[row].find("(no preview)") == std::string::npos) == (top + row <= 1));
       }
     }
   }
@@ -421,38 +418,20 @@ int main() {
   checkSharedPartialRows();
 }
 """
-)
 with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / "layout.cpp"
     executable = Path(directory) / "layout"
     cpp.write_text(harness)
-    subprocess.run(
-        [
-            "c++",
-            "-std=c++17",
-            "-DFREEINK_DEVICE_X3=1",
-            "-DFREEINK_DEVICE_X4=1",
-            "-DFREEINK_CAP_TOUCH=1",
-            "-I",
-            str(ROOT / "src"),
-            "-I",
-            str(ROOT / "freeink-sdk/libs/hardware/XteinkDetect/test/host/stubs"),
-            "-I",
-            str(ROOT / "freeink-sdk/libs/hardware/BoardConfig/include"),
-            "-I",
-            str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"),
-            "-I",
-            str(ROOT / "lib/EpdFont"),
-            "-I",
-            str(ROOT / "lib/Utf8"),
-            str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/src/FreeInkUI.cpp"),
-            str(ROOT / "lib/EpdFont/EpdFont.cpp"),
-            str(ROOT / "lib/Utf8/Utf8.cpp"),
-            str(cpp),
-            "-o",
-            str(executable),
-        ],
-        check=True,
-    )
+    subprocess.run([
+        "c++", "-std=c++17", "-DFREEINK_DEVICE_X3=1", "-DFREEINK_DEVICE_X4=1",
+        "-DFREEINK_CAP_TOUCH=1", "-I", str(ROOT / "src"),
+        "-I", str(ROOT / "freeink-sdk/libs/hardware/XteinkDetect/test/host/stubs"),
+        "-I", str(ROOT / "freeink-sdk/libs/hardware/BoardConfig/include"), "-I",
+        str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/include"),
+        "-I", str(ROOT / "lib/EpdFont"), "-I", str(ROOT / "lib/Utf8"),
+        str(ROOT / "freeink-sdk/libs/ui/FreeInkUI/src/FreeInkUI.cpp"),
+        str(ROOT / "lib/EpdFont/EpdFont.cpp"), str(ROOT / "lib/Utf8/Utf8.cpp"),
+        str(cpp), "-o", str(executable),
+    ], check=True)
     subprocess.run([str(executable)], check=True)
 print("Text Settings layout regression checks passed")

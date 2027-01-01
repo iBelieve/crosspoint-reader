@@ -51,6 +51,13 @@ class ParsedText {
   // size) and sizeSlotFamilies (0 = reader font). Slot 0 follows the block's own font; the
   // parser resolves each slot's font before layout.
   std::vector<uint8_t> wordSizeSlots;
+  // ::first-line small caps ride in their own slot bit, so a word that ends up past the
+  // first line can drop them without losing small caps set by its own CSS.
+  static constexpr uint8_t FIRST_LINE_SMALL_CAPS_FLAG = 0x40;
+  static constexpr uint8_t SLOT_FLAGS = TextBlock::SMALL_CAPS_SLOT_FLAG | FIRST_LINE_SMALL_CAPS_FLAG;
+  bool firstLineSmallCaps = false;
+  void markFirstLineCandidates(const GfxRenderer& renderer, int fontId, int pageWidth);
+  void clearFirstLineMarksFrom(size_t firstLineEnd);
   static constexpr uint8_t MAX_SIZE_SLOTS = TextBlock::MAX_WORD_FONTS + 1;
   float sizeSlotScales[MAX_SIZE_SLOTS] = {1.0f};
   uint32_t sizeSlotFamilies[MAX_SIZE_SLOTS] = {};
@@ -99,6 +106,16 @@ class ParsedText {
   bool droppedWords = false;
   int linesAfterCurrent = -1;
   bool firstLineConsumed = false;
+#if CROSSPOINT_BIBLE
+  bool wrapIndent = false;
+  bool tightNumberGap = false;
+  int continuationIndent = 0;  // kept once the first line is consumed
+#else
+  // Constants, so that the compiler drops the code that reads them.
+  static constexpr bool wrapIndent = false;
+  static constexpr bool tightNumberGap = false;
+  static constexpr int continuationIndent = 0;
+#endif
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
   // new clipping paragraph.
   bool paragraphStartEmitted = false;
@@ -112,6 +129,7 @@ class ParsedText {
 
   std::string_view wordAt(const size_t i) const { return wordStore.view(words[i]); }
   bool storeWord(std::string_view text, WordStore::StoredWord& out);
+  bool isNumberGap(size_t wordIndex, const std::vector<bool>& continuesVec) const;
   uint32_t visibleOffsetBaseAt(size_t wordIndex) const;
   uint32_t visibleOffsetAt(size_t wordIndex) const;
   uint32_t sourceOffsetAfter(uint32_t start, uint32_t renderedLength) const;
@@ -123,6 +141,9 @@ class ParsedText {
   int calculateRubyExtraStartOffset(size_t wordIdx, size_t maxWordIdx, const GfxRenderer& renderer, int fontId) const;
   int calculateRubyExtraEndOffset(size_t lineStartIdx, size_t lineBreakIdx, const GfxRenderer& renderer,
                                   int fontId) const;
+  int measureWrapIndent(const GfxRenderer& renderer, int fontId, const std::vector<uint16_t>& wordWidths) const;
+  int resolveLineIndent(bool firstLine, const GfxRenderer& renderer, int fontId,
+                        const std::vector<uint16_t>& wordWidths) const;
   int resolveFirstLineIndent(bool isFirstLine, const GfxRenderer& renderer, int fontId) const;
   std::vector<size_t> computeLineBreaks(const GfxRenderer& renderer, int fontId, int pageWidth,
                                         std::vector<uint16_t>& wordWidths, std::vector<bool>& continuesVec,
@@ -159,13 +180,20 @@ class ParsedText {
   // The word's renderer style: stored flags removed, small caps restored from its size slot.
   EpdFontFamily::Style getWordStyleAt(size_t index) const {
     if (index >= wordStyles.size()) return EpdFontFamily::REGULAR;
-    const bool smallCaps = index < wordSizeSlots.size() && (wordSizeSlots[index] & TextBlock::SMALL_CAPS_SLOT_FLAG);
+    const bool smallCaps = index < wordSizeSlots.size() && (wordSizeSlots[index] & SLOT_FLAGS);
     return static_cast<EpdFontFamily::Style>((wordStyles[index] & ~TextBlock::DISCRETIONARY_HYPHEN_FLAG) |
                                              (smallCaps ? EpdFontFamily::SMALL_CAPS : 0));
   }
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
-  void ensureRubyCapacity();
   void suppressFirstLineIndent() { firstLineConsumed = true; }
+#if CROSSPOINT_BIBLE
+  // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
+  void setWrapIndent(const bool on) { wrapIndent = on; }
+  // A no-break space after a superscript number is half as wide and never stretched.
+  void setTightNumberGap(const bool on) { tightNumberGap = on; }
+#endif
+  // CSS ::first-line font-variant: small-caps for this paragraph.
+  void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }
   void setBlockStyle(const BlockStyle& blockStyle) { this->blockStyle = blockStyle; }
   void setHyphenationEnabled(const bool enabled) { hyphenationEnabled = enabled; }

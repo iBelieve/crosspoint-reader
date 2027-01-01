@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 #include "Epub/Section.h"
 #include "EpubReaderUtils.h"
@@ -19,6 +20,9 @@
 #include "ReaderUtils.h"
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
+#if CROSSPOINT_BIBLE
+#include "activities/bible/BibleStore.h"
+#endif
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"  // list icons for the compare rows
@@ -66,6 +70,12 @@ void KOReaderSyncActivity::ensureEpubLoaded() {
   }
 }
 
+#if CROSSPOINT_BIBLE
+void KOReaderSyncActivity::noteBibleSynced(const std::string& xpath) {
+  if (!bibleId.empty()) bibleStore::noteSynced(bibleId, documentHash, xpath);
+}
+
+#endif
 void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
   // epub is guaranteed non-null here: ensureEpubLoaded() was called in performSync() before
   // SHOWING_RESULT state is entered, and this method is only called from that state.
@@ -83,6 +93,9 @@ void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
     requestUpdate(true);
     return;
   }
+#if CROSSPOINT_BIBLE
+  noteBibleSynced(remoteProgress.progress);
+#endif
   returnToReader();
 }
 
@@ -95,6 +108,9 @@ bool KOReaderSyncActivity::smartSyncEnabled() const {
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
 void KOReaderSyncActivity::completeAlreadySynced() {
+#if CROSSPOINT_BIBLE
+  noteBibleSynced(remoteProgress.progress);
+#endif
   {
     RenderLock lock(*this);
     state = SYNC_COMPLETE;
@@ -223,12 +239,14 @@ void KOReaderSyncActivity::performSync() {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
 
+    // The end-of-book screen's position has no real page count, so the mapper looks one up.
+    const int localPages = localPosition.hasMappedPage ? localPosition.totalPages : 0;
     const auto mapRemoteProgress = [&](const KOReaderProgress& progress) {
       // The standard KOReader progress XPath is the authoritative content anchor.
       // The CrossPoint server's existing rich page hints remain a legacy fallback.
       const SavedProgressPosition koPos = {progress.progress, progress.percentage};
       CrossPointPosition mapped =
-          ProgressMapper::toCrossPoint(epub, koPos, renderer, localPosition.spineIndex, localPosition.totalPages);
+          ProgressMapper::toCrossPoint(epub, koPos, renderer, localPosition.spineIndex, localPages);
       if (!mapped.hasVisibleTextOffset && progress.position.has_value()) {
         // toCrossPoint above already tried koPos.xpath; if the rich position carries the same XPath,
         // tell fromRichPosition to skip re-resolving it and use its page hints directly.
@@ -243,8 +261,18 @@ void KOReaderSyncActivity::performSync() {
     remotePosition = mapRemoteProgress(remoteProgress);
     if (hasAlternateProgress) {
       const CrossPointPosition alternatePosition = mapRemoteProgress(alternateProgress);
+#if CROSSPOINT_BIBLE
+      const RemoteRecordChoice record = bibleId.empty()
+                                            ? selectRemoteRecord(remotePosition, remoteProgress.percentage,
+                                                                 alternatePosition, alternateProgress.percentage)
+                                        : bible::preferAlternate(remoteProgress.timestamp, alternateProgress.timestamp)
+                                            ? RemoteRecordChoice::Alternate
+                                            : RemoteRecordChoice::Primary;
+      if (record == RemoteRecordChoice::Alternate) {
+#else
       if (selectRemoteRecord(remotePosition, remoteProgress.percentage, alternatePosition,
                              alternateProgress.percentage) == RemoteRecordChoice::Alternate) {
+#endif
         remoteProgress = std::move(alternateProgress);
         remotePosition = alternatePosition;
         LOG_DBG("KOSync", "Selected alternate remote record after mapped-position comparison");
@@ -254,8 +282,33 @@ void KOReaderSyncActivity::performSync() {
     }
   }
 
+#if CROSSPOINT_BIBLE
+  // A Bible chapter is so small a share of the book that close percentages do not mean the same place.
+  const bool usePercentages = bibleId.empty();
+  ProgressComparison comparison = compareProgress(localPosition, usePercentages ? localProgress.percentage : NAN,
+                                                  remotePosition, usePercentages ? remoteProgress.percentage : NAN);
+  if (!bibleId.empty()) {
+    // The switch below acts on the choice: LocalAhead uploads and RemoteAhead applies.
+    switch (bibleStore::decide(bibleId, documentHash, remoteProgress.progress, remoteProgress.timestamp,
+                               comparison == ProgressComparison::Synchronized)) {
+      case bible::SyncChoice::Upload:
+        comparison = ProgressComparison::LocalAhead;
+        break;
+      case bible::SyncChoice::Apply:
+        comparison = ProgressComparison::RemoteAhead;
+        break;
+      case bible::SyncChoice::Nothing:
+        comparison = ProgressComparison::Synchronized;
+        break;
+      case bible::SyncChoice::Ask:
+        comparison = ProgressComparison::Unknown;
+        break;
+    }
+  }
+#else
   const ProgressComparison comparison =
       compareProgress(localPosition, localProgress.percentage, remotePosition, remoteProgress.percentage);
+#endif
   if (smartSyncEnabled()) {
     LOG_DBG("KOSync", "Smart decision: doc=%s result=%d local=%.6f remote=%.6f remoteXpath=%s mapped=%d/%d",
             primaryHash.c_str(), static_cast<int>(comparison), localProgress.percentage, remoteProgress.percentage,
@@ -315,6 +368,9 @@ void KOReaderSyncActivity::performUpload() {
 
   // Drop the radio while user reads the result; full teardown happens at silent reboot.
   esp_wifi_stop();
+#if CROSSPOINT_BIBLE
+  if (result == KOReaderSyncClient::OK) noteBibleSynced(progress.progress);
+#endif
 
   if (result != KOReaderSyncClient::OK) {
     {
@@ -409,13 +465,10 @@ void KOReaderSyncActivity::resultScreen(UiScreen& screen, void* user) {
 }
 
 void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
   // Side padding is 0 here (like the other FreeInkApp screens): the action list
   // supplies its own theme side padding, and the raw comparison text is indented
   // to line up with the list rows below (see labelIndent).
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  screen.setContentMarginFromScreen(fullWidthContentMargin());
 
   if (state == SHOWING_RESULT) {
     // Chapter names (remote requires the lazily-loaded Epub; local was
@@ -436,8 +489,12 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     snprintf(remoteVal, sizeof(remoteVal), tr(STR_PAGE_OVERALL_FORMAT), remotePosition.pageNumber + 1,
              remoteProgress.percentage * 100);
     char localVal[64];
-    snprintf(localVal, sizeof(localVal), tr(STR_PAGE_TOTAL_OVERALL_FORMAT), localPosition.pageNumber + 1,
-             localPosition.totalPages, localProgress.percentage * 100);
+    if (localPosition.hasMappedPage) {
+      snprintf(localVal, sizeof(localVal), tr(STR_PAGE_TOTAL_OVERALL_FORMAT), localPosition.pageNumber + 1,
+               localPosition.totalPages, localProgress.percentage * 100);
+    } else {
+      snprintf(localVal, sizeof(localVal), "%.2f%%", localProgress.percentage * 100);
+    }
     char deviceStr[80];
     deviceStr[0] = '\0';
     if (!remoteProgress.device.empty()) {
@@ -491,13 +548,12 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     actions[1].label = tr(STR_UPLOAD_LOCAL);
     actions[1].icon = fui::bitmapFromIcon(icon_upload_24);
     actions[1].actionValue = 1;
-    fui::ListProps actionProps;
+    fui::ListProps actionProps = makeListProps();
     actionProps.items = actions;
     actionProps.count = 2;
     actionProps.selectedIndex = static_cast<int16_t>(selectedOption);
     actionProps.action = ACTION_ROW;
-    actionProps.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-    actionProps.scrollIndicator = false;      // never scrolls; no indicator needed
+    actionProps.scrollIndicator = false;  // never scrolls; no indicator needed
     // Non-touch hardware (X3/X4) keeps the original, denser row height instead
     // of FreeInkUI's touch-target-sized default (see
     // UiListActivity::syncListViewport); actionsBand must use the same value
@@ -530,12 +586,11 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     fui::ListItem action;
     action.label = tr(STR_UPLOAD_LOCAL);
     action.actionValue = 0;
-    fui::ListProps actionProps;
+    fui::ListProps actionProps = makeListProps();
     actionProps.items = &action;
     actionProps.count = 1;
     actionProps.selectedIndex = 0;
     actionProps.action = ACTION_ROW;
-    actionProps.inputMask = fui::InputTouch;
     actionProps.scrollIndicator = false;
     // See the equivalent override above; keeps actionsBand in sync with the
     // row height actually used on non-touch hardware (X3/X4).

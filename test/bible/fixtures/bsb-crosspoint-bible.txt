@@ -1,0 +1,8 @@
+crosspoint-bible	1
+id	BSB
+title	Berean Standard Bible
+notice	The Holy Bible, Berean Standard Bible, BSB is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com, and the Berean Bible Translation Committee. This text of God's Word has been dedicated to the public domain.
+group	Poetry & Wisdom
+book	PSA	2	Psalms	Psalm
+group	Gospels & Acts
+book	JHN	1	John	John

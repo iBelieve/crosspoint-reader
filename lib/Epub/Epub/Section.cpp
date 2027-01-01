@@ -14,7 +14,11 @@
 #include "Epub/css/CssParser.h"
 #include "Page.h"
 #include "hyphenation/Hyphenator.h"
+#include "parsers/AnchorTextOffset.h"
 #include "parsers/ChapterHtmlSlimParser.h"
+#if CROSSPOINT_BIBLE
+#include "parsers/VerseTextOffset.h"
+#endif
 
 namespace {
 // v28: text decoration bits now include line-through in serialized wordStyles.
@@ -89,7 +93,16 @@ namespace {
 //      data), and TextBlocks store each complex-script word's drawn form so page turns
 //      never shape.
 // v77: Book-embedded @font-face fonts (publisherFonts joins the header).
-constexpr uint8_t SECTION_FILE_VERSION = 77;
+// v78: text-transform changes the stored text.
+// v79: Keep closing punctuation attached after explicit hyphens and em dashes.
+// v80: Small caps measure with a smaller font size when one exists.
+// v81: Support final shaping of Arabic ae (U+06D5)
+// v83: Lines store whether they are a heading and, in tables, their cell's right edge, for reading guidelines.
+// v84: Record non-TOC anchors on their exact rendered page (including multi-page paragraphs and carry-over).
+// v85: A Bible's stylesheet decides the alignment of its paragraphs and the weight of its headings.
+// v86: Bible verse number gaps, wrapped poetry and the space below headings changed.
+// v87: Bible lists wrap like poetry.
+constexpr uint8_t SECTION_FILE_VERSION = 87;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
@@ -175,7 +188,12 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
   serialization::writePod(file, spec.viewportHeight);
   serialization::writePod(file, spec.hyphenationEnabled);
   serialization::writePod(file, spec.embeddedStyle);
+#if CROSSPOINT_BIBLE
+  serialization::writePod(file,
+                          bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers, spec.bibleLayout));
+#else
   serialization::writePod(file, spec.imageRendering);
+#endif
   serialization::writePod(file, spec.focusReadingEnabled);
   serialization::writePod(file, spec.characterSpacing);
   serialization::writePod(file, spec.wordSpacingPercent);
@@ -234,6 +252,15 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     serialization::readPod(file, fileCharacterSpacing);
     serialization::readPod(file, fileWordSpacingPercent);
     serialization::readPod(file, filePublisherFonts);
+#if CROSSPOINT_BIBLE
+    // The high bits mark the Bible layout. Undo them when they match; a mismatch fails below.
+    if (fileImageRendering ==
+        bible::encodeImageRendering(spec.imageRendering, spec.hideVerseNumbers, spec.bibleLayout)) {
+      fileImageRendering = spec.imageRendering;
+    } else if (fileImageRendering == spec.imageRendering) {
+      fileImageRendering = bible::encodeImageRendering(fileImageRendering, true);
+    }
+#endif
 
     if (spec.fontId != fileFontId || spec.lineCompression != fileLineCompression ||
         spec.extraParagraphSpacing != fileExtraParagraphSpacing ||
@@ -498,6 +525,10 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
   ctx->parser->setPublisherFonts(spec.publisherFonts);
+#if CROSSPOINT_BIBLE
+  ctx->parser->setHideVerseNumbers(spec.hideVerseNumbers);
+  ctx->parser->setBibleLayout(spec.bibleLayout);
+#endif
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
   build_ = std::move(ctx);
@@ -539,15 +570,48 @@ bool Section::buildSomeMore(const int maxPages, bool (*yieldNow)()) {
   }
 }
 
-bool Section::hasHtmlCache() const {
-  const std::string htmlPath = epub->getCachePath() + "/html/" + std::to_string(spineIndex) + ".html";
-  return Storage.exists(htmlPath.c_str());
+std::string Section::htmlCachePath() const {
+  return epub->getCachePath() + "/html/" + std::to_string(spineIndex) + ".html";
+}
+
+bool Section::hasHtmlCache() const { return Storage.exists(htmlCachePath().c_str()); }
+
+#if CROSSPOINT_BIBLE
+namespace {
+// Runs a lookup on the cached XHTML, or on a temporary copy when there is none yet.
+template <typename Lookup>
+auto withChapterHtml(const Epub& epub, const int spineIndex, const std::string& cached, Lookup lookup) {
+  if (Storage.exists(cached.c_str())) return lookup(cached);
+  const std::string temp = epub.getCachePath() + "/.verse.html";
+  const bool extracted = epub.extractItemToFile(epub.getSpineItem(spineIndex).href, temp);
+  if (!extracted) LOG_ERR("SCT", "Could not extract chapter %d for a verse lookup", spineIndex);
+  auto result = lookup(temp);
+  if (extracted) Storage.remove(temp.c_str());
+  return result;
+}
+}  // namespace
+
+int Section::findVerseAtOffset(const uint32_t offset) const {
+  return withChapterHtml(*epub, spineIndex, htmlCachePath(),
+                         [offset](const std::string& path) { return findVerseAtTextOffset(path, offset); });
+}
+
+std::optional<uint32_t> Section::findVerseOffset(const int verse) const {
+  return withChapterHtml(*epub, spineIndex, htmlCachePath(),
+                         [verse](const std::string& path) { return findVerseTextOffset(path, verse); });
+}
+#endif
+
+std::optional<uint16_t> Section::findUnindexedAnchor(const std::string& anchor) const {
+  const auto offset = findAnchorTextOffset(htmlCachePath(), anchor);
+  return offset ? getPageForVisibleTextOffset(*offset) : std::nullopt;
 }
 
 std::optional<uint16_t> Section::findAnchorDuringBuild(const std::string& anchor) const {
   if (!build_ || !build_->parser) return std::nullopt;
   for (const auto& [key, page] : build_->parser->getAnchors()) {
-    if (key == anchor) return page;
+    // Wait until the anchor's page is emitted so page-break carry-over has finalized its index.
+    if (key == anchor && page < builtPageCount_) return page;
   }
   return std::nullopt;
 }

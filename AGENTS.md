@@ -37,6 +37,7 @@ Use the table to find guidance for the decisions being changed. Read relevant se
 | Runtime font discovery, rendering, or cache lifetime | [font ownership](.agents/rules/ui-activities.md#runtime-fonts-and-cache-ownership) |
 | Plugin, service, web endpoint, or protected-book contracts | [service contracts](.agents/rules/architecture-hal.md#service-and-plugin-contracts) and the linked contract that applies |
 | Builds, formatting, or verification | [testing workflow](.agents/rules/testing-debugging.md#testing-and-verification-workflow) and [compact build output](.agents/rules/testing-debugging.md#compact-build-output) |
+| Gray UI levels, their waveform table, or a panel tuning session (Metalio E-Ink4-Plus only) | [gray tuning](docs/gray16-tuning.md), including how to ask an agent to run a session |
 | Crashes, CI, or serial measurements | [crash diagnosis](.agents/rules/testing-debugging.md#debugging-crashes) or the matching CI/serial section |
 | Branch creation, merges, commits, or publication | [git-workflow.md](.agents/rules/git-workflow.md) |
 | User-facing strings or language metadata | [translation workflow](.agents/rules/generated-files-cache.md#translation-workflow) |
@@ -67,11 +68,14 @@ diagnostics, commit, push, publish, or flash.
 
 The owner keeps these decisions:
 
-- Merging to `develop`, and any push to `develop` or `master`.
+- Merging to `develop`, and any push to `develop` or `master`. Exception:
+  agents may merge an upstream sync PR; see
+  [Syncing With Upstream](.agents/rules/git-workflow.md#syncing-with-upstream).
 - Opening PRs or issues anywhere except `iBelieve/crosspoint-reader`,
   including upstream.
 - Force-pushing or rewriting history on a branch you did not create.
 - Tags, releases, and changes to release or OTA workflows' publishing steps.
+  A sync PR may add upstream's new release boards.
 
 Decide these yourself, but flag them in the PR:
 
@@ -106,9 +110,11 @@ yourself; do not leave them for CI to find.
 3. **Static analysis:** `pio check -e x4c --fail-on-defect low --fail-on-defect medium --fail-on-defect high`,
    and `./bin/clang-tidy-check` (clang-tidy 21, for example
    `pip install clang-tidy==21.1.6`; pass changed files to check only those
-   while iterating). clang-tidy covers the sources the host test build compiles.
+   while iterating). clang-tidy covers the sources the host test build compiles
+   and reports only on lines that differ from upstream; `--all` shows the rest.
    For Python, `ruff check .` and `ruff format --check .` (ruff 0.16.9, as
-   CI pins; `ruff.toml` lists the covered paths). For JavaScript, `npm ci && npx eslint .`.
+   CI pins). ruff covers only the fork's own files: add each new Python file to
+   `include` in `ruff.toml`. For JavaScript, `npm ci && npx eslint .`.
 4. **Firmware build:** `pio run -e <env>` for each board the change affects.
    CI builds boards other than `x4c` only on PRs with the `all-boards` label.
 5. **Any other linter or test job** in `.github/workflows/ci.yml`. Read it at
@@ -121,6 +127,8 @@ Rules for these checks:
   can compile, as `lib/LibraryIndex` does, and keep the activity a thin UI
   layer. A bug fix gets a test that fails before the fix when the code is
   host-testable.
+- Do not reformat or tidy upstream's code: edits that change no behavior make
+  every upstream sync conflict.
 - Do not add compiler warnings, cppcheck or clang-tidy findings, or lint findings. Fix the
   cause. Suppress only with a one-line reason at the suppression.
 - Never skip, disable, weaken, or delete a test or check to get green. If a
@@ -130,20 +138,30 @@ Rules for these checks:
   check is not a pass. Then rely on CI for it and read the CI result before
   calling the PR ready.
 - Fix CI failures on your PR. Do not ask the owner to merge a red PR.
-- Before a PR is marked ready, and again before it is merged if its head
-  changed, run a code review at `xhigh` effort on the current head. In Claude
-  Code this is the built-in `code-review` skill. Other agents run an equivalent
-  independent correctness review of the whole diff. Fix real findings first.
+- Do not run code reviews, including review subagents, until the owner approves
+  the PR (for example, "ship it"). They try the change and ask for edits first,
+  and each edit would make the review out of date. Self-review and the checks
+  above do not wait. Upstream sync PRs need no approval; review them when they
+  are otherwise ready to merge.
+- After approval and before merging, run a code review on the current head, and
+  again if the head changes. Use `high` effort by default (screens, docs,
+  tooling, tests, small fixes), and `xhigh` for anything that saves or syncs
+  data, touches flashing or recovery, or merges upstream. In Claude Code this is
+  the built-in `code-review` skill. Other agents run an equivalent independent
+  correctness review of the whole diff. Fix real findings first. If a fix
+  changes what the owner approved, or needs a new device test, ask them again
+  before merging.
 
 ## Firmware handoff
 
 For every change that can affect shipped firmware or its build (C/C++, build
 configuration, partitions, code-generation sources, translations, release
-scripts), complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md)
-before marking the PR ready (a draft PR may be open earlier). It covers the
-checks above, one independent review pass, the `xhigh` code review, and the
-PR's test plan.
+scripts), follow [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md).
+Before the PR is marked ready, it covers the checks above and the PR's test
+plan. After the owner approves, it covers one independent review pass and the
+code review.
 
-Documentation, pure tests, and host-only scripts need the relevant checks, a
-self-review against the same checklists, and the `xhigh` code review, not the
-full handoff, unless they change firmware output or its build.
+Documentation, pure tests, and host-only scripts need the relevant checks and a
+self-review against the same checklists before the PR is marked ready, and the
+code review after approval, not the full handoff, unless they change firmware
+output or its build.
