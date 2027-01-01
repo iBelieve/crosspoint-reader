@@ -73,7 +73,7 @@ TEST(CornerBadge, DrawsTheWholeLabel) {
   auto label = blankLabel();
   fillInk(label, 0, 0, WIDTH, HEIGHT);
   // Turning keeps the area; the edges may round a little either way.
-  EXPECT_NEAR(findInk(label).count, WIDTH * HEIGHT, WIDTH * HEIGHT / 20);
+  EXPECT_NEAR(findInk(label).count, WIDTH * HEIGHT, WIDTH * HEIGHT * 0.05);
 }
 
 TEST(CornerBadge, LabelReadsDownToTheRight) {
