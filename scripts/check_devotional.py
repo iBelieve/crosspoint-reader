@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that an EPUB works as the daily devotional (docs/devotional-format.md).
 
-    python3 scripts/check_devotional.py devotional.epub
+    python3 scripts/check_devotional.py 2027.epub
 
 Prints every problem it finds. Errors make the exit status 1: an entry would be
 missing, empty, or unreadable. Warnings are worth a look but do not.
@@ -194,13 +194,25 @@ def check(path):
     return checker.days, checker.errors, checker.warnings
 
 
+def check_name(name, days):
+    """Warnings about the file name, which gives the year."""
+    match = re.fullmatch(r"([1-9]\d{3})\.epub", name, re.IGNORECASE)
+    if not match:
+        return ["name the file for its year, like 2027.epub, and copy it to /Devotionals on the SD card"]
+    year = int(match.group(1))
+    if calendar.isleap(year) and days and LEAP_DAY not in days:
+        return [f"{year} is a leap year, but February 29 has no entry"]
+    if not calendar.isleap(year) and LEAP_DAY in days:
+        return [f"{year} has no February 29, so the calendar leaves that entry out"]
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("epub", type=Path)
     args = parser.parse_args()
     days, errors, warnings = check(args.epub)
-    if args.epub.name.lower() != "devotional.epub":
-        warnings.append("name the file devotional.epub when you copy it to the root of the SD card")
+    warnings += check_name(args.epub.name, days)
     for message in errors:
         print(f"error: {message}")
     for message in warnings:

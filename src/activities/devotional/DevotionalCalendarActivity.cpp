@@ -7,10 +7,10 @@
 #include <components/controls/button.h>
 
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <utility>
 
-#include "DevotionalReaderState.h"
 #include "MappedInputManager.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
@@ -36,10 +36,14 @@ constexpr StrId WEEKDAYS[COLUMNS] = {StrId::STR_SUN, StrId::STR_MON, StrId::STR_
 DevotionalCalendarActivity::DevotionalCalendarActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                        const DevotionalReaderState& state,
                                                        const devotional::Day current)
-    : Activity("DevotionalCalendar", renderer, mappedInput), UiAppHost(renderer), state(state), chosen(current) {
+    : Activity("DevotionalCalendar", renderer, mappedInput),
+      UiAppHost(renderer),
+      state(state),
+      year(state.year),
+      chosen(current) {
   // Paging can reach February 29 in a year that has no such day.
-  if (chosen.day > devotional::daysInMonth(state.year, chosen.month)) {
-    chosen = devotional::step(state.days, state.year, {3, 1}, -1);
+  if (chosen.day > devotional::daysInMonth(year, chosen.month)) {
+    chosen = devotional::step(state.days, year, {3, 1}, -1);
   }
 }
 
@@ -68,8 +72,7 @@ void DevotionalCalendarActivity::buildScreen(UiScreen& screen) {
   const auto columnX = [&body, width](const int column) {
     return static_cast<int16_t>(body.x + SIDE_MARGIN + column * (width + CELL_GAP));
   };
-  const bool dated = state.year != 0;
-  for (int column = 0; dated && column < COLUMNS; ++column) {
+  for (int column = 0; column < COLUMNS; ++column) {
     const fui::Rect rect{columnX(column), names.y, static_cast<int16_t>(width), lineHeight};
     screen.target().text(rect, I18N.get(WEEKDAYS[column]), heading);
   }
@@ -84,15 +87,15 @@ void DevotionalCalendarActivity::buildScreen(UiScreen& screen) {
   cell.minTouchSize = 0;
   char label[12];
   cell.label = label;
-  const int firstColumn = dated ? devotional::weekday(state.year, {chosen.month, 1}) : 0;
-  const int count = devotional::daysInMonth(state.year, chosen.month);
+  const int firstColumn = devotional::weekday(year, {chosen.month, 1});
+  const int count = devotional::daysInMonth(year, chosen.month);
   for (int number = 1; number <= count; ++number) {
     const devotional::Day day{chosen.month, number};
     const int at = firstColumn + number - 1;
     const fui::Rect rect{columnX(at % COLUMNS), static_cast<int16_t>(body.y + at / COLUMNS * (height + CELL_GAP)),
                          static_cast<int16_t>(width), static_cast<int16_t>(height)};
     snprintf(label, sizeof(label), "%d", number);
-    if (state.days.spineOf(day) < 0) {  // no entry: a bare number that cannot be chosen
+    if (days().spineOf(day) < 0) {  // no entry: a bare number that cannot be chosen
       const fui::Rect line{rect.x, static_cast<int16_t>(rect.y + (height - lineHeight) / 2), rect.width, lineHeight};
       screen.target().text(line, label, heading);
       continue;
@@ -100,7 +103,7 @@ void DevotionalCalendarActivity::buildScreen(UiScreen& screen) {
     const bool selected = day == chosen;
     cell.state = selected ? fui::StateSelected : fui::StateNormal;
     fui::button(screen.frame(), rect, cell);
-    if (dated && day == state.today) {
+    if (state.today == devotional::Date{year, day}) {
       const int inset = width / 4;
       const fui::Rect mark{static_cast<int16_t>(rect.x + inset), static_cast<int16_t>(rect.bottom() - 4 * TODAY_LINE),
                            static_cast<int16_t>(width - 2 * inset), TODAY_LINE};
@@ -112,10 +115,10 @@ void DevotionalCalendarActivity::buildScreen(UiScreen& screen) {
 
 void DevotionalCalendarActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  char year[12] = "";
-  if (state.year != 0) snprintf(year, sizeof(year), "%d", state.year);
+  char yearText[12];
+  snprintf(yearText, sizeof(yearText), "%d", year);
   GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
-                 I18N.get(MONTHS[chosen.month - 1]), year);
+                 I18N.get(MONTHS[chosen.month - 1]), yearText);
   renderUi();
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), "-1", "+1");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -125,9 +128,20 @@ void DevotionalCalendarActivity::render(RenderLock&&) {
 void DevotionalCalendarActivity::move(const int delta) {
   {
     RenderLock lock;
-    chosen = devotional::step(state.days, state.year, chosen, delta);
+    const devotional::Day next = devotional::step(days(), year, chosen, delta);
+    const devotional::YearFile* file = next == chosen ? devotional::nextYear(state.files, year, delta) : nullptr;
+    chosen = next;
+    if (file) {
+      showYear(file->year);
+      chosen = days().dayAt(delta < 0 ? INT_MAX : -1);
+    }
   }
   requestUpdate();
+}
+
+void DevotionalCalendarActivity::showYear(const int newYear) {
+  year = newYear;
+  if (year != state.year) otherDays = devotional::DayMap::everyDay(year);
 }
 
 void DevotionalCalendarActivity::cancel(const bool toMenu) {
@@ -148,7 +162,8 @@ void DevotionalCalendarActivity::loop() {
     return;
   }
   if (mappedInput.wasReleased(Button::Confirm)) {
-    setResult(ChapterResult{state.days.spineOf(chosen), {}});
+    if (days().spineOf(chosen) < 0) return;
+    setResult(DevotionalDayResult{year, chosen.month, chosen.day});
     finish();
     return;
   }

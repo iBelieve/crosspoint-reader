@@ -458,7 +458,8 @@ void EpubReaderActivity::noteBibleForSleep(CrossPointPosition position) {
     }
   }
   if (devotionalState) {
-    syncEngine::noteSleepBible(epub->getPath(), position, devotional::SYNC_ID, devotionalToday());
+    syncEngine::noteSleepBible(epub->getPath(), position, devotional::syncId(devotionalState->year).c_str(),
+                               devotionalToday());
   } else {
     syncEngine::noteSleepBible(epub->getPath(), position, bibleState->index.id());
   }

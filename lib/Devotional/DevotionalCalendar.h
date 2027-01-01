@@ -3,17 +3,33 @@
 #include <array>
 #include <cstdint>
 #include <ctime>
+#include <string>
 #include <string_view>
+#include <vector>
 
-// The days in a daily devotional EPUB, and movement between them. See docs/devotional-format.md.
+// The years and days of the daily devotional, and movement between them. See docs/devotional-format.md.
 namespace devotional {
 
-inline constexpr char PATH[] = "/devotional.epub";
-// Names the devotional in the sync records it shares with the Bible reader.
-inline constexpr char SYNC_ID[] = "devotional";
+inline constexpr char FOLDER[] = "/Devotionals";
 
-// True for /devotional.epub, in any letter case.
+// The year of a file named like "2027.epub", in any letter case. 0 for any other name.
+int yearOfFile(std::string_view name);
+// The same for a path, which must be directly inside FOLDER.
+int yearOfPath(std::string_view path);
 bool isDevotionalPath(std::string_view path);
+// Names a year in the sync records the devotional shares with the Bible reader.
+std::string syncId(int year);
+
+struct YearFile {
+  int year = 0;
+  std::string path;
+};
+// The file for `year`, or nullptr.
+const YearFile* findYear(const std::vector<YearFile>& files, int year);
+// The closest year before or after `year`, by the sign of `delta`, or nullptr.
+const YearFile* nextYear(const std::vector<YearFile>& files, int year, int delta);
+// The file to open for `year`: its own, or the closest earlier one, or the first one. nullptr when empty.
+const YearFile* bestYear(const std::vector<YearFile>& files, int year);
 
 struct Day {
   int month = 1;
@@ -21,14 +37,14 @@ struct Day {
   bool operator==(const Day&) const = default;
 };
 
-// Year 0 means the clock is not set. It counts as a leap year, so every day can be reached.
+// Year 0 counts as a leap year, so it has every day.
 bool isLeapYear(int year);
 int daysInMonth(int year, int month);
-// 0 for Sunday. `year` must be known.
+// 0 for Sunday.
 int weekday(int year, Day day);
 
 struct Date {
-  int year = 0;
+  int year = 0;  // 0 when unknown
   Day day;
   bool operator==(const Date&) const = default;
 };
@@ -51,6 +67,8 @@ struct Entry {
 class DayMap {
  public:
   DayMap() { spines.fill(-1); }
+  // Every day of a file that is not open, in order. Its spine positions are not the real ones.
+  static DayMap everyDay(int year);
   // Keeps the first entry for a day. Other files are ignored.
   void add(int spine, std::string_view href);
   bool empty() const { return first() < 0; }

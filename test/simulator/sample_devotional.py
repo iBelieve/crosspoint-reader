@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Make a devotional EPUB with invented text, for tests and for trying the reader.
 
-    python3 test/simulator/sample_devotional.py devotional.epub
+    python3 test/simulator/sample_devotional.py 2027.epub
 
-It has an entry for every day, February 29 included. Each entry shows its date
+It has an entry for every day of the year that names the file. Each entry shows its date
 as a single four-digit word, such as 0131, which the simulator checks look for.
 """
 
 import calendar
 import sys
 import zipfile
+from pathlib import Path
 
 LEAP_YEAR = 2028
 STYLE = """h1 { font-size: 1.4em; text-align: center; }
@@ -56,21 +57,24 @@ def page(title, body):
     )
 
 
-def entry(month, day):
+def entry(month, day, label):
     title = f"{calendar.month_name[month]} {day}"
     number = month * 31 + day
     texts = "".join(f"<p>{PARAGRAPHS[(number + i) % len(PARAGRAPHS)]}</p>\n" for i in range(len(PARAGRAPHS)))
     theme = THEMES[number % len(THEMES)]
     return title, page(
-        title, f"<h1>{title}</h1>\n<h2>{theme}</h2>\n<h3>Sample entry {month:02d}{day:02d}</h3>\n{PSALM}{texts}"
+        title, f"<h1>{title}</h1>\n<h2>{theme}</h2>\n<h3>Sample entry {month:02d}{day:02d}{label}</h3>\n{PSALM}{texts}"
     )
 
 
 def make_sample_devotional(path, days=None):
-    """A title page, then one entry for each (month, day)."""
+    """A title page, then one entry for each (month, day). Files named for a year show it in every entry."""
+    stem = Path(path).stem
+    year = int(stem) if stem.isdigit() else LEAP_YEAR
+    label = f" of {stem}" if stem.isdigit() else ""
     files = [("title.xhtml", "Sample Devotional", page("Sample Devotional", "<h1>Sample Devotional</h1>"))]
-    for month, day in all_days() if days is None else days:
-        files.append((f"day-{month:02d}-{day:02d}.xhtml", *entry(month, day)))
+    for month, day in all_days(year) if days is None else days:
+        files.append((f"day-{month:02d}-{day:02d}.xhtml", *entry(month, day, label)))
     manifest = '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
     manifest += '<item id="css" href="style.css" media-type="text/css"/>'
     spine = points = ""

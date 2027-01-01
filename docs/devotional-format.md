@@ -1,14 +1,16 @@
 # Daily devotional file format
 
-The daily devotional on the X4 Classic is an ordinary EPUB with one file for
-each day. The day comes from the file's name. The code is in `lib/Devotional`
+The daily devotional on the X4 Classic is an ordinary EPUB for one calendar
+year, with one file inside for each day. The day comes from that file's name. The code is in `lib/Devotional`
 and `src/activities/devotional`.
 
 ## Location
 
-Name the file `devotional.epub` and put it in the root of the SD card. Letter
-case does not matter. **Daily Devotion** is on the Home screen while the file
-is there. The file does not appear in the Library or in recent books.
+Name each EPUB for its year, such as `2027.epub`, and put it in the
+`/Devotionals` folder on the SD card. Letter case does not matter, and files
+with other names are ignored. Next year's file can be there ahead of time.
+**Daily Devotion** is on the Home screen while the folder has at least one year.
+The folder does not appear in the Library, nor its years in recent books.
 
 ## EPUB layout
 
@@ -16,7 +18,7 @@ is there. The file does not appear in the Library or in recent books.
   extension: `day-01-01.xhtml` for January 1, `day-12-31.xhtml` for December 31.
   The name is lower case, and month and day have two digits. The folder does not
   matter.
-- The names carry no year. The reader takes the year from its clock.
+- The names carry no year. It comes from the EPUB's own name.
 - The spine lists the days in calendar order, so that turning past the end of
   one day opens the next.
 - Front matter goes before the first day and back matter after the last.
@@ -74,18 +76,18 @@ Poetry uses the same markup as the [Bible](bible-format.md#poetry):
 ## Check a file
 
 ```sh
-python3 scripts/check_devotional.py devotional.epub
+python3 scripts/check_devotional.py 2027.epub
 ```
 
 The script needs only Python 3.8 or later. It reports missing, repeated,
 misnamed, empty, and out-of-order days, XHTML that is not well formed, and copy
 protection as errors. It exits with 1 if there are any. Warnings cover the
-table of contents, files between days, and the cover.
+table of contents, files between days, the cover, and the EPUB's name.
 
-To make a sample with invented text for all 366 days:
+To make a sample with invented text for every day of a year:
 
 ```sh
-python3 test/simulator/sample_devotional.py devotional.epub
+python3 test/simulator/sample_devotional.py 2027.epub
 ```
 
 ## Which day opens
@@ -96,21 +98,27 @@ python3 test/simulator/sample_devotional.py devotional.epub
   you left it. Waking and returning from a sync keep the place, even in another
   day's entry.
 - If the clock is not set, it opens where you left it and says so.
+- If there is no file for the current year, the closest earlier year opens where
+  you left it, or the first year when there is none, with a message.
+- Turning a page, holding a page button, or moving in the calendar past either
+  end of a file goes on in the next or previous year on the card. The calendar
+  assumes that a year that is not open has every day.
 
 The date comes from the reader's clock and time zone. A new day starts at 4 AM,
 as in Anki: before that, the day before still counts as today.
-`/.crosspoint/devotional.json` holds the date of the last automatic jump:
+`/.crosspoint/devotional.json` holds the date of the last automatic jump, and the
+year last read:
 
 ```json
-{"version": 1, "opened": "2027-01-31"}
+{"version": 1, "opened": "2027-01-31", "year": 2027}
 ```
 
 Without the file, the next opening goes to today's entry.
 
 ## Sync
 
-The devotional syncs as a book of its own. The place read most recently wins, as
+Each year syncs as a book of its own. The place read most recently wins, as
 in the [Bible](bible-format.md), because January would otherwise count as behind
-December. Its record is in `/.crosspoint/bible-sync.json` under the name
-`devotional`. One rule is added: when this device is in today's entry and the
+December. Its record is in `/.crosspoint/bible-sync.json` under a name
+like `devotional-2027`. One rule is added: when this device is in today's entry and the
 server is at another day, today's place is uploaded.

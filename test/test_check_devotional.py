@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "test" / "simulator")]
 
-from check_devotional import check  # noqa: E402
+from check_devotional import check, check_name  # noqa: E402
 from sample_devotional import all_days, make_sample_devotional  # noqa: E402
 
 
@@ -102,6 +102,16 @@ class CheckDevotional(unittest.TestCase):
     def test_not_an_epub(self):
         self.path.write_bytes(b"not a zip")
         self.assert_error(check(self.path), "cannot read the file")
+
+
+class CheckName(unittest.TestCase):
+    def test_year_and_leap_day(self):
+        common, leap = all_days(2027), all_days(2028)
+        self.assertEqual(check_name("2027.epub", common), [])
+        self.assertEqual(check_name("2028.EPUB", leap), [])
+        self.assertIn("no February 29", check_name("2027.epub", leap)[0])
+        self.assertIn("leap year", check_name("2028.epub", common)[0])
+        self.assertIn("name the file", check_name("devotional.epub", common)[0])
 
 
 if __name__ == "__main__":

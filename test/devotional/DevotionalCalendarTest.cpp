@@ -22,10 +22,9 @@ DayMap fullYear(const int year) {
 }  // namespace
 
 TEST(Devotional, KnowsItsPath) {
-  EXPECT_TRUE(isDevotionalPath("/devotional.epub"));
-  EXPECT_TRUE(isDevotionalPath("/Devotional.EPUB"));
-  EXPECT_FALSE(isDevotionalPath("/Books/devotional.epub"));
-  EXPECT_FALSE(isDevotionalPath("/devotional.epub.bak"));
+  EXPECT_TRUE(isDevotionalPath("/Devotionals/2027.epub"));
+  EXPECT_FALSE(isDevotionalPath("/Devotionals/notes.epub"));
+  EXPECT_FALSE(isDevotionalPath("/Devotionals/2027.epub.bak"));
 }
 
 TEST(Devotional, ReadsTheDayFromTheFileName) {
@@ -127,6 +126,38 @@ TEST(Devotional, StepsOverDaysWithoutAnEntry) {
   const DayMap leap = fullYear(2028);
   EXPECT_EQ(step(leap, 2027, {2, 28}, 1), (Day{3, 1}));
   EXPECT_EQ(step(leap, 0, {2, 28}, 1), (Day{2, 29}));
+}
+
+TEST(Devotional, FindsTheYearInTheFileName) {
+  EXPECT_EQ(yearOfPath("/Devotionals/2027.epub"), 2027);
+  EXPECT_EQ(yearOfPath("/devotionals/2027.EPUB"), 2027);
+  for (const char* path : {"/2027.epub", "2027.epub", "/Devotionals/0027.epub", "/Devotionals/20270.epub",
+                           "/Devotionals/2027.txt", "/Devotionals/2027", "/Devotionals/202a.epub",
+                           "/Devotionals/old/2027.epub", "/Books/Devotionals/2027.epub", "/devotional.epub", ""}) {
+    EXPECT_EQ(yearOfPath(path), 0) << path;
+  }
+  EXPECT_EQ(syncId(2027), "devotional-2027");
+}
+
+TEST(Devotional, ChoosesAYear) {
+  const std::vector<YearFile> files = {{2029, "c"}, {2026, "a"}, {2027, "b"}};
+  EXPECT_EQ(bestYear(files, 2027)->path, "b");
+  EXPECT_EQ(bestYear(files, 2028)->path, "b");
+  EXPECT_EQ(bestYear(files, 2020)->path, "a");
+  EXPECT_EQ(bestYear({}, 2027), nullptr);
+  EXPECT_EQ(nextYear(files, 2027, 1)->path, "c");
+  EXPECT_EQ(nextYear(files, 2027, -1)->path, "a");
+  EXPECT_EQ(nextYear(files, 2026, -1), nullptr);
+  EXPECT_EQ(nextYear(files, 2029, 1), nullptr);
+  EXPECT_EQ(findYear(files, 2028), nullptr);
+}
+
+TEST(Devotional, ListsEveryDayOfAClosedFile) {
+  const DayMap common = DayMap::everyDay(2027);
+  EXPECT_GE(common.spineOf({1, 1}), 0);
+  EXPECT_LT(common.spineOf({2, 29}), 0);
+  EXPECT_EQ(common.spineOf({12, 31}), 364);
+  EXPECT_EQ(DayMap::everyDay(2028).spineOf({2, 29}), 59);
 }
 
 TEST(Devotional, AWeekStepStopsAtTheLastEntry) {

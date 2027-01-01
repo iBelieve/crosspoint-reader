@@ -20,9 +20,10 @@ from bible_smoke import REPO_ROOT, Card, Failure, Script, SyncServer, check, go_
 from sample_book import make_sample_epub
 from sample_devotional import make_sample_devotional
 
-PATH = "/devotional.epub"
 # Rows from the top of the reader menu to Toggle Bookmark.
 MENU_BOOKMARK = 1
+# At least the pages of one sample entry.
+SAMPLE_PAGES = 3
 
 
 def today():
@@ -30,20 +31,30 @@ def today():
     return datetime.now(timezone.utc) - timedelta(hours=4)
 
 
+def path(year=None):
+    return f"/Devotionals/{year or today().year}.epub"
+
+
+def add_year(card, year=None, days=None):
+    target = card.sd / path(year)[1:]
+    target.parent.mkdir(exist_ok=True)
+    make_sample_devotional(target, days)
+
+
 def entry(days=0):
     """What today's entry, or the one `days` later, shows."""
     return f"{today() + timedelta(days=days):%m%d}"
 
 
-def new_card(program, out, name):
+def new_card(program, out, name, days=None):
     card = Card(program, out, f"devotional-{name}", bibles=())
-    make_sample_devotional(card.sd / "devotional.epub")
+    add_year(card, days=days)
     return card
 
 
 def open_from_home(target):
     # Home starts on the recent book; Library, Bible and then Daily Devotion follow.
-    script = Script().screen("Daily | Devotion")
+    script = Script().screen("Daily Devotion")
     return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
 
 
@@ -68,7 +79,7 @@ def case_home(program, out):
         last_home = max(i for i, s in enumerate(screens) if "Flashcards" in s)
         check("2/" in screens[last_home - 1], f"the page was not kept: {screens[last_home - 1]}")
         check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the devotional entered recent books")
-        check(card.load("state.json")["openEpubPath"] == PATH, "state.json does not name the devotional")
+        check(card.load("state.json")["openEpubPath"] == path(), "state.json does not name the devotional")
     finally:
         card.close()
 
@@ -123,12 +134,58 @@ def case_wake(program, out):
         card.close()
 
 
+def case_years(program, out):
+    """This year's file has only today's entry, so either way out of it is another year."""
+    now = today()
+    only_today = [(now.month, now.day)]
+    card = new_card(program, out, "years", only_today)
+    last, this, following = (f"{now.year + i}" for i in (-1, 0, 1))
+    here = f"{entry()}.*of.*{this}"
+    try:
+        add_year(card, last)
+        add_year(card, following)
+        script = open_from_home(here)
+        script.key("RIGHT", hold=1000).screen(f"0101.*of.*{following}")
+        script.key("LEFT", hold=1000).screen(here)
+        script.key("LEFT", hold=1000).screen(f"1231.*of.*{last}")
+        # Turning pages crosses too, and back again to the last page.
+        for _ in range(SAMPLE_PAGES):
+            script.key("RIGHT").idle(700)
+        script.screen(here)
+        # The calendar shows the next year, and opens a day in it.
+        script.key("ENTER").screen(f"{this}.*Sun.*Sat").key("RIGHT").screen(f"January.*{following}")
+        script.key("RIGHT").idle(500).key("ENTER").screen(f"0102.*of.*{following}")
+        card.run(go_home(script))
+        check(card.load("devotional.json")["year"] == now.year + 1, "the last year read was not saved")
+        # Home goes back to this year.
+        card.run(go_home(open_from_home(here)))
+
+        # Waking on a new date moves from last year's file to this one's.
+        card.save("devotional.json", {"version": 1, "opened": f"{last}-12-31", "year": now.year - 1})
+        state = card.load("state.json")
+        state.update(openEpubPath=path(last), lastSleepFromReader=True, readerActivityLoadCount=0)
+        card.save("state.json", state)
+        card.run(Script().screen(here).idle(300))
+    finally:
+        card.close()
+
+
+def case_old_year(program, out):
+    card = Card(program, out, "devotional-old-year", bibles=())
+    try:
+        add_year(card, today().year - 2)
+        card.run(go_home(open_from_home("No devotional for this year")))
+    finally:
+        card.close()
+
+
 def case_missing(program, out):
     card = Card(program, out, "devotional-missing", bibles=())
     try:
         screens = card.run(Script().screen("Library.*Settings").idle(300))
         check(not any("Devotion" in s for s in screens), "Home lists a devotional that is not there")
-        make_sample_epub(card.sd / "devotional.epub")
+        (card.sd / "Devotionals").mkdir()
+        make_sample_epub(card.sd / path()[1:])
         card.run(go_home(open_from_home("No dated entries found")))
     finally:
         card.close()
@@ -193,6 +250,8 @@ CASES = {
     "menu": case_menu,
     "hold": case_hold,
     "wake": case_wake,
+    "years": case_years,
+    "old_year": case_old_year,
     "missing": case_missing,
     "sync": case_sync,
 }

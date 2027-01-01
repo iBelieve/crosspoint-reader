@@ -434,8 +434,13 @@ void ActivityManager::goToBible() {
 }
 
 void ActivityManager::goToDevotional() {
+  std::string path = devotionalReader::path();
+  if (path.empty()) {
+    goHome();
+    return;
+  }
   devotionalReader::openToday();
-  goToReader(devotionalReader::path());
+  goToReader(std::move(path));
 }
 
 HomeMenuItem ActivityManager::leavingReader() const {

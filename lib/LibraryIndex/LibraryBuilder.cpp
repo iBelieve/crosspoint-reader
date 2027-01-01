@@ -208,15 +208,11 @@ bool isLibrarySkipped(const std::string_view path, const bool isDirectory, const
   // Library-only exclusions: these paths must remain accessible in file managers.
 #if CROSSPOINT_BIBLE
   constexpr std::string_view skippedDirectories[] = {"fonts",         "dictionaries", "plugins", "sleep",
-                                                     "sleep-overlay", "bible",        "bibles"};
+                                                     "sleep-overlay", "bible",        "bibles",  "devotionals"};
 #else
   constexpr std::string_view skippedDirectories[] = {"fonts", "dictionaries", "plugins", "sleep", "sleep-overlay"};
 #endif
-#if CROSSPOINT_BIBLE
-  constexpr std::string_view skippedFiles[] = {"my clippings.txt", "crash_report.txt", "devotional.epub"};
-#else
   constexpr std::string_view skippedFiles[] = {"my clippings.txt", "crash_report.txt"};
-#endif
   const std::string_view relativePath = isNormalizedPath ? path : normalizeLibraryRootAliases(path);
   const size_t slash = relativePath.find('/');
   if (isDirectory || slash != std::string_view::npos) {

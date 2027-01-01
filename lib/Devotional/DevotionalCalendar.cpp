@@ -32,7 +32,43 @@ int twoDigits(const std::string_view text) {
 }
 }  // namespace
 
-bool isDevotionalPath(const std::string_view path) { return FsHelpers::equalsIgnoreAsciiCase(path, PATH); }
+int yearOfFile(const std::string_view name) {
+  constexpr size_t DIGITS = 4;
+  if (name.size() <= DIGITS || !FsHelpers::equalsIgnoreAsciiCase(name.substr(DIGITS), ".epub")) return 0;
+  const int century = twoDigits(name.substr(0, 2));
+  const int year = twoDigits(name.substr(2, 2));
+  return century < 10 || year < 0 ? 0 : century * 100 + year;
+}
+
+int yearOfPath(const std::string_view path) {
+  const size_t slash = path.rfind('/');
+  if (slash == std::string_view::npos || !FsHelpers::equalsIgnoreAsciiCase(path.substr(0, slash), FOLDER)) return 0;
+  return yearOfFile(path.substr(slash + 1));
+}
+
+bool isDevotionalPath(const std::string_view path) { return yearOfPath(path) != 0; }
+
+std::string syncId(const int year) { return "devotional-" + std::to_string(year); }
+
+const YearFile* findYear(const std::vector<YearFile>& files, const int year) {
+  const auto found = std::find_if(files.begin(), files.end(), [year](const YearFile& f) { return f.year == year; });
+  return found == files.end() ? nullptr : &*found;
+}
+
+const YearFile* nextYear(const std::vector<YearFile>& files, const int year, const int delta) {
+  const YearFile* best = nullptr;
+  for (const YearFile& file : files) {
+    if (delta < 0 ? file.year >= year : file.year <= year) continue;
+    if (!best || (delta < 0 ? file.year > best->year : file.year < best->year)) best = &file;
+  }
+  return best;
+}
+
+const YearFile* bestYear(const std::vector<YearFile>& files, const int year) {
+  if (const YearFile* same = findYear(files, year)) return same;
+  const YearFile* earlier = nextYear(files, year, -1);
+  return earlier ? earlier : nextYear(files, year, 1);
+}
 
 bool isLeapYear(const int year) { return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0); }
 
@@ -65,6 +101,13 @@ bool parseDay(const std::string_view href, Day& day) {
   if (parsed.day < 1 || parsed.day > daysInMonth(0, parsed.month)) return false;
   day = parsed;
   return true;
+}
+
+DayMap DayMap::everyDay(const int year) {
+  DayMap days;
+  for (int i = 0; i < yearLength(year); ++i)
+    days.spines[dayOfYear(0, fromDayOfYear(year, i))] = static_cast<int16_t>(i);
+  return days;
 }
 
 void DayMap::add(const int spine, const std::string_view href) {

@@ -39,8 +39,8 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
 #if CROSSPOINT_BIBLE
   // Syncs a Bible or the devotional, where the most recent reading wins. `entry` is
   // today's devotional entry.
-  void setBible(const char* id, const devotional::Entry entry = {}) {
-    bibleId = id;
+  void setBible(std::string id, const devotional::Entry entry = {}) {
+    bibleId = std::move(id);
     today = entry;
   }
 

@@ -1728,7 +1728,7 @@ bool EpubReaderActivity::launchKOReaderSync() {
   auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, savedEpubPath, localPos,
                                                      std::move(localKoPos), std::move(localChapterName));
   if (bibleState) sync->setBible(bibleState->index.id());
-  if (devotionalState) sync->setBible(devotional::SYNC_ID, devotionalToday());
+  if (devotionalState) sync->setBible(devotional::syncId(devotionalState->year), devotionalToday());
   activityManager.replaceActivity(std::move(sync));
 #else
   activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
@@ -1792,6 +1792,7 @@ void EpubReaderActivity::toggleAutoPageTurn(const uint8_t selectedPageTurnOption
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   RenderLock lock;
 #if CROSSPOINT_BIBLE
+  if (devotionalState && turnDevotionalYear(isForwardTurn)) return true;
   const bool turned = pageTurnLocked(isForwardTurn);
   if (bibleState && turned) readerSession.noteTurn(isForwardTurn, true);
   return turned;
