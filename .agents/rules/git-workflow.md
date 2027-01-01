@@ -56,10 +56,10 @@ commit; a pure refactor preserves behavior and goes in its own commit.
   memory/flash impact, and the device test plan.
 - Watch CI on the PR and fix failures. A PR is ready only when CI is green.
 - Wait for the owner to approve the PR before running a code review. Then,
-  before merging, run one on the current head, unless one was already run on
-  that head. Upstream sync PRs do not wait for approval. See
+  before merging, run one full review and one check of just the fixes. Upstream
+  sync PRs do not wait for approval. See
   [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
-  `high` or `xhigh` effort. Fix real findings and rerun affected checks first.
+  `high` or `xhigh` effort, and when to go beyond the one check.
 - Do not merge unless the owner asks you to. "Ship it" asks for the review, any
   fixes, and then the merge. The owner normally approves after testing on
   hardware. Upstream sync PRs are the exception; see below.
@@ -118,9 +118,9 @@ root.
   hold. Afterwards, report the merge and what to watch for when flashing.
   - The owner's agents opened it from this repository, and it merges a commit
     from upstream's `develop`.
-  - The head contains the current `develop`, and the `xhigh` review covers that
-    head and the changes behind each submodule, platform, or library pin that
-    moved.
+  - The head contains the current `develop`. The `xhigh` review, plus the check
+    of any fixes, covers the sync and the changes behind each submodule,
+    platform, or library pin that moved.
   - CI is green on the head with the `all-boards` label, with a passing build
     job for every board in the head's `all-boards` list. The PR's firmware
     comment leaves out boards that the sync adds.
