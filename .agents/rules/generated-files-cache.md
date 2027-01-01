@@ -11,12 +11,6 @@ Edit sources, not generated output. Stage only sources.
 
 Other ignored artifacts include `.pio/`, `build/`, and `compile_commands.json`.
 
-### Modifying Generated Content Workflow
-
-For web UI assets, edit `src/network/html/`; the next relevant firmware build regenerates the
-headers. For i18n, follow the translation workflow below. Generated outputs
-remain unstaged even when used for local verification.
-
 ### Translation workflow
 
 Every user-facing string uses `tr(STR_*)`; log messages may stay hardcoded.
@@ -34,20 +28,6 @@ Saved preferences use `_language_code`, not enum ordinals.
 
 `custom_i18n_builtin_langs` / `--builtin-langs` may filter built-ins; English
 remains included. Consult [i18n.md](../../docs/i18n.md) for metadata/build semantics.
-
-### Font generation
-
-Built-in source fonts live in ignored `lib/EpdFont/fontsrc/`; conversion is
-documented in `lib/EpdFont/README`. Update the built-in definition, registration
-in `src/main.cpp`, and `src/fontIds.h` when adding one.
-
-SD fonts use [sd-card-fonts.md](../../docs/sd-card-fonts.md). Catalog
-`scriptGroups` and family `scripts` belong in `lib/EpdFont/scripts/sd-fonts.yaml`;
-conversion `intervals` describe glyph coverage, not browser grouping. Generate
-the manifest with `scripts/generate-font-manifest.py`; check
-`lib/EpdFont/scripts/cpfont_version.py` before changing binary/manifest contracts.
-Metadata-only changes preserve font bytes:
-release conversion downloads source fonts, so verify asset hashes before publishing.
 
 ## Cache Management and Invalidation
 

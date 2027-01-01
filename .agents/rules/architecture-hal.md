@@ -1,12 +1,5 @@
 ## Project Architecture
 
-### Build System: PlatformIO
-
-Routine builds use the [local build rules](testing-debugging.md#builds-and-local-overrides);
-first-time IDE/toolchain setup is in [getting started](../../docs/contributing/getting-started.md).
-Shared configuration is `platformio.ini` and `partitions.csv`; personal
-overrides belong in ignored `platformio.local.ini`.
-
 ### Build Environment
 
 C++20 (`-std=c++2a`), no exceptions or RTTI. Use `LOG_INF`, `LOG_DBG`, or
@@ -73,20 +66,3 @@ release it before restoration, and redraw afterward.
 USB Drive gives the host exclusive raw SD ownership. Stop filesystem users and
 pending navigation; follow `UsbDriveActivity` and `ActivityManager::loop()`.
 Exit through the required restart instead of re-enabling filesystem access early.
-
-### Service and plugin contracts
-
-Service policy/formats live in SD-card plugins. Firmware provides generic web
-endpoints, bounded jobs, declarative catalog screens, events, and protection
-primitives. Browser `plugin.js` runs in the browser; the device interprets
-manifests/request templates, not arbitrary JavaScript.
-
-Consult the contract being changed:
-- [sd-plugins.md](../../docs/sd-plugins.md): discovery, catalogs, jobs, authentication,
-  paths, per-book keys, and isolation.
-- [plugin-events.md](../../docs/plugin-events.md): event whitelist, deferred outboxes,
-  sleep delivery, sessions, and metadata sidecars; preserve delivery/compatibility.
-- [webserver-endpoints.md](../../docs/webserver-endpoints.md): request/response contracts;
-  normalize user paths and escape filenames through existing helpers.
-- Protected reads: inspect `Epub` and pinned SDK `ContentProtection` before changing
-  decrypt-on-read/key handling. Keep service activation policy in plugins.

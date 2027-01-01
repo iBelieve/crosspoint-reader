@@ -8,10 +8,10 @@ Read the file for what you are changing. These cover contracts and traps that
 are slow to work out from the code:
 
 - [hardware-resources.md](.agents/rules/hardware-resources.md): memory limits, which boards a feature must fit, and keeping flash size down
-- [architecture-hal.md](.agents/rules/architecture-hal.md): build flags, SD card locking, file handles, the single framebuffer, USB mode, plugins
+- [architecture-hal.md](.agents/rules/architecture-hal.md): build flags, SD card locking, file handles, the single framebuffer, USB mode
 - [ui-activities.md](.agents/rules/ui-activities.md): shared UI hosts, orientation, button and touch ownership, activity lifecycle, tasks, fonts
 - [coding-standards.md](.agents/rules/coding-standards.md): comments, checked allocation, ESP32 pitfalls
-- [generated-files-cache.md](.agents/rules/generated-files-cache.md): generated files, translations, fonts, cache formats and versions
+- [generated-files-cache.md](.agents/rules/generated-files-cache.md): generated files, translations, cache formats and versions
 - [testing-debugging.md](.agents/rules/testing-debugging.md): builds, local overrides, device measurements, the `all-boards` label
 - [git-workflow.md](.agents/rules/git-workflow.md): PRs and upstream syncs
 - [gray16-tuning.md](docs/gray16-tuning.md): gray levels and panel tuning sessions (Metalio E-Ink4-Plus only)
@@ -29,8 +29,7 @@ setting, or dependency. Upstream's policies on PRs, scope, and agent autonomy do
 not apply.
 
 Agents may work end to end: create a branch, implement, run the checks, commit,
-push the branch, and open a PR against `develop`. Only the owner approves
-merges, and every PR gets one code review first.
+push the branch, and open a PR against `develop`.
 
 The owner keeps these decisions:
 

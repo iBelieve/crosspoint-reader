@@ -1,60 +1,46 @@
 ## Git Workflow
 
-- Branches and PRs target `develop`, in `iBelieve/crosspoint-reader` only. Pass
-  the repository explicitly (`gh pr create -R iBelieve/crosspoint-reader`, or
-  the REST API where GraphQL is blocked), since tools may pick the upstream
-  parent. Never push to upstream.
-- Name branches `<type>/<short-description>` unless your environment assigns a
-  name. CI checks that PR titles follow Conventional Commits. Types: `feat`,
-  `fix`, `refactor`, `docs`, `test`, `chore`, `perf`.
-- Never force-push a branch with an open PR unless you created it and no one
-  else has pushed to it.
+- PRs target `develop`, in `iBelieve/crosspoint-reader` only. Pass the
+  repository explicitly (the REST API works where GraphQL is blocked), since
+  tools may pick the upstream parent. Never push to upstream.
+- CI checks that PR titles follow Conventional Commits.
 - When adapting another person's work, credit the original human author with
   `Co-Authored-By`.
-- Open the PR as a draft while work is in progress, and fill in the
-  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md).
 
 ### Syncing With Upstream
 
-Upstream merges into `develop` are their own PR, with no other changes. ruff
-and clang-tidy skip upstream's code, so do not reformat or tidy it. If another
+Upstream merges into `develop` are their own PR, with no other changes. If a
 required check fails on upstream's code (for example a compiler warning), make
 the smallest fix and list it in the PR. Paths below are from the repository
 root.
 
-- **Fork-owned; keep the fork's version:** `AGENTS.md`, `SCOPE.md`,
+- **Keep the fork's version:** `AGENTS.md`, `SCOPE.md`,
   `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/`,
   `.agents/rules/git-workflow.md`, `.agents/rules/testing-debugging.md`,
   `.clang-tidy`, `bin/clang-tidy-check`, `ruff.toml`, `eslint.config.mjs`,
-  `package.json`, and `package-lock.json`. Read upstream's change for technical
-  facts worth porting, but do not take its policy.
-- **Deleted in the fork; keep deleted:** `.agents/skills/`,
-  `.agents/README.md`, and `.agents/rules/environment.md`. If upstream changes
-  one, port any new technical fact to the matching rules file.
-- **Fork edits in shared files:** keep the fork's edits in
-  `.agents/rules/ui-activities.md`, `.agents/rules/hardware-resources.md`
-  (memory facts, "Resource target", x4c size comparison), `.agents/rules/architecture-hal.md`
-  (framebuffer and build lines), `.github/workflows/ci.yml` (x4c-only build matrix,
-  `all-boards` label, concurrency, x4c cppcheck),
-  `.github/scripts/pr-firmware-comment.js` and `firmware-size-comparison.js`
-  (built-board list, cancelled and superseded runs, missing-baseline wording),
-  `test/firmware_comment.test.js` (tests for those), `README.md` (scope links, x4c
-  pre-PR and flash commands), `docs/contributing/` (x4c commands, CI coverage in
-  `touch-and-ui.md`, x4c target in `architecture.md`), `ROADMAP.md`
-  (note and upstream links), and `GOVERNANCE.md` (upstream scope link). Take
-  upstream's other changes in these files.
+  `package.json`, and `package-lock.json`. Port new technical facts from
+  upstream's changes, not policy.
+- **Keep deleted:** `.agents/skills/`, `.agents/README.md`,
+  `.agents/rules/environment.md`, and the sections the fork removed from the
+  other rules files. If upstream changes one, port any new technical fact.
+- **Keep the fork's edits, and take upstream's other changes:**
+  - `.agents/rules/hardware-resources.md`: memory facts, "Resource target", x4c
+    size comparison; `.agents/rules/architecture-hal.md`: framebuffer line;
+    `.agents/rules/ui-activities.md`
+  - `.github/workflows/ci.yml`: x4c-only build matrix, `all-boards` label,
+    concurrency, x4c cppcheck, and the `clang-tidy` (with its `fetch-depth: 0`),
+    `ruff`, `eslint`, `sanitizers`, and `simulator-smoke` jobs with their entries
+    under the Test Status job's `needs:`
+  - `.github/scripts/pr-firmware-comment.js`, `firmware-size-comparison.js`, and
+    their tests in `test/firmware_comment.test.js`: built-board list, cancelled
+    and superseded runs, missing-baseline wording
+  - `README.md`, `docs/contributing/`, `ROADMAP.md`, and `GOVERNANCE.md`: x4c
+    commands and target, CI coverage, scope and upstream links
 - **Fork releases:** keep `.github/workflows/fork-release.yml`, the fork's
   release URL in `src/network/OtaUpdater.cpp`, and the fork build numbers in
   `src/network/OtaVersion.h`. Taking upstream's URL would make the reader
   replace the fork with upstream's firmware.
-- **Fork jobs in `.github/workflows/ci.yml`:** keep the `clang-tidy`
-  (with its `fetch-depth: 0`), `ruff`, `eslint`, `sanitizers`, and
-  `simulator-smoke` jobs and their entries under the Test Status job's
-  `needs:`, and the fork edits listed above (x4c-only build matrix,
-  `all-boards` label, concurrency, x4c cppcheck). Take upstream's other changes
-  to the workflow.
-- **Everything else** in `.agents/` is upstream technical guidance. Take
-  upstream's version, but adapt or drop any upstream policy wording in it
+- **Other files in `.agents/`:** take upstream's version, but drop its policy
   (human approval for commits, no agent PRs, interactive apps out of scope).
 - **Merge method:** merge a sync PR with a merge commit, never a squash, so
   git records the upstream parent. Without it, the same conflicts return at the
@@ -84,5 +70,4 @@ root.
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.
 
-If you edit another file for fork policy, add it to this list. Then run the
-full verification list.
+If you edit another file for fork policy, add it to this list.
