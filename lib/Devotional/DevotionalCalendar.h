@@ -68,12 +68,12 @@ class DayMap {
   std::array<int16_t, 366> spines{};  // by day of a leap year
 };
 
-// Moves `delta` days through the days that have an entry. A single step wraps at both ends of the
-// year; a longer one stops there.
+// Moves `delta` days through the days that have an entry, and stops at the first and last of them.
 Day step(const DayMap& days, int year, Day from, int delta);
 
-// The spine position one day on or back from `spine`. Going back first returns to the start of the
-// entry, unless `atStart` says its file already shows the first page. The map must not be empty.
+// The spine position one day on or back from `spine`, or -1 past the first or last day. Going back
+// first returns to the start of the entry, unless `atStart` says its file already shows the first
+// page. The map must not be empty.
 int skipDay(const DayMap& days, int year, int spine, bool atStart, int delta);
 
 // Where the reader opens: the start of `today`, or -1 to keep the saved place. `today` is empty when unknown.

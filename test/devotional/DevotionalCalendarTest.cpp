@@ -107,8 +107,8 @@ TEST(Devotional, StepsByDayAndWeek) {
   const DayMap days = fullYear(2027);
   EXPECT_EQ(step(days, 2027, {1, 31}, 1), (Day{2, 1}));
   EXPECT_EQ(step(days, 2027, {2, 28}, 1), (Day{3, 1}));
-  EXPECT_EQ(step(days, 2027, {12, 31}, 1), (Day{1, 1}));
-  EXPECT_EQ(step(days, 2027, {1, 1}, -1), (Day{12, 31}));
+  EXPECT_EQ(step(days, 2027, {12, 31}, 1), (Day{12, 31}));
+  EXPECT_EQ(step(days, 2027, {1, 1}, -1), (Day{1, 1}));
   EXPECT_EQ(step(days, 2027, {2, 25}, 7), (Day{3, 4}));
   EXPECT_EQ(step(days, 2027, {1, 3}, -7), (Day{1, 1}));
   EXPECT_EQ(step(days, 2027, {12, 28}, 7), (Day{12, 31}));
@@ -120,8 +120,8 @@ TEST(Devotional, StepsOverDaysWithoutAnEntry) {
   days.add(0, "day-01-05.xhtml");
   days.add(1, "day-06-10.xhtml");
   EXPECT_EQ(step(days, 2027, {1, 5}, 1), (Day{6, 10}));
-  EXPECT_EQ(step(days, 2027, {6, 10}, 1), (Day{1, 5}));
-  EXPECT_EQ(step(days, 2027, {1, 5}, -1), (Day{6, 10}));
+  EXPECT_EQ(step(days, 2027, {6, 10}, 1), (Day{6, 10}));
+  EXPECT_EQ(step(days, 2027, {1, 5}, -1), (Day{1, 5}));
   EXPECT_EQ(step(days, 2027, {1, 5}, 7), (Day{6, 10}));
   // An entry for February 29 cannot be chosen in a common year.
   const DayMap leap = fullYear(2028);
@@ -147,11 +147,14 @@ TEST(Devotional, SkipsWholeDays) {
   EXPECT_EQ(skipDay(days, 2027, 0, true, 1), 1);
   EXPECT_EQ(skipDay(days, 2027, 1, true, 1), 3);
   EXPECT_EQ(skipDay(days, 2027, 2, false, 1), 3);
-  EXPECT_EQ(skipDay(days, 2027, 4, true, 1), 1);
   EXPECT_EQ(skipDay(days, 2027, 3, false, -1), 3);
   EXPECT_EQ(skipDay(days, 2027, 3, true, -1), 1);
   EXPECT_EQ(skipDay(days, 2027, 2, true, -1), 1);
-  EXPECT_EQ(skipDay(days, 2027, 1, true, -1), 4);
+  // The year does not wrap around.
+  EXPECT_EQ(skipDay(days, 2027, 4, false, 1), -1);
+  EXPECT_EQ(skipDay(days, 2027, 1, true, -1), -1);
+  EXPECT_EQ(skipDay(days, 2027, 1, false, -1), 1);
+  EXPECT_EQ(skipDay(days, 2027, 0, false, -1), -1);
 }
 
 TEST(Devotional, SkipsFebruary29InACommonYear) {

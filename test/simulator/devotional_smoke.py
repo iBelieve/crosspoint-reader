@@ -47,10 +47,15 @@ def open_from_home(target):
     return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
 
 
-def open_tomorrow(script):
+def other_day():
+    """The next day, or the day before on December 31, where the year stops."""
+    return -1 if f"{today():%m%d}" == "1231" else 1
+
+
+def open_other_day(script):
     month = f"{today():%B}"
     script.key("ENTER").screen(f"{month}.*Sun.*Sat")
-    return script.key("RIGHT").key("ENTER").screen(entry(1))
+    return script.key("RIGHT" if other_day() > 0 else "LEFT").key("ENTER").screen(entry(other_day()))
 
 
 def case_home(program, out):
@@ -71,7 +76,7 @@ def case_home(program, out):
 def case_calendar(program, out):
     card = new_card(program, out, "calendar")
     try:
-        script = go_home(open_tomorrow(open_from_home(entry())))
+        script = go_home(open_other_day(open_from_home(entry())))
         script.key("ENTER").screen(entry())  # from Home it is today again
         script.key("ENTER", hold=700).screen("Calendar")
         script.key("ENTER").screen("Sun.*Sat").key("BACK").screen(entry())
@@ -99,8 +104,9 @@ def case_hold(program, out):
     card = new_card(program, out, "hold")
     try:
         card.save("settings.json", {"longPressButtonBehavior": 0, "embeddedStyle": 0})
-        script = open_from_home(entry()).key("RIGHT", hold=1000).screen(entry(1))
-        card.run(go_home(script.key("LEFT", hold=1000).screen(entry())))
+        there, back = ("RIGHT", "LEFT") if other_day() > 0 else ("LEFT", "RIGHT")
+        script = open_from_home(entry()).key(there, hold=1000).screen(entry(other_day()))
+        card.run(go_home(script.key(back, hold=1000).screen(entry())))
     finally:
         card.close()
 
@@ -108,8 +114,8 @@ def case_hold(program, out):
 def case_wake(program, out):
     card = new_card(program, out, "wake")
     try:
-        card.run(open_tomorrow(open_from_home(entry())).idle(500).key("SLEEP").idle(1500))
-        card.run(Script().screen(entry(1)).idle(300).key("SLEEP").idle(1500))
+        card.run(open_other_day(open_from_home(entry())).idle(500).key("SLEEP").idle(1500))
+        card.run(Script().screen(entry(other_day())).idle(300).key("SLEEP").idle(1500))
         check(card.load("devotional.json")["opened"] == f"{today():%Y-%m-%d}", "wrong date saved")
         card.save("devotional.json", {"version": 1, "opened": "2020-01-01"})
         card.run(Script().screen(entry()).idle(300))
@@ -164,17 +170,17 @@ def case_sync(program, out):
         check(spine(server.progress) == today, f"the server kept entry {spine(server.progress)}")
 
         # After reading another day here, that place goes up, and the reader comes back to it.
-        script = open_tomorrow(Script().screen(entry())).idle(500)
+        script = open_other_day(Script().screen(entry())).idle(500)
         script.key("ENTER", hold=700).screen("Calendar")
         # Sync Progress is the third row from the end.
         script.key("UP").key("UP").key("UP").key("ENTER")
-        script.wait("Update progress response").wait("Silent restart").screen(entry(1))
+        script.wait("Update progress response").wait("Silent restart").screen(entry(other_day()))
         card.run(script.idle(300))
         check(spine(server.progress) != today, "the move to another day was not uploaded")
 
         # A page turn is saved at once, so a dead battery cannot hide it from the next sync.
         check(not card.load("bible-sync.json")["records"][0]["moved"], "moved right after a sync")
-        card.run(Script().screen(entry(1)).key("RIGHT").screen("2/").idle(500))
+        card.run(Script().screen(entry(other_day())).key("RIGHT").screen("2/").idle(500))
         check(card.load("bible-sync.json")["records"][0]["moved"], "the move was not saved while reading")
     finally:
         server.close()

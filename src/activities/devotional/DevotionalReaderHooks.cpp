@@ -149,12 +149,13 @@ void EpubReaderActivity::notePlaceMove(const bool counted) {
 
 bool EpubReaderActivity::skipDevotionalDay(const int amount) {
   if (!section) return false;
-  bleturner::acknowledgeLinkNote();
   RenderLock lock;
-  clearDeferredReposition();
-  bookFinished = false;
   const int target = devotional::skipDay(devotionalState->days, devotionalState->year, currentSpineIndex,
                                          section->currentPage == 0, amount);
+  if (target < 0) return false;
+  bleturner::acknowledgeLinkNote();
+  clearDeferredReposition();
+  bookFinished = false;
   if (target == currentSpineIndex) {
     section->currentPage = 0;
   } else {
