@@ -129,3 +129,26 @@ TEST(ReadingPlan, RejectsBadPlans) {
   EXPECT_EQ(statusOf(PLAN_HEADER + "part\t" + std::string(MAX_LINE_BYTES, 'x') + "\n" + reading),
             PlanStatus::Malformed);
 }
+
+TEST(ReadingPlan, ReadsDates) {
+  Plan plan;
+  ASSERT_EQ(parsePlan(plan, PLAN_HEADER + "reading\t1\t1\t12\tGEN 1\tPSA 8\tLUK 1\ndates\tc. 970–931 BC\t\tAD 29\n"
+                                          "reading\t1\t2\t12\tGEN 2\n"),
+            PlanStatus::Ok);
+  EXPECT_STREQ(plan.dates(plan.reading(0), 0), "c. 970–931 BC");
+  EXPECT_STREQ(plan.dates(plan.reading(0), 1), "");
+  EXPECT_STREQ(plan.dates(plan.reading(0), 2), "AD 29");
+  EXPECT_STREQ(plan.dates(plan.reading(1), 0), "");
+}
+
+TEST(ReadingPlan, RejectsMisplacedDates) {
+  const std::string reading = "reading\t1\t1\t12\tGEN 1\n";
+  const std::string dates = "dates\tAD 29\n";
+  EXPECT_EQ(statusOf(PLAN_HEADER + dates + reading), PlanStatus::Malformed);
+  EXPECT_EQ(statusOf(PLAN_HEADER + reading + dates + dates), PlanStatus::Malformed);
+  EXPECT_EQ(statusOf(PLAN_HEADER + reading + "part\tNext\n" + dates), PlanStatus::Malformed);
+  EXPECT_EQ(statusOf(PLAN_HEADER + reading + "dates\n"), PlanStatus::Malformed);
+  EXPECT_EQ(statusOf(PLAN_HEADER + reading + "dates\tAD 29\tAD 30\n"), PlanStatus::Malformed);
+  EXPECT_EQ(statusOf(PLAN_HEADER + reading + "dates\t" + std::string(MAX_DATES_BYTES + 1, 'x') + "\n"),
+            PlanStatus::Malformed);
+}

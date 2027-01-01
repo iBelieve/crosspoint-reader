@@ -17,6 +17,7 @@ title	Sample Plan
 part	The Beginning
 reading	1	1	12	GEN 1:1-2:3	LUK 1:1-38
 reading	1	2	14	GEN 2:4-3:24	PSA 8	LUK 1:39-80
+dates	before 2000 BC		c. 5 BC
 ```
 
 | Record | Fields | Meaning |
@@ -26,6 +27,7 @@ reading	1	2	14	GEN 2:4-3:24	PSA 8	LUK 1:39-80
 | `title` | title | Name of the plan, at most 64 bytes. Required once. |
 | `part` | name | Optional. Names the stretch of history that starts with the next reading, at most 64 bytes. At most 64 per plan. |
 | `reading` | week, day, minutes, passages | One reading, with one to four passages in reading order. |
+| `dates` | one per passage | Optional, right after its reading. When the events of each passage happened, at most 40 bytes each, for display. Empty when unknown. |
 
 - Weeks run from 1 to 104, and days from 1 to 5. Readings are in ascending order,
   and no two share a week and day. A week may have fewer than five.

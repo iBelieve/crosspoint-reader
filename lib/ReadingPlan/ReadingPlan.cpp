@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "PlanFields.h"
 
@@ -148,8 +149,12 @@ PlanStatus Plan::parseLine(const std::string_view line) {
 
   bool ok = false;
   const std::string_view kind = fields[0];
+  const bool afterReading = std::exchange(datesMayFollow, false);
   if (kind == "reading") {
     ok = parseReading(fields, count);
+    datesMayFollow = ok;
+  } else if (kind == "dates") {
+    ok = afterReading && parseDates(fields, count);
   } else if (count == 2 && kind == "id") {
     ok = planId.empty() && isId(fields[1]);
     if (ok) planId = fields[1];
@@ -183,7 +188,22 @@ bool Plan::parseReading(const std::string_view* fields, const size_t count) {
     if (!parsePassage(fields[i], passage)) return false;
     passages.push_back(passage);
   }
+  dateAt.resize(passages.size(), 0);
   readings.push_back(reading);
+  return true;
+}
+
+bool Plan::parseDates(const std::string_view* fields, const size_t count) {
+  const Reading& reading = readings.back();
+  if (count != 1u + reading.passageCount) return false;
+  for (size_t i = 0; i < reading.passageCount; ++i) {
+    const std::string_view text = fields[1 + i];
+    if (text.empty()) continue;
+    if (text.size() > MAX_DATES_BYTES || dateText.size() + text.size() >= MAX_FILE_BYTES) return false;
+    dateAt[reading.firstPassage + i] = static_cast<uint16_t>(dateText.size());
+    dateText.append(text);
+    dateText.push_back('\0');
+  }
   return true;
 }
 
