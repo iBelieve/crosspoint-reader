@@ -41,7 +41,7 @@ bool bibleLibrary::readIndex(const std::string& path, bible::Index& index) {
   return true;
 }
 
-std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view keepPath) {
+std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view keep) {
   std::vector<bible::Version> versions;
   const auto name = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
   if (!name) {
@@ -66,13 +66,14 @@ std::vector<bible::Version> bibleLibrary::findVersions(const std::string_view ke
     }
     dir.close();
   }
-  bible::arrangeVersions(versions, keepPath);
+  bible::arrangeVersions(versions, keep);
   return versions;
 }
 
 std::string bibleLibrary::homePath() {
-  const auto versions = findVersions();
-  const int chosen = bible::chooseVersion(versions, bibleStore::state().bible);
+  const std::string& last = bibleStore::state().bible;
+  const auto versions = findVersions(last);
+  const int chosen = bible::chooseVersion(versions, last);
   return chosen < 0 ? std::string() : versions[chosen].path;
 }
 

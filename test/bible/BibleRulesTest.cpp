@@ -86,6 +86,9 @@ TEST(BibleVersions, CapsTheList) {
   arrangeVersions(versions, "/Bibles/9.epub");
   ASSERT_EQ(versions.size(), MAX_VERSIONS);
   EXPECT_EQ(versions.back().id, "V9");
+  versions = all;
+  arrangeVersions(versions, "V8");
+  EXPECT_EQ(chooseVersion(versions, "V8"), static_cast<int>(MAX_VERSIONS) - 1);
 }
 
 TEST(BibleVersions, ChoosesTheRememberedVersion) {

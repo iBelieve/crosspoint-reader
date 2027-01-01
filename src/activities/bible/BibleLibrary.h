@@ -13,7 +13,7 @@ namespace bibleLibrary {
 bool readIndex(const std::string& path, bible::Index& index);
 
 // The Bibles directly inside /Bibles and the older /Bible folder, arranged by bible::arrangeVersions().
-std::vector<bible::Version> findVersions(std::string_view keepPath = {});
+std::vector<bible::Version> findVersions(std::string_view keep = {});
 
 // The Bible that Home opens; empty when none is installed.
 std::string homePath();

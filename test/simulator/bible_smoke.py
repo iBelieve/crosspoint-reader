@@ -524,6 +524,21 @@ def case_sync(program, out):
             end = server.uploads[-1]
             check("DocFragment[8]" in end["progress"], end["progress"])
             check(end["percentage"] > 0.99, f"the end of the book is at {end['percentage']}")
+
+        # From the end screen, a newer place known only by its percentage opens on the right page.
+        sizes = [len(chapter_xhtml("A", name, code, c)) for _, code, name, n in BOOKS for c in range(1, n + 1)]
+        middle = (sum(sizes[:6]) + sizes[6] / 2) / sum(sizes)
+        card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 2})
+        for progress in card.cache.glob("*/progress.bin"):
+            progress.unlink()
+        server.progress.update(progress="elsewhere", percentage=middle, timestamp=int(time.time()) + 3600)
+        script = Script().screen(page("A", "JHN", 2)).idle(1500)
+        script.key("RIGHT", hold=1000).screen(page("A", "JHN", 3))
+        script.key("RIGHT", hold=1000).screen("End of book")
+        open_menu(script).key("UP").key("UP").key("ENTER")
+        screens = card.run(script.wait("Silent restart").screen(page("A", "JHN", 2)))
+        verse = first_verse(screens, "A", "JHN", 2)
+        check(VERSES * 0.3 < verse < VERSES * 0.7, f"the middle of the chapter opened at verse {verse}")
     finally:
         server.close()
         card.close()

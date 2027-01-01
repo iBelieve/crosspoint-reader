@@ -70,7 +70,7 @@ std::string versionPath(const std::string_view folderName, const std::string_vie
   return path;
 }
 
-void arrangeVersions(std::vector<Version>& versions, const std::string_view keepPath) {
+void arrangeVersions(std::vector<Version>& versions, const std::string_view keep) {
   std::sort(versions.begin(), versions.end(), [](const Version& a, const Version& b) {
     if (a.id != b.id) {
       if (FsHelpers::naturalLess(a.id, b.id)) return true;
@@ -86,7 +86,7 @@ void arrangeVersions(std::vector<Version>& versions, const std::string_view keep
       versions.end());
   if (versions.size() <= MAX_VERSIONS) return;
   const auto kept = std::find_if(versions.begin() + MAX_VERSIONS, versions.end(),
-                                 [keepPath](const Version& v) { return v.path == keepPath; });
+                                 [keep](const Version& v) { return v.path == keep || v.id == keep; });
   if (kept != versions.end()) versions[MAX_VERSIONS - 1] = std::move(*kept);
   versions.resize(MAX_VERSIONS);
 }

@@ -239,12 +239,14 @@ void KOReaderSyncActivity::performSync() {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
 
+    // The end-of-book screen's position has no real page count, so the mapper looks one up.
+    const int localPages = localPosition.hasMappedPage ? localPosition.totalPages : 0;
     const auto mapRemoteProgress = [&](const KOReaderProgress& progress) {
       // The standard KOReader progress XPath is the authoritative content anchor.
       // The CrossPoint server's existing rich page hints remain a legacy fallback.
       const SavedProgressPosition koPos = {progress.progress, progress.percentage};
       CrossPointPosition mapped =
-          ProgressMapper::toCrossPoint(epub, koPos, renderer, localPosition.spineIndex, localPosition.totalPages);
+          ProgressMapper::toCrossPoint(epub, koPos, renderer, localPosition.spineIndex, localPages);
       if (!mapped.hasVisibleTextOffset && progress.position.has_value()) {
         // toCrossPoint above already tried koPos.xpath; if the rich position carries the same XPath,
         // tell fromRichPosition to skip re-resolving it and use its page hints directly.

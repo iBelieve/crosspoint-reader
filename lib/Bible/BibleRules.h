@@ -54,8 +54,8 @@ bool isVersionFileName(std::string_view name);
 // it matches the path Browse Files uses.
 std::string versionPath(std::string_view folderName, std::string_view fileName);
 // Keeps the first path for each id, sorts by id, and keeps MAX_VERSIONS.
-// `keepPath`, when listed, is never dropped by the cap.
-void arrangeVersions(std::vector<Version>& versions, std::string_view keepPath = {});
+// The version whose path or id is `keep` is never dropped by the cap.
+void arrangeVersions(std::vector<Version>& versions, std::string_view keep = {});
 // Position of `id`, or 0 when it is absent, or -1 for an empty list.
 int chooseVersion(const std::vector<Version>& versions, std::string_view id);
 std::string versionLabel(const Version& version);
