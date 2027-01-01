@@ -50,17 +50,19 @@ commit; a pure refactor preserves behavior and goes in its own commit.
   ready only after the
   [verification checks](../../AGENTS.md#verification-is-not-optional) pass and,
   for firmware changes, [firmware-handoff](../skills/firmware-handoff/SKILL.md)
-  steps 1-5 are done.
+  steps 1-2 are done. Ready means ready for the owner to try, not reviewed.
 - Fill in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md): what
   changed and why, checks run with results, checks that could not run and why,
   memory/flash impact, and the device test plan.
 - Watch CI on the PR and fix failures. A PR is ready only when CI is green.
-- Before merging any PR, run a code review at `xhigh` effort on its current
-  head, unless one was already run on that head (see
-  [Verification](../../AGENTS.md#verification-is-not-optional)). Fix real
-  findings and rerun affected checks first.
-- Do not merge unless the owner asks you to. The owner normally merges after
-  testing on hardware.
+- Wait for the owner to approve the PR before running a code review. Then,
+  before merging, run one on the current head, unless one was already run on
+  that head. Upstream sync PRs do not wait for approval. See
+  [Verification](../../AGENTS.md#verification-is-not-optional) for when to use
+  `high` or `xhigh` effort. Fix real findings and rerun affected checks first.
+- Do not merge unless the owner asks you to. "Ship it" asks for the review, any
+  fixes, and then the merge. The owner normally approves after testing on
+  hardware. Upstream sync PRs are the exception; see below.
 
 ### Syncing With Upstream
 
@@ -112,6 +114,32 @@ root.
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
   Squash-merge every other PR.
+- **Who merges:** an agent may merge a sync PR without asking when all of these
+  hold. Afterwards, report the merge and what to watch for when flashing.
+  - The owner's agents opened it from this repository, and it merges a commit
+    from upstream's `develop`.
+  - The head contains the current `develop`, and the `xhigh` review covers that
+    head and the changes behind each submodule, platform, or library pin that
+    moved.
+  - CI is green on the head with the `all-boards` label, with a passing build
+    job for every board in the head's `all-boards` list. The PR's firmware
+    comment leaves out boards that the sync adds.
+  - Nothing needs the owner's attention or decision. Leave the PR for them if it
+    involves any of these:
+    - a real choice about a fork feature;
+    - possible loss of data or an unsafe rollback;
+    - upstream changes from a sync that was reverted;
+    - on `x4c`, a change to partitions, the bootloader (including one from a
+      platform bump), or code that flashes firmware or recovers a device;
+    - a new workflow trigger, permission, or use of a secret, or a change to a
+      workflow job or `.github/scripts/` file that uses a secret or write
+      permission, other than adding release boards. Look for these before
+      pushing the branch, and if you find one, ask the owner before you push:
+      PR workflows run with the fork's secrets as soon as the PR opens;
+    - a finding you cannot fix, or a check you cannot pass without weakening it.
+- **Undoing a sync:** prefer a fix on `develop`. If you revert the merge commit,
+  git still counts its upstream commits as merged, so the next sync PR must
+  first revert that revert.
 
 When upstream adds a release board, add it to the `all-boards` list in
 `ci.yml` and to `allBuilds` in `pr-firmware-comment.js`.

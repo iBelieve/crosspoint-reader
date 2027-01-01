@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Bible cover template, 480x800. Open as cover.html#title=King%20James%20Version -->
+<style>
+@font-face{font-family:Garamond;src:url(fonts/EBGaramond.ttf);font-weight:400 800}
+@font-face{font-family:Garamond;font-style:italic;src:url(fonts/EBGaramond-Italic.ttf);font-weight:400 800}
+html,body{margin:0;width:480px;height:800px;overflow:hidden;background:#fff;color:#000;font-family:Garamond}
+div{position:absolute}
+.rule{left:50px;width:380px;background:#000}
+.t{left:45px;line-height:1;white-space:nowrap;font-size:176px;font-weight:600;letter-spacing:-3px}
+#version{left:50px;top:650px;width:380px;font-weight:500;line-height:1.2;text-wrap:balance}
+</style>
+<body>
+<div class="rule" style="top:60px;height:10px"></div>
+<div class="rule" style="top:77px;height:2px"></div>
+<div class="t" style="top:132px;left:50px;font-size:70px;font-style:italic;font-weight:500">The</div>
+<div class="t" style="top:200px">Holy</div>
+<div class="t" style="top:392px">Bible</div>
+<div class="rule" style="top:632px;height:2px"></div>
+<div id="version"></div>
+<script>
+const el = document.getElementById('version');
+el.textContent = new URLSearchParams(location.hash.slice(1)).get('title') || 'Berean Standard Bible';
+(async () => {
+  await Promise.all(['500 20px Garamond', '600 20px Garamond', 'italic 500 20px Garamond'].map(f => document.fonts.load(f)));
+  // Shrink only when the name needs more than two lines.
+  for (let s = 34; s >= 20; s--) {
+    el.style.fontSize = s + 'px';
+    if (el.offsetHeight <= s * 1.2 * 2 + 2 && el.scrollWidth <= 380) break;
+  }
+  await document.fonts.ready;
+})();
+</script>
