@@ -41,6 +41,8 @@ def para(style, body):
     return f'<para style="{style}">{body}</para>'
 
 
+DIVISION = '<h1><b>BOOK I</b><br/>\n<span class="range">Psalms 1–2</span></h1>\n'
+INDENT = "&#160;" * 5
 POETRY = '<p class="poetry">'
 PSALM_TITLE = '<p class="psalm-title">'
 LETTER = '<h4 class="letter">'
@@ -140,13 +142,12 @@ class BsbTest(unittest.TestCase):
         self.jhn = bb.parse_usx(JHN_USX, "JHN")[0].html()
 
     def test_poetry(self):
-        indent = "&#160;" * 3
         self.assertEqual(
             self.psa[0].html(),
-            '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n<h3 class="psalm">A Sample Heading</h3>\n'
+            f'{DIVISION}<h3 class="psalm">A Sample Heading</h3>\n'
             f"{PSALM_TITLE}{v(1)}<i>A song of testing.</i></p>\n"
-            f"{POETRY}First line of the song,<br/>\n{indent}second line &amp; more;<br/>\n"
-            f"{v(2)}Third line,<br/>\n{indent}{v(3)}indented verse.</p>\n"
+            f"{POETRY}First line of the song,<br/>\n{INDENT}second line &amp; more;<br/>\n"
+            f"{v(2)}Third line,<br/>\n{INDENT}{v(3)}indented verse.</p>\n"
             f"{POETRY}{v(4)}New stanza.</p>",
         )
 
@@ -160,7 +161,7 @@ class BsbTest(unittest.TestCase):
             f"<p>{v(1)}In the very start was text.</p>\n"
             f"<p>{v(2)}He said, “Go now.” {v(3)}And went</p>\n"
             "<p>onward.</p>\n"
-            f"<p>{v(4)}one item<br/>\n{'&#160;' * 3}sub item</p>\n"
+            f"<p>{v(4)}one item<br/>\n{INDENT}sub item</p>\n"
             f"<p>{v(5)}Total: two.</p>",
         )
 
@@ -169,9 +170,7 @@ class BsbTest(unittest.TestCase):
             para("p", verse(1) + "He sang:") + para("q1", "One line,") + para("qr", "Selah") + para("p", "Then left.")
         )
         html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
-        self.assertEqual(
-            html, f"<p>{v(1)}He sang:</p>\n{POETRY}One line,<br/>\n{'&#160;' * 3}Selah</p>\n<p>Then left.</p>"
-        )
+        self.assertEqual(html, f"<p>{v(1)}He sang:</p>\n{POETRY}One line,<br/>\n{INDENT}Selah</p>\n<p>Then left.</p>")
 
     def test_list_with_poetry_lines_unmarked(self):
         for first, second in (("li1", "qr"), ("q1", "li1")):
@@ -267,8 +266,10 @@ class EpubTest(unittest.TestCase):
             for link in nav.iterfind(".//x:a", XHTML):
                 body = read(epub, link.get("href")).split("<body>\n", 1)[1]
                 # The Psalter's book label comes before its first Psalm.
-                start = '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n' if link.text == "Psalm 1" else ""
-                self.assertTrue(body.startswith(f'{start}<h2 class="chapter">{link.text}</h2>\n'), body[:80])
+                start = DIVISION if link.text == "Psalm 1" else ""
+                # Its number and title belong together.
+                name = "chapter psalm" if '<h3 class="psalm">' in body else "chapter"
+                self.assertTrue(body.startswith(f'{start}<h2 class="{name}">{link.text}</h2>\n'), body[:80])
 
     def test_stylesheet(self):
         self.assertIn('href="style.css" media-type="text/css"', read(self.epub, "content.opf"))
@@ -282,6 +283,8 @@ class EpubTest(unittest.TestCase):
             if kind not in ("p", "list", "poetry"):
                 self.assertIn(f"\n{tag}.{name} {{" if name else f"\n{tag} {{", f"\n{css}")
         self.assertIn("\nh2 {", css)
+        self.assertIn("\nh2.psalm {", css)
+        self.assertIn("\nspan.range {", css)
 
     def test_deterministic(self):
         self.assertEqual(self.epub, bsb_fixture())

@@ -43,7 +43,7 @@ CHAPTER_COUNT = 1189
 
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 ZIP_LEVEL = 9
-INDENT = "&#160;" * 3
+INDENT = "&#160;" * 5
 
 GROUPS = [
     ("Law", "GEN Genesis|EXO Exodus|LEV Leviticus|NUM Numbers|DEU Deuteronomy"),
@@ -111,13 +111,14 @@ VERSIONS = {
 # Sizes and styles follow the BSB's own PDF. The Bible reader always applies this
 # stylesheet, so heading tags can say what a heading is instead of how big it is.
 STYLESHEET = """\
-h1 { font-size: 1.5em; text-align: center; margin: 0; }
-p.range { font-size: 1.2em; font-style: italic; text-align: center; margin: 0; }
-h2 { font-size: 1.2em; text-align: center; margin: 0.25em 0 0 0; }
-h3 { font-size: 1em; text-align: left; margin: 0.5em 0 0 0; }
-h3.psalm { font-style: italic; text-align: center; }
-h4 { font-size: 1em; font-style: italic; font-weight: normal; text-align: left; margin: 0.25em 0 0 0; }
-h4.letter { font-style: normal; font-weight: bold; text-align: center; margin: 0.5em 0 0 0; }
+h1 { font-size: 1.5em; font-weight: normal; text-align: center; margin: 0 0 0.8em 0; }
+span.range { font-size: 0.8em; font-style: italic; }
+h2 { font-size: 1.2em; text-align: center; margin: 0.25em 0 0.6em 0; }
+h2.psalm { margin: 0.25em 0 0 0; }
+h3 { font-size: 1em; text-align: left; margin: 0.5em 0 0.6em 0; }
+h3.psalm { font-style: italic; text-align: center; margin: 0 0 0.6em 0; }
+h4 { font-size: 1em; font-style: italic; font-weight: normal; text-align: left; margin: 0.25em 0 0.6em 0; }
+h4.letter { font-style: normal; font-weight: bold; text-align: center; margin: 0.5em 0 0.6em 0; }
 p.psalm-title { font-style: italic; text-align: center; margin: 0; }
 p.note { font-style: italic; text-align: center; margin: 0; }
 p.center { text-align: center; margin: 0; }
@@ -137,8 +138,7 @@ class ConvertError(Exception):
 
 # kind -> (tag, class). The chapter heading, written by Chapter.html, is the h2.
 BLOCK_TAGS = {
-    "division": ("h1", None),  # BOOK I of the Psalter
-    "range": ("p", "range"),  # the Psalms in that book
+    "division": ("h1", None),  # BOOK I of the Psalter, then the Psalms in it
     "section": ("h3", None),
     "psalm-section": ("h3", "psalm"),
     "subsection": ("h4", None),
@@ -151,7 +151,7 @@ BLOCK_TAGS = {
     "poetry": ("p", "poetry"),
     "psalm-title": ("p", "psalm-title"),
 }
-ITALIC_KINDS = {"range", "note", "psalm-title"}
+ITALIC_KINDS = {"note", "psalm-title"}
 
 
 def plain(run):
@@ -232,6 +232,11 @@ class Chapter:
             self.blocks[-1] = ("list", self.blocks[-1][1])
         self.blocks[-1][1].append((indented, list(run)))
 
+    def add_range(self, run):
+        """Add the Psalms of a division as the second line of its heading."""
+        if normalize(run):
+            self.blocks[-1][1].append((False, list(run)))
+
     def end_lines(self):
         self.open_lines = False
 
@@ -242,16 +247,21 @@ class Chapter:
         return [item for run in self.runs() for item in run if isinstance(item, int)]
 
     def html(self, heading=None):
-        chapter = f'<h2 class="chapter">{escape(heading)}</h2>' if heading else None
+        # A Psalm's number and title read as one heading, with no space between them.
+        titled = next((kind for kind, _ in self.blocks if kind != "division"), None) == "psalm-section"
+        name = "chapter psalm" if titled else "chapter"
+        chapter = f'<h2 class="{name}">{escape(heading)}</h2>' if heading else None
         out = []
         for kind, lines in self.blocks:
             tag, name = BLOCK_TAGS[kind]
-            if chapter and kind not in ("division", "range"):
+            if chapter and kind != "division":
                 out.append(chapter)
                 chapter = None
-            body = "<br/>\n".join(
-                (INDENT if indented else "") + render_run(run, kind in ITALIC_KINDS) for indented, run in lines
-            )
+            rendered = [(INDENT if indented else "") + render_run(run, kind in ITALIC_KINDS) for indented, run in lines]
+            if kind == "division":
+                # One heading, so that no paragraph spacing comes between its lines.
+                rendered = [f"<b>{rendered[0]}</b>", *(f'<span class="range">{line}</span>' for line in rendered[1:])]
+            body = "<br/>\n".join(rendered)
             start = f'{tag} class="{name}"' if name else tag
             out.append(f"<{start}>{body}</{tag}>")
         return "\n".join(out)
@@ -365,7 +375,7 @@ def parse_usx(data, code):
             # The BSB also styles Zechariah 12:1 as "d", but prints it as an ordinary verse.
             chapter.add("psalm-title" if code == "PSA" else "p", run)
         elif style == "d" and chapter.blocks and chapter.blocks[-1][0] == "division":
-            chapter.add("range", run)
+            chapter.add_range(run)
         elif style == "s1" and code == "PSA":
             chapter.add("psalm-section", run)
         else:
