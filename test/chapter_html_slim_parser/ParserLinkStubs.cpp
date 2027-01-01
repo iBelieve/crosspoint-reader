@@ -12,7 +12,12 @@ const char* lookupHtmlEntity(const char*, size_t) { return nullptr; }
 
 #include <BidiUtils.h>
 
-std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string&, bool) { return {}; }
+// Tests that need hyphenation set this; every word then breaks after its second letter.
+bool breakEveryWordForTest = false;
+std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& word, bool) {
+  if (!breakEveryWordForTest || word.size() < 4) return {};
+  return {{2, true}};
+}
 
 ImageBlock::ImageBlock(const std::string& imagePath, const std::string& srcPath, int16_t width, int16_t height)
     : imagePath(imagePath), srcPath(srcPath), width(width), height(height) {}

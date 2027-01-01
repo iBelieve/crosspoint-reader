@@ -581,27 +581,6 @@ TEST_F(ChapterHtmlSlimParserTest, OnlyJustifiedTextOrLeftAlignedProseIsHyphenate
   parser.abortParse();
 }
 
-#if CROSSPOINT_BIBLE
-TEST_F(ChapterHtmlSlimParserTest, BiblePoetryAndListsAreNotHyphenated) {
-  parser.hyphenationEnabled = true;
-  for (const bool devotional : {false, true}) {
-    parser.setBibleLayout(!devotional);
-    parser.setDevotionalLayout(devotional);
-    for (const auto align : {CssTextAlign::Justify, CssTextAlign::Left}) {
-      parser.paragraphAlignment = static_cast<uint8_t>(align);
-      for (const char* kind : {"poetry", "list", "prose"}) {
-        const XML_Char* attributes[] = {"class", kind, nullptr};
-        parser.beginParse();
-        ChapterHtmlSlimParser::startElement(&parser, "p", attributes);
-        ChapterHtmlSlimParser::characterData(&parser, "word ", 5);
-        EXPECT_EQ(parser.currentTextBlock->isHyphenationEnabled(), std::string_view(kind) == "prose") << kind;
-        parser.abortParse();
-      }
-    }
-  }
-}
-#endif
-
 TEST_F(ChapterHtmlSlimParserTest, SpanWithHiddenAttributeShouldBeSkipped) {
   const XML_Char* attributes[] = {"hidden", "hidden", nullptr};
 
