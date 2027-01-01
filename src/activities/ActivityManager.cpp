@@ -15,11 +15,9 @@
 #include "Activity.h"
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
-#include "OpdsServerStore.h"
 #include "SdCardFontSystem.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
-#include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
@@ -395,13 +393,12 @@ bool ActivityManager::goToLibrary() {
 }
 
 void ActivityManager::goToBrowser() {
-  const auto& servers = OPDS_STORE.getServers();
-  // Skip the server picker when there's only one server configured
-  if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
-  } else {
-    replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+  auto browser = OpdsServerListActivity::createBrowser(renderer, mappedInput);
+  if (!browser) {
+    LOG_ERR("ACT", "OOM: OPDS browser");
+    return;
   }
+  replaceActivity(std::move(browser));
 }
 
 void ActivityManager::goToPlugins() {
@@ -500,11 +497,8 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
     } else if (activityName == "Flashcards") {
       initialMenuItem = HomeMenuItem::FLASHCARDS;
 #endif
-    } else if (activityName == "OpdsBookBrowser") {
-      initialMenuItem = HomeMenuItem::OPDS_BROWSER;
-    } else if (activityName == "CrossPointWebServer") {
-      initialMenuItem = HomeMenuItem::FILE_TRANSFER;
-    } else if (activityName == "Settings" || activityName == "SettingsList") {
+    } else if (activityName == "Settings" || activityName == "SettingsList" || activityName == "OpdsBookBrowser" ||
+               activityName == "CrossPointWebServer") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
 #if CROSSPOINT_BIBLE
     } else {

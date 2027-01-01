@@ -509,8 +509,12 @@ void OpdsBookBrowserActivity::navigateToEntry(const OpdsEntry& entry) {
 }
 
 void OpdsBookBrowserActivity::navigateBack() {
-  if (navigationHistory.empty() || mappedInput.getHeldTime() >= GO_HOME_MS) {
+  if (mappedInput.getHeldTime() >= GO_HOME_MS) {
     onGoHome();
+    return;
+  }
+  if (navigationHistory.empty()) {
+    finish();  // back to Settings or the server picker, or Home when nothing is below
     return;
   }
   currentPath = navigationHistory.back();

@@ -20,7 +20,7 @@ class CoverGridHomeUi final : public UiAppHost {
   static_assert(MAX_BOOKS <= HomeCoverCache::MAX_COVERS);
 
   explicit CoverGridHomeUi(GfxRenderer& renderer);
-  void begin(const std::vector<RecentBook>& books, bool showOpds, bool hasContinueReading);
+  void begin(const std::vector<RecentBook>& books, bool hasContinueReading);
   void refreshCoverPaths();
   void setSelection(int selection) { selected = selection; }
 #if CROSSPOINT_BIBLE
@@ -56,7 +56,6 @@ class CoverGridHomeUi final : public UiAppHost {
   int selected = 0;
   int pending = -1;
   int progress = -1;
-  bool showOpds = false;
   bool hasContinueReading = false;
   char progressText[12]{};
   // Component styles and interaction tables stay off the render task's stack.
@@ -65,11 +64,11 @@ class CoverGridHomeUi final : public UiAppHost {
   freeink::ui::Rect gridBounds{};
   freeink::ui::TabBarProps tabs;
 #if CROSSPOINT_BIBLE
-  std::array<freeink::ui::TabItem, 7> tabItems;
-  std::array<const uint8_t*, 7> tabIcons;
-  bool showDevotional = false;
-#else
   std::array<freeink::ui::TabItem, 5> tabItems;
   std::array<const uint8_t*, 5> tabIcons;
+  bool showDevotional = false;
+#else
+  std::array<freeink::ui::TabItem, 3> tabItems;
+  std::array<const uint8_t*, 3> tabIcons;
 #endif
 };

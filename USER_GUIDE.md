@@ -112,7 +112,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, the **[Library](#34-library-screen)**, **[File Transfer](#35-file-transfer-screen)**, or **[Settings](#36-settings)**. **OPDS Browser** is also listed once you have added an OPDS server. **[Browse Files](#33-browse-files-screen)** and **Plugins** are at the end of **Settings**.
+The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, the **[Library](#34-library-screen)**, or **[Settings](#36-settings)**. **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have added an OPDS server), **[Browse Files](#33-browse-files-screen)**, and **Plugins** are at the end of **Settings**.
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
@@ -154,7 +154,7 @@ The index is created automatically the first time the Library is opened, and it 
 
 ### 3.5 File Transfer Screen
 
-The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. With no OPDS server configured, the screen also lists **OPDS Browser**, which opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). Once a server is configured, OPDS Browser is on the Home screen instead.
+Open it from **Settings → File Transfer**. The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. With no OPDS server configured, the screen also lists **OPDS Browser**, which opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). Once a server is configured, OPDS Browser is in **Settings** instead.
 
 See the [web server docs](./docs/webserver.md) for more information on how to connect to the web server and upload files.
 
@@ -198,7 +198,7 @@ If you don't already have the plugin installed:
 
 To upload a book using the CrossPoint plugin in Calibre:
 
-1. On the device: File Transfer -> Calibre Wireless, then join a network.
+1. On the device: Settings -> File Transfer -> Calibre Wireless, then join a network.
 2. Select one or more books.
 3. Right-click on that selection.
 4. Select "Send to Device" > "Send to main memory"
@@ -213,7 +213,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. **Browse Files** follows them, and **Plugins** while plugins are enabled. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. **File Transfer**, **OPDS Browser** (once a server is saved), and **Browse Files** follow them, and **Plugins** while plugins are enabled. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -411,7 +411,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 #### 3.6.5 OPDS Servers (Multiple Libraries)
 
-CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen, which appears once a server is saved.
+CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **Settings → OPDS Browser**, which appears once a server is saved.
 
 1. Open **Settings -> Connectivity -> OPDS Servers**.
 
@@ -444,7 +444,7 @@ For web-based Wi-Fi network management, see [Web Settings (Wi-Fi + OPDS)](#366-w
 
 While in **File Transfer** mode, the web settings page includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
 
-1. On device: open **File Transfer** and connect through **Join a Network** or **Create Hotspot**.
+1. On device: open **Settings → File Transfer** and connect through **Join a Network** or **Create Hotspot**.
 2. In a browser, open `http://<device-ip>/settings` or `http://crosspoint.local`.
 3. In **Wi-Fi Networks**, add, edit, or delete saved network entries (SSID + optional password).
 4. In **OPDS Servers**, add, edit, or delete OPDS catalogs.

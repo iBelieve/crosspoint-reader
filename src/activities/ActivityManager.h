@@ -19,7 +19,7 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, BIBLE, DEVOTIONAL };
+enum class HomeMenuItem { NONE, LIBRARY, FLASHCARDS, SETTINGS_MENU, BIBLE, DEVOTIONAL };
 
 /**
  * ActivityManager

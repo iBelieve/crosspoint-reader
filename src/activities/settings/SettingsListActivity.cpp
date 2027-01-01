@@ -8,8 +8,11 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "OpdsServerListActivity.h"
+#include "OpdsServerStore.h"
 #include "SettingsActivity.h"
 #include "activities/home/FileBrowserActivity.h"
+#include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -49,19 +52,23 @@ void SettingsListActivity::loop() {
 }
 
 // Rebuilds the rows; call when entering and after a child screen returns (the
-// UI language or the Plugins setting may have changed).
+// UI language, the OPDS servers or the Plugins setting may have changed).
 void SettingsListActivity::rebuildRows() {
-  const auto setRow = [this](const size_t row, const StrId label, const freeink::Icon& icon) {
-    auto& item = rowItems_[row];
+  rowCount_ = 0;
+  const auto addRow = [this](const int16_t value, const StrId label, const freeink::Icon& icon) {
+    auto& item = rowItems_[rowCount_++];
     item.label = I18N.get(label);
     item.icon = fui::bitmapFromIcon(icon);
-    item.actionValue = static_cast<int16_t>(row);
+    item.actionValue = value;
   };
-  for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) setRow(i, SETTINGS_SECTION_TITLES[i], *SECTION_ICONS[i]);
-  setRow(FILES_ROW, StrId::STR_BROWSE_FILES, icon_folder_32);
+  for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) {
+    addRow(static_cast<int16_t>(i), SETTINGS_SECTION_TITLES[i], *SECTION_ICONS[i]);
+  }
+  addRow(FILE_TRANSFER, StrId::STR_FILE_TRANSFER, icon_upload_32);
+  if (OPDS_STORE.hasServers()) addRow(OPDS_BROWSER, StrId::STR_OPDS_BROWSER, icon_book_32);
+  addRow(BROWSE_FILES, StrId::STR_BROWSE_FILES, icon_folder_32);
   // Listed while enabled even with none installed: Plugin Hub installs from there.
-  setRow(PLUGINS_ROW, StrId::STR_PLUGINS, icon_blocks_32);
-  rowCount_ = SETTINGS.pluginsEnabled ? PLUGINS_ROW + 1 : PLUGINS_ROW;
+  if (SETTINGS.pluginsEnabled) addRow(PLUGINS, StrId::STR_PLUGINS, icon_blocks_32);
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
@@ -86,22 +93,29 @@ void SettingsListActivity::activateIndex(const int index) {
   // unrelated element on return.
   app.clearTapFlash();
   nav.selected = index;
-  switch (static_cast<size_t>(index)) {
-    case FILES_ROW:
+  const int16_t value = rowItems_[index].actionValue;
+  switch (value) {
+    case FILE_TRANSFER:
+      openTool(makeUniqueNoThrow<CrossPointWebServerActivity>(renderer, mappedInput));
+      break;
+    case OPDS_BROWSER:
+      openTool(OpdsServerListActivity::createBrowser(renderer, mappedInput));
+      break;
+    case BROWSE_FILES:
       openTool(makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput));
       break;
-    case PLUGINS_ROW:
+    case PLUGINS:
       openTool(makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput));
       break;
     default:
-      openSection(static_cast<SettingsSection>(index));
+      openSection(static_cast<SettingsSection>(value));
       break;
   }
 }
 
 void SettingsListActivity::openTool(std::unique_ptr<Activity> activity) {
   if (!activity) {
-    LOG_ERR("SETTINGS", "OOM: Browse Files or Plugins");
+    LOG_ERR("SETTINGS", "OOM: tool screen");
     return;
   }
   startActivityForResult(std::move(activity), [this](const ActivityResult&) { onChildClosed(); });

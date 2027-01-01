@@ -58,7 +58,7 @@ def case_home(program, out):
         # Home selects the devotional again, and it opens on the page left.
         script.key("ENTER").idle(1500)
         screens = card.run(go_home(script))
-        last_home = max(i for i, s in enumerate(screens) if "File Transfer" in s)
+        last_home = max(i for i, s in enumerate(screens) if "Flashcards" in s)
         check("2/" in screens[last_home - 1], f"the page was not kept: {screens[last_home - 1]}")
         check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the devotional entered recent books")
         check(card.load("state.json")["openEpubPath"] == PATH, "state.json does not name the devotional")
@@ -93,7 +93,7 @@ def case_wake(program, out):
 def case_missing(program, out):
     card = Card(program, out, "devotional-missing", bibles=())
     try:
-        screens = card.run(Script().screen("File | Transfer").idle(300))
+        screens = card.run(Script().screen("Library.*Settings").idle(300))
         check(not any("Devotion" in s for s in screens), "Home lists a devotional that is not there")
         make_sample_epub(card.sd / "devotional.epub")
         card.run(go_home(open_from_home("No dated entries found")))
