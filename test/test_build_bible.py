@@ -272,6 +272,11 @@ class EhvTest(unittest.TestCase):
         body += para("p", f"{verse(1)}One{NOTE}, two.{cross}")
         self.assertEqual(self.html(body), f"<h3>Title</h3>\n<p>{v(1)}One, two.</p>")
 
+    def test_characters_the_fonts_lack(self):
+        self.assertEqual(self.html(para("p", "˻One.˼ ⸤Two.⸥")), "<p>[One.] [Two.]</p>")
+        with self.assertRaisesRegex(bb.ConvertError, "U\\+2E22"):
+            self.html(para("p", "⸢One"))
+
     def test_book_title_and_introduction_left_out(self):
         front = para("mt2", "The Gospel According to") + para("mt1", "Mark")
         front += para("ip", 'Called <char style="bk">Mark</char>.') + '<para style="ie"/>'

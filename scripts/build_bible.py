@@ -142,6 +142,10 @@ span.roman { font-style: normal; }
 span.sc { font-variant: small-caps; }
 """
 
+# The reader's fonts have no half brackets, which mark text missing from some manuscripts.
+HALF_BRACKETS = str.maketrans("˻˼⸤⸥", "[][]")
+# Characters outside Latin letters and common punctuation, which a font may lack.
+UNDRAWABLE = re.compile("[^ -~\u00a0-\u017f\u2010-\u2026]")
 HEBREW = re.compile("[\u0590-\u05ff]")
 
 
@@ -239,6 +243,9 @@ def render_run(run, all_italic=False):
             parts.append(f'<span class="v"><sup>{item}</sup>&#160;</span>')
             continue
         text, style = item
+        text = text.translate(HALF_BRACKETS)
+        if missing := UNDRAWABLE.search(text):
+            raise ConvertError(f"the reader's fonts may lack U+{ord(missing[0]):04X} in {text!r}")
         text = escape(text)
         for key in style if text.strip() else "":
             tag = STYLE_TAGS[key]
