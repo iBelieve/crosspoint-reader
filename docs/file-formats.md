@@ -96,6 +96,11 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 86
+
+Binary layout unchanged from Version 77. Invalidates cached Bible layouts because the gap after
+a verse number, the indent of wrapped poetry and the space below headings changed.
+
 ### Version 85
 
 Binary layout unchanged from Version 77. Invalidates cached Bible layouts so a Bible's

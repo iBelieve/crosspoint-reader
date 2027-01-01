@@ -890,7 +890,9 @@ void ParsedText::layoutAndExtractLines(const GfxRenderer& renderer, const int fo
   const bool styleFirstLine = firstLineSmallCaps && !paragraphStartEmitted;
   if (styleFirstLine) markFirstLineCandidates(renderer, fontId, pageWidth);
   auto wordWidths = calculateWordWidths(renderer, fontId);
+#if CROSSPOINT_BIBLE
   if (wrapIndent && !paragraphStartEmitted) continuationIndent = measureWrapIndent(renderer, fontId, wordWidths);
+#endif
 
   std::vector<size_t> lineBreakIndices;
   if (styleFirstLine) {
@@ -1184,8 +1186,6 @@ std::vector<size_t> ParsedText::computeLineBreaks(const GfxRenderer& renderer, c
     return {};
   }
 
-  [[maybe_unused]] const int firstLineIndent = resolveLineIndent(true, renderer, fontId, wordWidths);
-
   // Ensure any word that would overflow even as the first entry on a line is split using fallback hyphenation.
   for (size_t i = 0; i < wordWidths.size(); ++i) {
     // First word needs to fit in reduced width if there's an indent
@@ -1314,8 +1314,6 @@ std::vector<size_t> ParsedText::computeHyphenatedLineBreaks(const GfxRenderer& r
                                                             std::vector<bool>& continuesVec,
                                                             std::vector<bool>& noSpaceBeforeVec,
                                                             const size_t maxLines) {
-  [[maybe_unused]] const int firstLineIndent = resolveLineIndent(true, renderer, fontId, wordWidths);
-
   std::vector<size_t> lineBreakIndices;
   size_t currentIndex = 0;
   bool isFirstLine = true;  // resolveLineIndent() knows when the indent is already used up

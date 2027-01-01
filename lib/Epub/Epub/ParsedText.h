@@ -106,9 +106,16 @@ class ParsedText {
   bool droppedWords = false;
   int linesAfterCurrent = -1;
   bool firstLineConsumed = false;
+#if CROSSPOINT_BIBLE
   bool wrapIndent = false;
   bool tightNumberGap = false;
   int continuationIndent = 0;  // kept once the first line is consumed
+#else
+  // Constants, so that the compiler drops the code that reads them.
+  static constexpr bool wrapIndent = false;
+  static constexpr bool tightNumberGap = false;
+  static constexpr int continuationIndent = 0;
+#endif
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
   // new clipping paragraph.
   bool paragraphStartEmitted = false;
@@ -180,10 +187,12 @@ class ParsedText {
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
   void suppressFirstLineIndent() { firstLineConsumed = true; }
   void setParagraphIndentSpaces(const uint8_t spaces) { paragraphIndentSpaces = spaces; }
+#if CROSSPOINT_BIBLE
   // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.
   void setWrapIndent(const bool on) { wrapIndent = on; }
   // A no-break space after a superscript number is half as wide and never stretched.
   void setTightNumberGap(const bool on) { tightNumberGap = on; }
+#endif
   // CSS ::first-line font-variant: small-caps for this paragraph.
   void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }
   void resetFirstLineIndent() { firstLineConsumed = paragraphStartEmitted = false; }
