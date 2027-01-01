@@ -12,8 +12,7 @@
 - When adapting another person's work, credit the original human author with
   `Co-Authored-By`.
 - Open the PR as a draft while work is in progress, and fill in the
-  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md). Reviews and merging
-  follow [AGENTS.md](../../AGENTS.md#reviews-and-merging).
+  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md).
 
 ### Syncing With Upstream
 
@@ -60,30 +59,24 @@ root.
 - **Merge method:** merge a sync PR with a merge commit, never a squash, so
   git records the upstream parent. Without it, the same conflicts return at the
   next sync and `bin/clang-tidy-check` treats upstream's new code as the fork's.
-  Squash-merge every other PR.
-- **Who merges:** an agent may merge a sync PR without asking when all of these
-  hold. Afterwards, report the merge and what to watch for when flashing.
-  - The owner's agents opened it from this repository, and it merges a commit
-    from upstream's `develop`.
-  - The head contains the current `develop`. The `xhigh` review, plus the check
-    of any fixes, covers the sync and the changes behind each submodule,
-    platform, or library pin that moved.
-  - CI is green on the head with the `all-boards` label, with a passing build
-    job for every board in the head's `all-boards` list. The PR's firmware
-    comment leaves out boards that the sync adds.
-  - Nothing needs the owner's attention or decision. Leave the PR for them if it
-    involves any of these:
-    - a real choice about a fork feature;
-    - possible loss of data or an unsafe rollback;
-    - upstream changes from a sync that was reverted;
-    - on `x4c`, a change to partitions, the bootloader (including one from a
-      platform bump), or code that flashes firmware or recovers a device;
-    - a new workflow trigger, permission, or use of a secret, or a change to a
-      workflow job or `.github/scripts/` file that uses a secret or write
-      permission, other than adding release boards. Look for these before
-      pushing the branch, and if you find one, ask the owner before you push:
-      PR workflows run with the fork's secrets as soon as the PR opens;
-    - a finding you cannot fix, or a check you cannot pass without weakening it.
+- **Before merging a sync:** the head contains the current `develop`, and CI is
+  green with the `all-boards` label, with a passing build job for every board in
+  the head's `all-boards` list. The PR's firmware comment leaves out boards that
+  the sync adds. The review also covers the changes behind each submodule,
+  platform, or library pin that moved. Afterwards, tell the owner what to watch
+  for when flashing.
+- **What needs the owner's decision in a sync:**
+  - a real choice about a fork feature;
+  - possible loss of data or an unsafe rollback;
+  - upstream changes from a sync that was reverted;
+  - on `x4c`, a change to partitions, the bootloader (including one from a
+    platform bump), or code that flashes firmware or recovers a device;
+  - a new workflow trigger, permission, or use of a secret, or a change to a
+    workflow job or `.github/scripts/` file that uses a secret or write
+    permission, other than adding release boards. Look for these before
+    pushing the branch, and if you find one, ask the owner before you push:
+    PR workflows run with the fork's secrets as soon as the PR opens;
+  - a finding you cannot fix, or a check you cannot pass without weakening it.
 - **Undoing a sync:** prefer a fix on `develop`. If you revert the merge commit,
   git still counts its upstream commits as merged, so the next sync PR must
   first revert that revert.

@@ -29,12 +29,12 @@ setting, or dependency. Upstream's policies on PRs, scope, and agent autonomy do
 not apply.
 
 Agents may work end to end: create a branch, implement, run the checks, commit,
-push the branch, and open a PR against `develop`.
+push the branch, and open a PR against `develop`. Only the owner approves
+merges, and every PR gets one code review first.
 
 The owner keeps these decisions:
 
-- Merging to `develop`, and any push to `develop` or `master`, except
-  [upstream sync PRs](.agents/rules/git-workflow.md#syncing-with-upstream).
+- Any direct push to `develop` or `master`.
 - Opening PRs or issues anywhere except `iBelieve/crosspoint-reader`,
   including upstream.
 - Force-pushing or rewriting history on a branch you did not create.
@@ -87,27 +87,8 @@ change that cannot affect firmware needs only the checks it can affect.
   test is wrong, fix it and say why in the commit message.
 - If a check cannot run in your environment, say which and why, and read its CI
   result instead. An unrun check is not a pass.
+- Mark a PR ready only when CI is green on its head.
 
-## Reviews and merging
-
-1. Mark the PR ready when CI is green on its head. Ready means ready for the
-   owner to try, not reviewed.
-2. Do not run code reviews, including review subagents, until the owner
-   approves the PR (for example, "ship it"). Upstream sync PRs need no approval;
-   review them when they are otherwise ready to merge.
-3. Then run one full code review of the head (in Claude Code, the built-in
-   `code-review` skill). Use `high` effort by default, and `xhigh` for anything
-   that saves or syncs data, touches flashing or recovery, or merges upstream.
-   Reviewers only inspect: no edits, builds, or pushes. For firmware, have them
-   also check overall design, peak heap and largest block, stack use, task and
-   file cleanup, all four orientations, and cache versions.
-4. Fix the real bugs, then run one check of just the fixes. Make a small, safe
-   fix for anything minor it finds, or note it on the PR, without another
-   review. Go further only for a serious bug: one that could lose data, crash
-   the reader, or block an update. Never merge with a known serious bug.
-5. If the head changes again for another reason, check only the new changes. A
-   clean update from `develop` needs only green CI.
-6. Ask the owner again before merging if a fix changes what they approved or
-   needs a new device test.
-7. Merge when CI is green and the owner has asked for it; "ship it" does.
-   Squash-merge, except upstream syncs, which need a merge commit.
+The checks cannot catch everything. Read a firmware diff again for overall
+design, peak heap and largest block, stack use, task and file cleanup, all four
+orientations, and cache versions.
