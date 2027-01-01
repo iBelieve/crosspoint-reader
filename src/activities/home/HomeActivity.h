@@ -43,11 +43,7 @@ class HomeActivity final : public Activity {
   // Convert HomeMenuItem to menu index (used in onEnter)
   int menuItemToIndex(HomeMenuItem item) const {
     int i = 0;
-    if (item == HomeMenuItem::LIBRARY) return i;
-    ++i;
 #if CROSSPOINT_BIBLE
-    if (item == HomeMenuItem::BIBLE) return i;
-    ++i;
     if (hasPlan && item == HomeMenuItem::READING_PLAN) return i;
     if (hasPlan) ++i;
     if (hasDevotional && item == HomeMenuItem::DEVOTIONAL) return i;
@@ -57,6 +53,12 @@ class HomeActivity final : public Activity {
     if (item == HomeMenuItem::FLASHCARDS) return i;
     ++i;
 #endif
+#if CROSSPOINT_BIBLE
+    if (item == HomeMenuItem::BIBLE) return i;
+    ++i;
+#endif
+    if (item == HomeMenuItem::LIBRARY) return i;
+    ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
     return 0;
   }
@@ -64,15 +66,17 @@ class HomeActivity final : public Activity {
   // Convert menu index to HomeMenuItem (used in loop)
   HomeMenuItem indexToMenuItem(int idx) const {
     int i = 0;
-    if (idx == i++) return HomeMenuItem::LIBRARY;
 #if CROSSPOINT_BIBLE
-    if (idx == i++) return HomeMenuItem::BIBLE;
     if (hasPlan && idx == i++) return HomeMenuItem::READING_PLAN;
     if (hasDevotional && idx == i++) return HomeMenuItem::DEVOTIONAL;
 #endif
 #if CROSSPOINT_FLASHCARDS
     if (idx == i++) return HomeMenuItem::FLASHCARDS;
 #endif
+#if CROSSPOINT_BIBLE
+    if (idx == i++) return HomeMenuItem::BIBLE;
+#endif
+    if (idx == i++) return HomeMenuItem::LIBRARY;
     if (idx == i) return HomeMenuItem::SETTINGS_MENU;
     return HomeMenuItem::NONE;
   }

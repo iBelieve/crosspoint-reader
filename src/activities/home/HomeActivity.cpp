@@ -605,21 +605,24 @@ void HomeActivity::render(RenderLock&&) {
   std::vector<const char*> menuItems = {tr(STR_LIBRARY), tr(STR_SETTINGS_TITLE)};
   std::vector<UIIcon> menuIcons = {Library, Settings};
 
+  // Each row goes above the ones before it.
+#if CROSSPOINT_BIBLE
+  menuItems.insert(menuItems.begin(), tr(STR_BIBLE));
+  menuIcons.insert(menuIcons.begin(), Bible);
+#endif
 #if CROSSPOINT_FLASHCARDS
-  menuItems.insert(menuItems.begin() + 1, tr(STR_FLASHCARDS));
-  menuIcons.insert(menuIcons.begin() + 1, Flashcards);
+  menuItems.insert(menuItems.begin(), tr(STR_FLASHCARDS));
+  menuIcons.insert(menuIcons.begin(), Flashcards);
 #endif
 #if CROSSPOINT_BIBLE
   if (hasDevotional) {
-    menuItems.insert(menuItems.begin() + 1, tr(STR_DEVOTIONAL));
-    menuIcons.insert(menuIcons.begin() + 1, Devotional);
+    menuItems.insert(menuItems.begin(), tr(STR_DEVOTIONAL));
+    menuIcons.insert(menuIcons.begin(), Devotional);
   }
   if (hasPlan) {
-    menuItems.insert(menuItems.begin() + 1, tr(STR_DAILY_READING));
-    menuIcons.insert(menuIcons.begin() + 1, planUpToDate ? ReadingComplete : ReadingPending);
+    menuItems.insert(menuItems.begin(), tr(STR_DAILY_READING));
+    menuIcons.insert(menuIcons.begin(), planUpToDate ? ReadingComplete : ReadingPending);
   }
-  menuItems.insert(menuItems.begin() + 1, tr(STR_BIBLE));
-  menuIcons.insert(menuIcons.begin() + 1, Bible);
 #endif
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {

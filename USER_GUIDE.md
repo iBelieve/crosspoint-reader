@@ -115,6 +115,8 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, the **[Library](#34-library-screen)**, or **[Settings](#36-settings)**. **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have added an OPDS server), **[Browse Files](#33-browse-files-screen)**, and **Plugins** are at the end of **Settings**.
 
+The entries run from the daily ones to the places you browse: Daily Reading, Daily Devotion, Flashcards, Bible, Library, Settings. Daily Reading and Daily Devotion appear once their files are on the SD card. Flashcards and Bible are on the X4 Classic only.
+
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
 ### 3.2 Reading Mode

@@ -52,9 +52,9 @@ def new_card(program, out, name, done=(), plan=PLAN):
 
 
 def open_plan(target):
-    # Home starts on the recent book; Library, Bible and then Daily Reading follow.
-    script = Script().screen("Daily Reading.*Settings")
-    return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
+    # Home starts on the recent book; Daily Reading follows.
+    script = Script().screen("Daily Reading.*Flashcards.*Bible.*Library.*Settings")
+    return script.key("DOWN").key("ENTER").screen(target)
 
 
 def shows(screen, text):
@@ -122,7 +122,7 @@ def case_wake(program, out):
         # Awake in the same passage, which still ends the reading.
         script = Script().screen(mark("A", "JHN", 2, 30)).key("RIGHT").screen("Reading complete")
         script.key("LEFT").screen(mark("A", "JHN", 2, 30))
-        script = go_home(script).key("UP").key("ENTER").screen(mark("A", "GEN", 1))
+        script = go_home(script).key("DOWN").key("DOWN").key("ENTER").screen(mark("A", "GEN", 1))
         card.run(script.idle(500).key("SLEEP").idle(1500))
         # The Bible was opened for itself, so the page after Genesis 1 is Genesis 2.
         card.run(go_home(Script().screen(mark("A", "GEN", 1)).key("RIGHT").screen(mark("A", "GEN", 2))))
