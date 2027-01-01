@@ -154,6 +154,7 @@ add_subdirectory(bmp_stream_writer)
 
 add_subdirectory(flashcards)
 add_subdirectory(bible)
+add_subdirectory(devotional)
 add_subdirectory(clipping_store)
 add_subdirectory(reader_session)
 add_subdirectory(plugin_catalog_paging)

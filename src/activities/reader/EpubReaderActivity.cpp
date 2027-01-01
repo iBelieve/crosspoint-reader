@@ -71,6 +71,7 @@
 #include "util/ScreenshotUtil.h"
 #if CROSSPOINT_BIBLE
 #include <BibleIndex.h>
+#include <DevotionalCalendar.h>
 #endif
 
 namespace {
@@ -264,7 +265,8 @@ EpubReaderActivity::~EpubReaderActivity() {
 #endif
 #if CROSSPOINT_BIBLE
   saveBible();
-  if (bible::isBiblePath(bookPath)) pendingReadFolderMove = false;
+  saveDevotional();
+  if (bible::isBiblePath(bookPath) || devotional::isDevotionalPath(bookPath)) pendingReadFolderMove = false;
 #endif
   if (pendingReadFolderMove && epub) {
     const std::string srcPath = epub->getPath();
@@ -295,7 +297,8 @@ bool EpubReaderActivity::loadBook() {
     std::optional<GfxRenderer::FrameBufferLoan> loan;
     if (uncached) loan.emplace(renderer);
 #if CROSSPOINT_BIBLE
-    const bool skipCss = SETTINGS.embeddedStyle == 0 && !bible::isBiblePath(bookPath);
+    const bool skipCss =
+        SETTINGS.embeddedStyle == 0 && !bible::isBiblePath(bookPath) && !devotional::isDevotionalPath(bookPath);
 #else
     const bool skipCss = SETTINGS.embeddedStyle == 0;
 #endif
@@ -360,6 +363,7 @@ bool EpubReaderActivity::loadBook() {
 
 #if CROSSPOINT_BIBLE
   loadBible(progressLoaded);
+  loadDevotional();
 
 #endif
   // A finished book reopens on its last page.
@@ -414,22 +418,25 @@ void EpubReaderActivity::openReaderMenu() {
   const ChapterPosition position = chapterPosition();
   const int bookProgressPercent = bookPercentFor(position);
 
-  startActivityForResult(std::make_unique<EpubReaderMenuActivity>(
-                             renderer, mappedInput, epub->getTitle(), position.displayPage(), position.totalPages,
-                             bookProgressPercent, SETTINGS.orientation, !currentPageFootnotes.empty(),
-                             !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
-                         [this](const ActivityResult& result) {
-                           const auto& menu = std::get<MenuResult>(result.data);
+  auto menu = std::make_unique<EpubReaderMenuActivity>(renderer, mappedInput, epub->getTitle(), position.displayPage(),
+                                                       position.totalPages, bookProgressPercent, SETTINGS.orientation,
+                                                       !currentPageFootnotes.empty(), !cachedBookmarks.empty(),
+                                                       CLIPPINGS.hasClippings(), selectedMenuAction);
+#if CROSSPOINT_BIBLE
+  if (devotionalState && !devotionalState->days.empty()) menu->nameChapters(StrId::STR_DEVOTIONAL_CALENDAR);
+#endif
+  startActivityForResult(std::move(menu), [this](const ActivityResult& result) {
+    const auto& menu = std::get<MenuResult>(result.data);
 
-                           if (SETTINGS.orientation != menu.orientation) {
-                             applyOrientation(menu.orientation);
-                           }
+    if (SETTINGS.orientation != menu.orientation) {
+      applyOrientation(menu.orientation);
+    }
 
-                           toggleAutoPageTurn(menu.pageTurnOption);
-                           if (!result.isCancelled) {
-                             onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
-                           }
-                         });
+    toggleAutoPageTurn(menu.pageTurnOption);
+    if (!result.isCancelled) {
+      onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
+    }
+  });
 }
 
 // Runs on the render task, under its lock, right before every chapter build. The page turner's
@@ -680,9 +687,9 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       currentPageVisibleOffset = section->getVisibleTextOffsetForPage(endPage);
     }
 #if CROSSPOINT_BIBLE
-    if (bibleState && endPage != pageNumber) {
+    if (endPage != pageNumber) {
       RenderLock lock;
-      noteBibleMove(false);
+      notePlaceMove(false);
     }
 #endif
     if (clipping.action == ClippingResult::Action::Bookmark) {
@@ -840,6 +847,10 @@ void EpubReaderActivity::loop() {
   if (bibleState) {
     saveFirstBibleMove();
     if (bibleState->deferredAction >= 0 && runDeferredBibleAction()) return;
+  }
+  if (devotionalState) {
+    noteDevotionalShown();
+    saveFirstDevotionalMove();
   }
 
 #endif
@@ -1065,6 +1076,14 @@ void EpubReaderActivity::loop() {
     }
     return;
   }
+  if (devotionalState && !devotionalState->days.empty() && (confirmLongPressed || confirmReleased)) {
+    if (confirmLongPressed) {
+      openReaderMenu();
+    } else {
+      openDevotionalCalendar();
+    }
+    return;
+  }
 #endif
   if (confirmLongPressed) {
     switch (SETTINGS.longPressMenuFunction) {
@@ -1192,6 +1211,13 @@ void EpubReaderActivity::loop() {
     }
     bool succeeded = false;
     while (queued > 0 && section && !isAtEndOfBook()) {
+#if CROSSPOINT_BIBLE
+      if (devotionalState && turnDevotionalYear(forward)) {
+        queuedTurnTouch = pendingManualTurnTouch;
+        pendingManualTurnTouch = false;
+        return 0;  // another year's file opens next
+      }
+#endif
       if (!pageTurnLocked(forward)) break;
       succeeded = true;
       --queued;
@@ -1217,7 +1243,9 @@ void EpubReaderActivity::loop() {
   }
 
 #if CROSSPOINT_BIBLE
-  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, bibleState != nullptr);
+  // Holding a page button skips a chapter of the Bible or a day of the devotional, whatever the setting.
+  const bool holdSkips = bibleState || devotionalState;
+  auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput, holdSkips);
 #else
   auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
 #endif
@@ -1243,7 +1271,7 @@ void EpubReaderActivity::loop() {
   const unsigned long heldMs = (touch.prev || touch.next) ? touch.heldMs : mappedInput.getHeldTime();
   const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
 #if CROSSPOINT_BIBLE
-  if (longPress && bibleState) {
+  if (longPress && holdSkips) {
     pendingManualTurn = 0;  // a tap queued before the skip belongs to the old chapter
     skipPages(nextTriggered ? 1 : -1);
     requestUpdate();
@@ -1323,15 +1351,18 @@ void EpubReaderActivity::jumpToPercent(int percent) {
     nextPageNumber = 0;
     pendingPercentJump = true;
     section.reset();
+#if CROSSPOINT_BIBLE
+    notePlaceMove(false);
+#endif
   }
   requestUpdate();
 }
 
 void EpubReaderActivity::applyProgressChange(const ProgressChangeResult& sync) {
 #if CROSSPOINT_BIBLE
-  if (bibleState) {
+  {
     RenderLock lock;
-    noteBibleMove(true);
+    notePlaceMove(true);
   }
 #endif
   if (sync.hasVisibleTextOffset && sync.spineIndex >= 0 && sync.spineIndex < epub->getSpineItemsCount()) {
@@ -1465,6 +1496,11 @@ bool EpubReaderActivity::onTapZoneAction(const tap_zones::Action action) {
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action) {
 #if CROSSPOINT_BIBLE
   if (bibleState && handleBibleAction(action)) return;
+  if (action == EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER && devotionalState &&
+      !devotionalState->days.empty()) {
+    openDevotionalCalendar();
+    return;
+  }
 #endif
   switch (action) {
     case EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER: {
@@ -1500,6 +1536,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
             pendingAnchor = chapterResult.anchor;
             nextPageNumber = 0;
             section.reset();
+#if CROSSPOINT_BIBLE
+            notePlaceMove(false);
+#endif
             requestUpdate();
           });
       break;
@@ -1610,7 +1649,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
 
 unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
 #if CROSSPOINT_BIBLE
-  if (bibleState) return ReaderUtils::BOOKMARK_HOLD_MS;
+  if (bibleState || (devotionalState && !devotionalState->days.empty())) return ReaderUtils::BOOKMARK_HOLD_MS;
 #endif
   // The setting is hidden on these boards, so a stale stored value must not act.
   if (BoardConfig::hasTouch()) return 0;
@@ -1688,10 +1727,13 @@ bool EpubReaderActivity::launchKOReaderSync() {
   LOG_DBG("KOSync", "Epub released (heap after: %u)", (unsigned)ESP.getFreeHeap());
 
 #if CROSSPOINT_BIBLE
-  saveBible();  // the sync reads this movement before the destructor runs
+  // The sync reads this movement before the destructor runs.
+  saveBible();
+  saveDevotional();
   auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, savedEpubPath, localPos,
                                                      std::move(localKoPos), std::move(localChapterName));
   if (bibleState) sync->setBible(bibleState->index.id());
+  if (devotionalState) sync->setBible(devotional::syncId(devotionalState->year), devotionalToday());
   activityManager.replaceActivity(std::move(sync));
 #else
   activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
@@ -1755,6 +1797,7 @@ void EpubReaderActivity::toggleAutoPageTurn(const uint8_t selectedPageTurnOption
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   RenderLock lock;
 #if CROSSPOINT_BIBLE
+  if (devotionalState && turnDevotionalYear(isForwardTurn)) return true;
   const bool turned = pageTurnLocked(isForwardTurn);
   if (bibleState && turned) readerSession.noteTurn(isForwardTurn, true);
   return turned;
@@ -1767,12 +1810,17 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
   if (!section) return false;
   // A "Bluetooth failed" note has been read: the page this turn paints shows the title again.
 #if CROSSPOINT_BIBLE
-  if (bibleState && (isForwardTurn || section->currentPage > 0 || currentSpineIndex > 0)) noteBibleMove(false);
+  if (isForwardTurn || section->currentPage > 0 || currentSpineIndex > 0) notePlaceMove(false);
 #endif
   bleturner::acknowledgeLinkNote();
   clearDeferredReposition();
+  bool morePages = section->isBuilding();
+#if CROSSPOINT_BIBLE
+  // The render lays out the rest of a half-built day.
+  morePages = morePages || (devotionalState && section->isPartial());
+#endif
   if (isForwardTurn) {
-    if (section->currentPage < section->pageCount - 1 || section->isBuilding()) {
+    if (section->currentPage < section->pageCount - 1 || morePages) {
       section->currentPage++;
       pendingTurnDirection = 1;
       lastPageTurnTime = millis();
@@ -1817,12 +1865,13 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
 
 #if CROSSPOINT_BIBLE
 bool EpubReaderActivity::skipPages(int amount) {
-  if (!bibleState) return skipChapter(amount);
+  if (devotionalState && !devotionalState->days.empty()) return skipDevotionalDay(amount);
+  if (!bibleState && !devotionalState) return skipChapter(amount);
   const bool skipped = skipChapter(amount);
   if (skipped) {
     RenderLock lock;
     clearDeferredReposition();
-    noteBibleMove(true);
+    notePlaceMove(true);
   }
   return skipped;
 }
@@ -1929,6 +1978,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   ReaderActivity::render(std::move(lock));
 #if CROSSPOINT_BIBLE
   if (bibleState) noteBibleDrawn();
+  if (devotionalState) devotionalState->moveDrawn = true;
 #endif
 }
 
@@ -3121,7 +3171,7 @@ constexpr int kTextRowCount = static_cast<int>(std::size(kTextRowNames));
 
 bool EpubReaderActivity::usesToolbarMenu() const {
 #if CROSSPOINT_BIBLE
-  if (bibleState) return false;
+  if (bibleState || devotionalState) return false;
 #endif
   // Both board classes drive the same chrome: touch through the FreeInkUI tap
   // targets, buttons through the focused-tool pill and the panel cursor.
@@ -3918,7 +3968,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     nextPageNumber = 0;
     section.reset();
 #if CROSSPOINT_BIBLE
-    if (bibleState) noteBibleMove(true);
+    notePlaceMove(true);
 #endif
   }
   requestUpdate();
@@ -3984,7 +4034,7 @@ void EpubReaderActivity::restoreSavedPosition() {
     nextPageNumber = pos.pageNumber;
     section.reset();
 #if CROSSPOINT_BIBLE
-    if (bibleState) noteBibleMove(true);
+    notePlaceMove(true);
 #endif
   }
   requestUpdate();
@@ -3997,7 +4047,7 @@ void EpubReaderActivity::prepareForSleep() {
   // ActivityManager already holds the render lock here; taking it again would deadlock.
   const CrossPointPosition position = positionToSync();
 #if CROSSPOINT_BIBLE
-  if (bibleState) {
+  if (bibleState || devotionalState) {
     noteBibleForSleep(position);
     return;
   }
@@ -4042,7 +4092,7 @@ void EpubReaderActivity::addBookmark() {
         std::remove_if(cachedBookmarks.begin(), cachedBookmarks.end(),
                        [&](const BookmarkEntry& b) {
 #if CROSSPOINT_BIBLE
-                         if (bibleState) {
+                         if (bibleState || devotionalState) {
                            return bookmarkOnBiblePage(b, position, next, pageRange.start, pageRange.end);
                          }
 #endif
@@ -4102,7 +4152,7 @@ void EpubReaderActivity::updateBookmarkFlag() {
   const int pageCount = section->estimatedTotalPages();
   const ProgressRange pageRange = getPageProgressRange(epub, currentSpineIndex, section->currentPage, pageCount);
 #if CROSSPOINT_BIBLE
-  if (bibleState) {
+  if (bibleState || devotionalState) {
     const bool inChapter = std::any_of(cachedBookmarks.begin(), cachedBookmarks.end(), [this](const BookmarkEntry& b) {
       return b.computedSpineIndex == currentSpineIndex;
     });

@@ -69,6 +69,7 @@ class BibleVerseParser : public ::testing::Test {
   CssParser css{tempDir.path().string()};
   uint8_t alignment = static_cast<uint8_t>(CssTextAlign::Left);
   bool bibleLayout = false;
+  bool devotionalLayout = false;
   bool hyphenation = false;
   bool extraSpacing = false;
 
@@ -115,6 +116,7 @@ class BibleVerseParser : public ::testing::Test {
     parser.setParagraphIndentSpaces(spec.paragraphIndentSpaces);
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
+    parser.setDevotionalLayout(devotionalLayout);
     EXPECT_TRUE(parser.parseAndBuildPages());
     return out;
   }
@@ -552,4 +554,65 @@ TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
   const Layout ordinary = layout(false);
   EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::BOLD_ITALIC);
   EXPECT_EQ(ordinary.find("Title").align, CssTextAlign::Justify);
+}
+
+TEST_F(BibleVerseParser, DevotionalHeadingsFollowTheCssWeight) {
+  loadCss("h1 { font-weight: bold; } h2 { font-weight: normal; font-style: italic; }");
+  write("<h1>Date</h1><h2>Theme</h2><h3>Plain</h3><p>Text</p>");
+  devotionalLayout = true;
+  const Layout devotional = layout(false);
+  EXPECT_EQ(devotional.find("Date").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(devotional.find("Theme").style, EpdFontFamily::ITALIC);
+  EXPECT_EQ(devotional.find("Plain").style, EpdFontFamily::BOLD);
+  EXPECT_EQ(devotional.find("Text").style, EpdFontFamily::REGULAR);
+
+  devotionalLayout = false;
+  EXPECT_EQ(layout(false).find("Theme").style, EpdFontFamily::BOLD_ITALIC);
+}
+
+TEST_F(BibleVerseParser, DevotionalIndentsOnlyProse) {
+  loadCss("h2 { text-align: left; } p { text-indent: 2em; } p.poetry { text-align: justify; }");
+  write("<h2>Theme</h2><p class=\"poetry\">song<br/>&#160;&#160;second</p><p>prose</p>");
+  alignment = static_cast<uint8_t>(CssTextAlign::Left);
+  for (const uint8_t indent : {uint8_t{3}, PARAGRAPH_INDENT_BOOK_STYLE}) {
+    devotionalLayout = true;
+    const Layout out = layout(false, true, 800, indent);
+    EXPECT_EQ(out.find("Theme").x, 0);
+    EXPECT_EQ(out.find("song").x, 0);
+    EXPECT_EQ(out.find("song").align, CssTextAlign::Left);
+    EXPECT_GT(out.find("second").x, 0);
+    EXPECT_GT(out.find("prose").x, 0);
+  }
+  // Other books indent a left-aligned heading.
+  devotionalLayout = false;
+  EXPECT_GT(layout(false, true, 800, 3).find("Theme").x, 0);
+}
+
+TEST_F(BibleVerseParser, DevotionalPoetryWrapsAndKeepsStanzasApart) {
+  const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
+  write("<p class=\"poetry\">&#160;&#160;&#160;" + line + "</p><p class=\"poetry\">next</p><p>one</p><p>two</p>");
+  devotionalLayout = true;
+  for (const bool spacing : {true, false}) {
+    extraSpacing = spacing;
+    const Layout out = layout(false, true, 800, 2);
+    EXPECT_GT(out.find("alpha").x, 0);
+    EXPECT_EQ(out.find("kilo").x, out.find("alpha").x);
+    const int stanzaGap = out.find("next").y - out.find("mike").y;
+    const int proseGap = out.find("two").y - out.find("one").y;
+    if (spacing) {
+      EXPECT_EQ(stanzaGap, proseGap);
+    } else {
+      EXPECT_GT(stanzaGap, proseGap);
+    }
+  }
+}
+
+TEST_F(BibleVerseParser, DevotionalCssAlignsParagraphs) {
+  loadCss("p.source { text-align: right; }");
+  write("<p class=\"source\">Author</p><p>prose</p>");
+  alignment = static_cast<uint8_t>(CssTextAlign::Justify);
+  devotionalLayout = true;
+  const Layout out = layout(false);
+  EXPECT_EQ(out.find("Author").align, CssTextAlign::Right);
+  EXPECT_EQ(out.find("prose").align, CssTextAlign::Justify);
 }

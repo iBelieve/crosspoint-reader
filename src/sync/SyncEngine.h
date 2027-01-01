@@ -1,6 +1,9 @@
 #pragma once
 
 #include <KOReaderSyncClient.h>
+#if CROSSPOINT_BIBLE
+#include <DevotionalCalendar.h>
+#endif
 
 #include <optional>
 #include <string>
@@ -49,8 +52,10 @@ KOReaderProgress localProgress(const std::string& documentHash, const std::strin
 // syncOnSleep() runs after the reader has closed, when its memory is free.
 void noteSleepBook(const std::string& bookPath, const CrossPointPosition& position);
 #if CROSSPOINT_BIBLE
-// The same for a Bible, where the most recent reading wins.
-void noteSleepBible(const std::string& bookPath, const CrossPointPosition& position, const char* bibleId);
+// The same for a Bible or the devotional, where the most recent reading wins. `today` is
+// today's devotional entry.
+void noteSleepBible(const std::string& bookPath, const CrossPointPosition& position, const char* bibleId,
+                    devotional::Entry today = {});
 #endif
 // The reader may move a finished book while it closes; the recorded path follows it.
 void sleepBookMoved(const std::string& from, const std::string& to);

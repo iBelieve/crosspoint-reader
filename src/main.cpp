@@ -55,6 +55,9 @@
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#if CROSSPOINT_BIBLE
+#include "activities/devotional/DevotionalReaderHooks.h"
+#endif
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #if CROSSPOINT_FLASHCARDS
 #include "activities/flashcards/FlashcardSync.h"
@@ -244,6 +247,15 @@ static void silentRestartTo(const uint32_t target, const char* targetName) {
 void silentRestart() { silentRestartTo(SILENT_REBOOT_TARGET_HOME, "home"); }
 
 void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "reader"); }
+
+// A devotional resumes in the file of the current year.
+static std::string resumePath(const std::string& path) {
+#if CROSSPOINT_BIBLE
+  return devotionalReader::resumePath(path);
+#else
+  return path;
+#endif
+}
 
 void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings"); }
 
@@ -1119,7 +1131,7 @@ void setup() {
     activityManager.goToCrashReport();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_READER &&
              !APP_STATE.openEpubPath.empty()) {
-    activityManager.goToReader(APP_STATE.openEpubPath);
+    activityManager.goToReader(resumePath(APP_STATE.openEpubPath));
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_JOIN_NETWORK) {
     // Rebooted on the way *into* File Transfer > Join Network for a fresh heap;
     // resume that flow directly instead of landing on home.
@@ -1156,7 +1168,7 @@ void setup() {
     APP_STATE.openEpubPath = "";
     APP_STATE.readerActivityLoadCount++;
     APP_STATE.saveToFile();
-    activityManager.goToReader(path, allowFastInitialReaderRefresh);
+    activityManager.goToReader(resumePath(path), allowFastInitialReaderRefresh);
   }
 
   if (resume == BootResume::Silent) {

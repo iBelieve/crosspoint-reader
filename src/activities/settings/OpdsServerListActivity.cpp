@@ -58,6 +58,13 @@ OpdsServerListActivity::OpdsServerListActivity(GfxRenderer& renderer, MappedInpu
                                                const bool pickerMode)
     : UiListActivity("OpdsServerList", renderer, mappedInput), pickerMode(pickerMode) {}
 
+std::unique_ptr<Activity> OpdsServerListActivity::createBrowser(GfxRenderer& renderer,
+                                                                MappedInputManager& mappedInput) {
+  const auto& servers = OPDS_STORE.getServers();
+  if (servers.size() == 1) return makeUniqueNoThrow<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]);
+  return makeUniqueNoThrow<OpdsServerListActivity>(renderer, mappedInput, /*pickerMode=*/true);
+}
+
 void OpdsServerListActivity::onEnter() {
   UiListActivity::onEnter();
 
@@ -109,14 +116,6 @@ bool OpdsServerListActivity::handleCustomInput() {
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
 }
 
-void OpdsServerListActivity::onBackButton() {
-  if (pickerMode) {
-    activityManager.goHome(HomeMenuItem::OPDS_BROWSER);
-  } else {
-    finish();
-  }
-}
-
 const char* OpdsServerListActivity::headerTitle() const { return tr(STR_OPDS_SERVERS); }
 
 void OpdsServerListActivity::activateIndex(const int index) {
@@ -136,7 +135,12 @@ void OpdsServerListActivity::handleSelection() {
     if (nav.selected < serverCount) {
       const auto* server = OPDS_STORE.getServer(static_cast<size_t>(nav.selected));
       if (server) {
-        activityManager.replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, *server));
+        auto browser = makeUniqueNoThrow<OpdsBookBrowserActivity>(renderer, mappedInput, *server);
+        if (!browser) {
+          LOG_ERR("OPS", "OOM: OPDS browser");
+          return;
+        }
+        startActivityForResult(std::move(browser), [](const ActivityResult&) {});
       }
     } else {
       auto editor = makeUniqueNoThrow<OpdsSettingsActivity>(renderer, mappedInput, -1);

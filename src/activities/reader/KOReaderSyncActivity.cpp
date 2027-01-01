@@ -21,6 +21,8 @@
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #if CROSSPOINT_BIBLE
+#include <DevotionalCalendar.h>
+
 #include "activities/bible/BibleStore.h"
 #endif
 #include "activities/network/WifiSelectionActivity.h"
@@ -287,7 +289,9 @@ void KOReaderSyncActivity::performSync() {
   const bool usePercentages = bibleId.empty();
   ProgressComparison comparison = compareProgress(localPosition, usePercentages ? localProgress.percentage : NAN,
                                                   remotePosition, usePercentages ? remoteProgress.percentage : NAN);
-  if (!bibleId.empty()) {
+  if (devotional::todayWins(today, localPosition.spineIndex, remotePosition.spineIndex)) {
+    comparison = ProgressComparison::LocalAhead;
+  } else if (!bibleId.empty()) {
     // The switch below acts on the choice: LocalAhead uploads and RemoteAhead applies.
     switch (bibleStore::decide(bibleId, documentHash, remoteProgress.progress, remoteProgress.timestamp,
                                comparison == ProgressComparison::Synchronized)) {

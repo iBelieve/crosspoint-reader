@@ -40,6 +40,17 @@ TEST(BibleReaderSession, CancellingCarriesTimeAndStart) {
   EXPECT_EQ(session.startProgressBp(), 500);
 }
 
+TEST(BibleReaderSession, AJumpStartsANewPage) {
+  ReaderSession session = started();
+  session.pause(40 * S);
+  session.jumped();
+  session.onRenderComplete(400 * S, 1390, true, 700);
+  move(session, 410 * S);
+  EXPECT_EQ(session.durationSeconds(), 10u);
+  EXPECT_EQ(session.startTime(), 1390);
+  EXPECT_EQ(session.startProgressBp(), 700);
+}
+
 TEST(BibleReaderSession, RepeatedPauseChangesNothing) {
   ReaderSession session = started();
   session.pause(40 * S);

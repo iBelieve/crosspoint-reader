@@ -15,11 +15,9 @@
 #include "Activity.h"
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
-#include "OpdsServerStore.h"
 #include "SdCardFontSystem.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
-#include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
@@ -46,9 +44,11 @@
 #endif
 #if CROSSPOINT_BIBLE
 #include <BibleIndex.h>
+#include <DevotionalCalendar.h>
 
 #include "bible/BibleLibrary.h"
 #include "bible/BiblePickerActivity.h"
+#include "devotional/DevotionalReaderHooks.h"
 #endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
@@ -243,8 +243,7 @@ void ActivityManager::loop() {
       // A missing book can pop the reader before it paints over the A4 splash.
       const bool cleanHome = BoardConfig::isEegoA4() && stackActivities.empty() && currentActivity->isReaderActivity();
 #if CROSSPOINT_BIBLE
-      const HomeMenuItem homeItem =
-          stackActivities.empty() && leavingBible() ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+      const HomeMenuItem homeItem = stackActivities.empty() ? leavingReader() : HomeMenuItem::NONE;
 #endif
       exitActivity(lock);
       pendingAction = PendingAction::None;
@@ -394,13 +393,12 @@ bool ActivityManager::goToLibrary() {
 }
 
 void ActivityManager::goToBrowser() {
-  const auto& servers = OPDS_STORE.getServers();
-  // Skip the server picker when there's only one server configured
-  if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
-  } else {
-    replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+  auto browser = OpdsServerListActivity::createBrowser(renderer, mappedInput);
+  if (!browser) {
+    LOG_ERR("ACT", "OOM: OPDS browser");
+    return;
   }
+  replaceActivity(std::move(browser));
 }
 
 void ActivityManager::goToPlugins() {
@@ -435,11 +433,25 @@ void ActivityManager::goToBible() {
   replaceActivity(std::move(message));
 }
 
-bool ActivityManager::leavingBible() const {
+void ActivityManager::goToDevotional() {
+  std::string path = devotionalReader::path();
+  if (path.empty()) {
+    goHome();
+    return;
+  }
+  devotionalReader::openToday();
+  goToReader(std::move(path));
+}
+
+HomeMenuItem ActivityManager::leavingReader() const {
   const Activity* root = stackActivities.empty() ? currentActivity.get() : stackActivities.front().get();
-  if (!root) return false;
-  if (root->isReaderActivity()) return bible::isBiblePath(static_cast<const ReaderActivity*>(root)->bookPath);
-  return root->name == BiblePickerActivity::NAME;
+  if (!root) return HomeMenuItem::NONE;
+  if (root->isReaderActivity()) {
+    const std::string& path = static_cast<const ReaderActivity*>(root)->bookPath;
+    if (devotional::isDevotionalPath(path)) return HomeMenuItem::DEVOTIONAL;
+    return bible::isBiblePath(path) ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
+  }
+  return root->name == BiblePickerActivity::NAME ? HomeMenuItem::BIBLE : HomeMenuItem::NONE;
 }
 
 #endif
@@ -490,15 +502,12 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
     } else if (activityName == "Flashcards") {
       initialMenuItem = HomeMenuItem::FLASHCARDS;
 #endif
-    } else if (activityName == "OpdsBookBrowser") {
-      initialMenuItem = HomeMenuItem::OPDS_BROWSER;
-    } else if (activityName == "CrossPointWebServer") {
-      initialMenuItem = HomeMenuItem::FILE_TRANSFER;
-    } else if (activityName == "Settings" || activityName == "SettingsList") {
+    } else if (activityName == "Settings" || activityName == "SettingsList" || activityName == "OpdsBookBrowser" ||
+               activityName == "CrossPointWebServer") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
 #if CROSSPOINT_BIBLE
-    } else if (leavingBible()) {
-      initialMenuItem = HomeMenuItem::BIBLE;
+    } else {
+      initialMenuItem = leavingReader();
 #endif
     }
   }

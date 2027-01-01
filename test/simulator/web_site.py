@@ -4,7 +4,7 @@
     pio run -e simulator_web
     python3 test/simulator/web_site.py .pio/build/simulator_web sim-site --label "PR #12 · abc1234"
 
-The site holds the page, the wasm build, a sample book copied onto fresh SD
+The site holds the page, the wasm build, a sample book and devotionals copied onto fresh SD
 cards (files.json), the COOP/COEP headers threads need (_headers, read by
 Cloudflare Workers static assets), and build.json with the label shown in the
 page header.
@@ -14,11 +14,16 @@ import argparse
 import json
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 from sample_book import make_sample_epub
+from sample_devotional import make_sample_devotional
 
-BOOKS = ["Books/sample.epub"]
+YEAR = date.today().year
+# Two years, so that crossing into the next one can be tried.
+DEVOTIONALS = [f"Devotionals/{YEAR}.epub", f"Devotionals/{YEAR + 1}.epub"]
+BOOKS = ["Books/sample.epub", *DEVOTIONALS]
 # Marks a folder this script made, so only such a folder is ever replaced.
 MARKER = ".crosspoint-sim-site"
 
@@ -58,6 +63,9 @@ def main():
 
     (args.out / "Books").mkdir()
     make_sample_epub(args.out / BOOKS[0])
+    (args.out / "Devotionals").mkdir()
+    for devotional in DEVOTIONALS:
+        make_sample_devotional(args.out / devotional)
     (args.out / "files.json").write_text(json.dumps(BOOKS) + "\n")
     (args.out / "_headers").write_text(HEADERS)
     (args.out / "build.json").write_text(json.dumps({"label": args.label, "url": args.url}) + "\n")

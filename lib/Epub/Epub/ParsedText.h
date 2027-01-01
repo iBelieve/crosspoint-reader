@@ -109,11 +109,13 @@ class ParsedText {
 #if CROSSPOINT_BIBLE
   bool wrapIndent = false;
   bool tightNumberGap = false;
+  bool noIndent = false;
   int continuationIndent = 0;  // kept once the first line is consumed
 #else
   // Constants, so that the compiler drops the code that reads them.
   static constexpr bool wrapIndent = false;
   static constexpr bool tightNumberGap = false;
+  static constexpr bool noIndent = false;
   static constexpr int continuationIndent = 0;
 #endif
   // Separate from firstLineConsumed: a <br> line suppresses the indent but still starts a
@@ -191,6 +193,8 @@ class ParsedText {
   void setWrapIndent(const bool on) { wrapIndent = on; }
   // A no-break space after a superscript number is half as wide and never stretched.
   void setTightNumberGap(const bool on) { tightNumberGap = on; }
+  // Drops a positive first-line indent, from the setting or the CSS. A hanging indent stays.
+  void setNoIndent(const bool on) { noIndent = on; }
 #endif
   // CSS ::first-line font-variant: small-caps for this paragraph.
   void setFirstLineSmallCaps(const bool on) { firstLineSmallCaps = on; }

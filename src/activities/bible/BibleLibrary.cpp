@@ -2,6 +2,7 @@
 
 #include "BibleLibrary.h"
 
+#include <DevotionalCalendar.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -79,7 +80,8 @@ std::string bibleLibrary::homePath() {
 
 std::string bibleLibrary::sleepCoverPath(const std::string& openPath, const bool fromReader) {
   const auto& books = RECENT_BOOKS.getBooks();
-  const int chosen = bible::sleepCoverChoice(bible::isBiblePath(openPath), fromReader, RECENT_BOOKS.getCount(),
+  const bool setApart = bible::isBiblePath(openPath) || devotional::isDevotionalPath(openPath);
+  const int chosen = bible::sleepCoverChoice(setApart, fromReader, RECENT_BOOKS.getCount(),
                                              [&books](const int i) { return !RecentBooksStore::isMissing(books[i]); });
   return chosen < 0 ? openPath : books[chosen].path;
 }

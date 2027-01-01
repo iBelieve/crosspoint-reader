@@ -23,6 +23,7 @@
 #include "components/OptionPopup.h"
 #if CROSSPOINT_BIBLE
 #include "activities/bible/BibleReaderState.h"
+#include "activities/devotional/DevotionalReaderState.h"
 #endif
 
 class EpubReaderActivity final : public ReaderActivity {
@@ -323,11 +324,27 @@ class EpubReaderActivity final : public ReaderActivity {
   bool runDeferredBibleAction();
   void switchBibleVersion();
   void noteBibleDrawn();
+  // Records a move for sync, in a Bible or the devotional. `counted`: a Bible's page counts as read.
+  void notePlaceMove(bool counted);
   void saveFirstBibleMove();
   std::optional<uint32_t> nextBiblePageOffset() const;
   static bool bookmarkOnBiblePage(const BookmarkEntry& bookmark, const CrossPointPosition& page,
                                   std::optional<uint32_t> next, float progressStart, float progressEnd);
+  // Also serves the devotional.
   void noteBibleForSleep(CrossPointPosition position);
+
+  // Daily devotional behavior, in activities/devotional/DevotionalReaderHooks.cpp. Null for other books.
+  std::unique_ptr<DevotionalReaderState> devotionalState;
+  void loadDevotional();
+  void noteDevotionalShown();
+  void saveDevotional();
+  void saveFirstDevotionalMove();
+  // Today's entry by the clock as it is now, also kept in the state. Empty without a clock.
+  devotional::Entry devotionalToday();
+  void openDevotionalCalendar();
+  bool skipDevotionalDay(int amount);
+  bool turnDevotionalYear(bool forward);
+  bool openDevotionalYear(int year, devotional::Day day, bool lastPage);
   bool skipChapter(int amount);
 
 #endif

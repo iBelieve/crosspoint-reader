@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "activities/UiListActivity.h"
@@ -9,11 +10,15 @@
  * Activity showing the list of configured OPDS servers.
  * Allows adding new servers and editing/deleting existing ones.
  * When pickerMode is true, selecting a server navigates to the OPDS browser
- * instead of opening the editor (used from File Transfer).
+ * instead of opening the editor.
  */
 class OpdsServerListActivity final : public UiListActivity {
  public:
   explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool pickerMode = false);
+
+  // What "OPDS Browser" opens: the catalog of the only server, or else the picker.
+  // Null when out of memory.
+  static std::unique_ptr<Activity> createBrowser(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
   void render(RenderLock&&) override;
@@ -24,8 +29,6 @@ class OpdsServerListActivity final : public UiListActivity {
   void activateIndex(int index) override;
   // Popup input goes first; while it is open it consumes the pass.
   bool handleCustomInput() override;
-  // Picker mode backs out to the home menu rather than finishing.
-  void onBackButton() override;
   const char* headerTitle() const override;
 
   bool pickerMode = false;

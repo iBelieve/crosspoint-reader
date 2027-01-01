@@ -97,7 +97,7 @@ try {
 
   let from = 0;
   await page.goto(url);
-  await waitLog(/SCREEN:.*File Transfer/);
+  await waitLog(/SCREEN:.*Library.*Settings/);
   await sleep(300);
   await shot('1-home');
   // Up wraps to the last row: Settings on Home, then Browse Files.

@@ -51,6 +51,7 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
     - [5.2 Bookmarks](#52-bookmarks)
     - [5.3 Clippings and Highlights](#53-clippings-and-highlights)
     - [5.4 Bible (X4 Classic only)](#54-bible-x4-classic-only)
+    - [5.5 Daily Devotion (X4 Classic only)](#55-daily-devotion-x4-classic-only)
   - [6. Current Limitations \& Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues \& Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
 
@@ -111,7 +112,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, the **[Library](#34-library-screen)**, **[File Transfer](#35-file-transfer-screen)**, or **[Settings](#36-settings)**. **OPDS Browser** is also listed once you have added an OPDS server. **[Browse Files](#33-browse-files-screen)** and **Plugins** are at the end of **Settings**.
+The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, the **[Library](#34-library-screen)**, or **[Settings](#36-settings)**. **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have added an OPDS server), **[Browse Files](#33-browse-files-screen)**, and **Plugins** are at the end of **Settings**.
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
@@ -153,7 +154,7 @@ The index is created automatically the first time the Library is opened, and it 
 
 ### 3.5 File Transfer Screen
 
-The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. With no OPDS server configured, the screen also lists **OPDS Browser**, which opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). Once a server is configured, OPDS Browser is on the Home screen instead.
+Open it from **Settings → File Transfer**. The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. With no OPDS server configured, the screen also lists **OPDS Browser**, which opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). Once a server is configured, OPDS Browser is in **Settings** instead.
 
 See the [web server docs](./docs/webserver.md) for more information on how to connect to the web server and upload files.
 
@@ -197,7 +198,7 @@ If you don't already have the plugin installed:
 
 To upload a book using the CrossPoint plugin in Calibre:
 
-1. On the device: File Transfer -> Calibre Wireless, then join a network.
+1. On the device: Settings -> File Transfer -> Calibre Wireless, then join a network.
 2. Select one or more books.
 3. Right-click on that selection.
 4. Select "Send to Device" > "Send to main memory"
@@ -212,7 +213,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. **Browse Files** follows them, and **Plugins** while plugins are enabled. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. **File Transfer**, **OPDS Browser** (once a server is saved), and **Browse Files** follow them, and **Plugins** while plugins are enabled. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -412,7 +413,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 #### 3.6.5 OPDS Servers (Multiple Libraries)
 
-CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen, which appears once a server is saved.
+CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **Settings → OPDS Browser**, which appears once a server is saved.
 
 1. Open **Settings -> Connectivity -> OPDS Servers**.
 
@@ -445,7 +446,7 @@ For web-based Wi-Fi network management, see [Web Settings (Wi-Fi + OPDS)](#366-w
 
 While in **File Transfer** mode, the web settings page includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
 
-1. On device: open **File Transfer** and connect through **Join a Network** or **Create Hotspot**.
+1. On device: open **Settings → File Transfer** and connect through **Join a Network** or **Create Hotspot**.
 2. In a browser, open `http://<device-ip>/settings` or `http://crosspoint.local`.
 3. In **Wi-Fi Networks**, add, edit, or delete saved network entries (SSID + optional password).
 4. In **OPDS Servers**, add, edit, or delete OPDS catalogs.
@@ -604,7 +605,7 @@ Once any of the options above is set up, press **Confirm** while reading to open
 - **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossPoint joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
 - With **Sync Behavior** set to **Ask every time**, choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress.
 - With **Sync Behavior** set to **Smart sync**, CrossPoint auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
-- In a Bible, the most recently read position wins, even when it is earlier in the text. This applies to both **Smart sync** and **Sync On Sleep**. See [Bible](#54-bible-x4-classic-only).
+- In a Bible and in the daily devotional, the most recently read position wins, even when it is earlier in the text. This applies to both **Smart sync** and **Sync On Sleep**. See [Bible](#54-bible-x4-classic-only).
 
 ### 3.7 Sleep Screen
 
@@ -627,7 +628,7 @@ When using **Custom**, **Cover**, **Cover + Custom** or **Cover + Transparent**,
 
 - **Sleep Screen Cover Mode**: **Fit** (scale to fit, white borders) or **Crop** (scale and crop to fill the screen).
 - **Sleep Screen Cover Filter**: **None** (grayscale), **Contrast** (black & white), or **Inverted** (inverted black & white).
-- **Progress on Sleep Cover**: **On** (default) shows the percentage read on a ribbon across the top right corner of a book cover. Custom images and Bibles never show it.
+- **Progress on Sleep Cover**: **On** (default) shows the percentage read on a ribbon across the top right corner of a book cover. For the daily devotional it shows how far through the year the open day is. Custom images and Bibles never show it.
 
 #### Custom images
 
@@ -822,6 +823,20 @@ Copy a Bible EPUB made for CrossPoint into the `/Bibles` folder on the SD card. 
 **Sync:** hold **Confirm** and select **Sync Progress**. Each version syncs as a separate book. If only this device moved since the last sync, its position is uploaded, even when it is earlier in the text. If only the server changed, **Smart sync** applies the server's position. If both changed, the newer one wins, and you are asked when the times are unknown. You are also asked the first time a version syncs from this device, unless you have read in it since setting up sync. **Sync On Sleep** follows the same rule but never moves your local position. The server still receives a whole-Bible percentage.
 
 **Reading time:** in a Bible, time on a page also counts when you leave it by a chapter skip, a jump to a chapter, bookmark, or clipping, a version switch, or a forward turn from a remote. Time spent in the picker or the menu does not count.
+
+### 5.5 Daily Devotion (X4 Classic only)
+
+Each devotional EPUB covers one calendar year. Name it for its year, such as `2027.epub`, and copy it to the `/Devotionals` folder on the SD card. You can add next year's file ahead of time; the reader changes to it on January 1. **Daily Devotion** then appears on the Home screen and opens today's entry. The [devotional file format](docs/devotional-format.md) describes the EPUB, and includes a script that checks one. The devotional stays out of the Library and recent books, so your regular book keeps its place on Home. If the Library already lists it, choose **Refresh Library** once.
+
+- Press **Confirm** for a calendar of the year. The front buttons move by one day and the side buttons by one week. Hold any of them to move by a month. Today is underlined. Press **Confirm** again to open the day, or hold it to open today.
+- Hold **Confirm** while reading to open the reader menu, whatever **Menu long press** is set to.
+- Hold a page button to go to the next or previous day, whatever the long-press setting is. Going back first returns to the start of the entry you are in. From the last day of a year it goes to the next year's file, if there is one, and back the same way. Turning pages and the calendar do the same.
+- The devotional's own styling always applies, even with **Embedded Style** off. Ordinary paragraphs follow your spacing, indentation and alignment settings, unless the devotional aligns them itself. Psalms and poetry keep their lines and indents, as in the Bible.
+- The devotional opens at today's entry the first time each day, also when you wake the reader. Later that day, waking keeps your place, and opening it from Home returns to today's entry. A new day starts at 4 AM.
+- If the clock is not set, the devotional opens where you left it and says so. Set the clock and the time zone in **Settings → System**.
+- If there is no file for the current year, the closest earlier one opens, with a message.
+
+**Sync:** each year's devotional syncs as a separate book. The most recent reading wins, as in the [Bible](#54-bible-x4-classic-only). When you are in today's entry and the server has another day, today's place is uploaded.
 
 ## 6. Current Limitations & Roadmap
 

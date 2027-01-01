@@ -21,6 +21,8 @@ owner will use on the device regularly.
     SD card and review state saved there.
   * **Bible reader:** structured scripture text with book/chapter/verse
     navigation, references, and search.
+  * **Daily devotional:** an EPUB with one entry for each day, opened at
+    today's entry.
 * **Other interactive apps** when they suit an e-ink screen and the device's
   buttons: short, mostly static screens and little animation.
 * **Sync or import for those apps** (for example deck or progress import) when
