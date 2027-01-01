@@ -122,7 +122,8 @@ void DevotionalCalendarActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
                  I18N.get(MONTHS[chosen.month - 1]), yearText);
   renderUi();
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), "-1", "+1");
+  const auto labels =
+      mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), tr(STR_DEVOTIONAL_DAY_BACK), tr(STR_DEVOTIONAL_DAY_FORWARD));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   drawHoldHints();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
@@ -138,7 +139,7 @@ void DevotionalCalendarActivity::drawHoldHints() {
   if (hasToday() && confirm < roles.size()) {
     drawAboveButtons(renderer, buttonHintCenter(confirm), SMALL_FONT_ID, tr(STR_DEVOTIONAL_HOLD_TODAY));
   }
-  // One hint between -1 and +1, which fits only when they are side by side.
+  // One hint between the two day buttons, which fits only when they are side by side.
   const size_t left = std::min(indexOf(Button::Left), indexOf(Button::Right));
   const size_t right = std::max(indexOf(Button::Left), indexOf(Button::Right));
   if (right < roles.size() && right == left + 1) {
