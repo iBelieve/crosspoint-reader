@@ -424,24 +424,14 @@ void drawCoverBadge(const GfxRenderer& renderer, const BitmapPlacement& cover) {
   // The cover is centered, so the space on its right equals the space on its left.
   const int right = renderer.getScreenWidth() - 1 - std::max(0, cover.x);
   const int top = std::max(0, cover.y);
-  // Dark gray where the cover is drawn in gray, and black in the B/W frame.
-  constexpr uint8_t ribbonLevel = 1;
-  constexpr uint8_t whiteLevel = 3;
-  const auto mode = renderer.getRenderMode();
-  const bool absolute = renderer.grayPlanesAreAbsolute();
-  const auto isBlack = [&](const uint8_t level) {
-    if (mode == GfxRenderer::BW) return level != whiteLevel;
-    const auto plane = grayPlanePixel(level, mode == GfxRenderer::GRAYSCALE_MSB, absolute);
-    // Differential planes write only marks, so clear the cover's marks elsewhere.
-    return absolute ? plane.black : !plane.write;
-  };
-  const bool ribbonBlack = isBlack(ribbonLevel);
-  const bool whiteBlack = isBlack(whiteLevel);
+  // Differential gray planes mark only gray pixels, and the badge has none. Black and
+  // white have the same bits in the B/W frame and in absolute planes.
+  const bool eraseOnly = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
   for (int y = 0; y < badge.size(); ++y) {
     for (int x = 0; x < badge.size(); ++x) {
       const auto pixel = badge.at(x, y);
       if (pixel == CornerBadge::Pixel::None) continue;
-      renderer.drawPixel(right - x, top + y, pixel == CornerBadge::Pixel::Ribbon ? ribbonBlack : whiteBlack);
+      renderer.drawPixel(right - x, top + y, eraseOnly || pixel == CornerBadge::Pixel::Ribbon);
     }
   }
 #else
