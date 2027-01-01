@@ -1,8 +1,10 @@
 add_executable(ReadingPlanTest
   PlanProgressTest.cpp
+  PlanScheduleTest.cpp
   ReadingPlanTest.cpp
   ${REPO_ROOT}/lib/Bible/BibleIndex.cpp
   ${REPO_ROOT}/lib/ReadingPlan/PlanProgress.cpp
+  ${REPO_ROOT}/lib/ReadingPlan/PlanSchedule.cpp
   ${REPO_ROOT}/lib/ReadingPlan/ReadingPlan.cpp
 )
 

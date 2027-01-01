@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "PlanSchedule.h"
+
 namespace readingplan {
 
 namespace {
@@ -84,8 +86,18 @@ int Progress::countDone(const Plan& plan) const {
   return count;
 }
 
+bool Progress::isLessonDone(const int32_t day) const { return std::binary_search(lessons.begin(), lessons.end(), day); }
+
+void Progress::setLessonDone(const int32_t day, const bool done) {
+  const auto place = std::lower_bound(lessons.begin(), lessons.end(), day);
+  const bool found = place != lessons.end() && *place == day;
+  if (done && !found) lessons.insert(place, day);
+  if (!done && found) lessons.erase(place);
+}
+
 void Progress::write(JsonDocument& doc) const {
   doc["version"] = VERSION;
+  if (start >= 0) doc["start"] = dateText(start);
   const JsonArray done = doc["done"].to<JsonArray>();
   const JsonArray started = doc["started"].to<JsonArray>();
   for (const Entry& entry : entries) {
@@ -95,11 +107,17 @@ void Progress::write(JsonDocument& doc) const {
     item.add(entry.key.day);
     if (!entry.done) item.add(entry.passages);
   }
+  const JsonArray dates = doc["lessons"].to<JsonArray>();
+  for (const int32_t day : lessons) dates.add(dateText(day));
 }
 
 bool Progress::read(JsonVariantConst doc) {
   entries.clear();
+  lessons.clear();
+  start = -1;
   if (!doc["version"].is<int>() || doc["version"].as<int>() != VERSION) return false;
+  const DayNumber saved = parseDate(doc["start"] | "");
+  if (saved != NO_DAY) start = sundayOf(saved);
   Key key;
   for (JsonVariantConst item : doc["started"].as<JsonArrayConst>()) {
     const int passages = item[2] | 0;
@@ -108,6 +126,10 @@ bool Progress::read(JsonVariantConst doc) {
   }
   for (JsonVariantConst item : doc["done"].as<JsonArrayConst>()) {
     if (readKey(item, key)) setDone(key, true);
+  }
+  for (JsonVariantConst item : doc["lessons"].as<JsonArrayConst>()) {
+    const DayNumber day = parseDate(item | "");
+    if (day != NO_DAY) setLessonDone(day, true);
   }
   return true;
 }

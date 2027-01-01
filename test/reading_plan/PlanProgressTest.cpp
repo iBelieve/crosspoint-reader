@@ -79,7 +79,7 @@ TEST(PlanProgress, UncheckingForgetsThePassages) {
   EXPECT_TRUE(progress.isPassageRead(reading, 1));
   progress.setDone(reading.key, false);
   EXPECT_FALSE(progress.isPassageRead(reading, 0));
-  EXPECT_EQ(save(progress), R"({"version":1,"done":[],"started":[]})");
+  EXPECT_EQ(save(progress), R"({"version":1,"done":[],"started":[],"lessons":[]})");
 }
 
 TEST(PlanProgress, RoundTrips) {
@@ -88,8 +88,14 @@ TEST(PlanProgress, RoundTrips) {
   progress.setDone({1, 2}, true);
   progress.setDone({1, 1}, true);
   progress.finishPassage(plan.reading(2), 1);
+  progress.start = 20821;
+  progress.setLessonDone(20828, true);
+  progress.setLessonDone(20828, true);
+  progress.setLessonDone(20835, true);
+  progress.setLessonDone(20835, false);
   const std::string text = save(progress);
-  EXPECT_EQ(text, R"({"version":1,"done":[[1,1],[1,2]],"started":[[2,1,2]]})");
+  EXPECT_EQ(text,
+            R"({"version":1,"start":"2027-01-03","done":[[1,1],[1,2]],"started":[[2,1,2]],"lessons":["2027-01-10"]})");
   Progress loaded;
   ASSERT_TRUE(load(loaded, text.c_str()));
   EXPECT_EQ(save(loaded), text);
@@ -101,14 +107,14 @@ TEST(PlanProgress, KeepsReadingsThePlanLacks) {
   Progress progress;
   ASSERT_TRUE(load(progress, R"({"version":1,"done":[[40,5]]})"));
   EXPECT_EQ(progress.countDone(plan), 0);
-  EXPECT_EQ(save(progress), R"({"version":1,"done":[[40,5]],"started":[]})");
+  EXPECT_EQ(save(progress), R"({"version":1,"done":[[40,5]],"started":[],"lessons":[]})");
 }
 
 TEST(PlanProgress, SkipsBadEntriesAndRefusesOtherVersions) {
   Progress progress;
   ASSERT_TRUE(load(progress, R"({"version":1,"done":[[0,1],[1,6],[105,1],["1",1],7,null,[300,1],[1,1]],
                                  "started":[[1,2,0],[1,2,16],[1,2],[1,1,1]]})"));
-  EXPECT_EQ(save(progress), R"({"version":1,"done":[[1,1]],"started":[]})");
+  EXPECT_EQ(save(progress), R"({"version":1,"done":[[1,1]],"started":[],"lessons":[]})");
   EXPECT_FALSE(load(progress, R"({"version":2,"done":[[1,1]]})"));
   EXPECT_FALSE(load(progress, R"([])"));
 }

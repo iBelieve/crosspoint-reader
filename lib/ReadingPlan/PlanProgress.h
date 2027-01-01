@@ -26,6 +26,13 @@ class Progress {
   int firstUnread(const Plan& plan) const;
   int countDone(const Plan& plan) const;
 
+  // Sunday and festival readings, by date. They never count as overdue.
+  bool isLessonDone(int32_t day) const;
+  void setLessonDone(int32_t day, bool done);
+
+  // The Sunday that week 1 begins on, or -1 before the plan is first opened.
+  int32_t start = -1;
+
   void write(JsonDocument& doc) const;
   // False for a file this firmware cannot read, which must then not be overwritten.
   bool read(JsonVariantConst doc);
@@ -41,6 +48,7 @@ class Progress {
 
   // By key. Readings the plan no longer has are kept.
   std::vector<Entry> entries;
+  std::vector<int32_t> lessons;  // in order
 };
 
 }  // namespace readingplan

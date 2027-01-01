@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "PlanFields.h"
+
 namespace readingplan {
 
 namespace {
@@ -43,19 +45,6 @@ bool isId(const std::string_view id) {
   return !id.empty() && id.size() <= MAX_ID_BYTES && std::all_of(id.begin(), id.end(), [](const char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
   });
-}
-
-bool isName(const std::string_view name) { return !name.empty() && name.size() <= MAX_TITLE_BYTES; }
-
-// Returns the number of fields, or MAX_FIELDS + 1 when there are more.
-size_t splitFields(std::string_view line, std::string_view* fields) {
-  for (size_t count = 0; count < MAX_FIELDS; ++count) {
-    const size_t tab = line.find('\t');
-    fields[count] = line.substr(0, tab);
-    if (tab == std::string_view::npos) return count + 1;
-    line.remove_prefix(tab + 1);
-  }
-  return MAX_FIELDS + 1;
 }
 }  // namespace
 
@@ -155,11 +144,7 @@ PlanStatus Plan::parseLine(const std::string_view line) {
     return PlanStatus::Ok;
   }
   if (line.empty()) return PlanStatus::Ok;
-  const bool hasControlByte = std::any_of(line.begin(), line.end(), [](const char c) {
-    const auto byte = static_cast<unsigned char>(c);
-    return (byte < 0x20 && c != '\t') || byte == 0x7F;
-  });
-  if (line.size() > MAX_LINE_BYTES || count > MAX_FIELDS || hasControlByte) return PlanStatus::Malformed;
+  if (line.size() > MAX_LINE_BYTES || count > MAX_FIELDS || hasControlByte(line)) return PlanStatus::Malformed;
 
   bool ok = false;
   const std::string_view kind = fields[0];

@@ -52,15 +52,39 @@ A passage is one unbroken range in one book, named by its USFM code:
 
 Write two separate ranges as two passages. Verses go up to 200 and cannot be split, as in `4a`.
 
+## Lectionary file
+
+A separate file lists the readings for Sundays and festivals, with their dates
+already worked out:
+
+```
+crosspoint-lectionary	1
+2027-01-10	First Sunday after Epiphany	ISA 42:1-7	ACT 10:34-38	MAT 3:13-17
+```
+
+After the first line, each line holds a date from 2000 to 2099, a name of at most
+64 bytes, and one to eight passages. Lines are sorted by date, which may be a
+weekday, and several lines may share one.
+
+## Calendar
+
+A plan week begins on Sunday. Week 1 begins on the Sunday of the week in which
+the plan is first opened, or on the next one from Wednesday on. A reading is
+overdue once its week has ended. The plan opens on the first unread reading. On
+a Sunday it opens that day's lectionary readings instead, if they are unread and
+nothing is overdue. Lectionary readings are never overdue.
+
 ## Saved progress
 
 Each plan has its own file, `/.crosspoint/plan-<id>.json`:
 
 ```json
-{"version":1,"done":[[1,1],[1,2]],"started":[[1,3,1]]}
+{"version":1,"start":"2027-01-03","done":[[1,1],[1,2]],"started":[[1,3,1]],
+ "lessons":["2027-01-10"]}
 ```
 
-`done` lists the week and day of each finished reading. `started` lists readings
+`start` is the Sunday that week 1 begins on. `lessons` holds the dates of finished
+lectionary readings. `done` lists the week and day of each finished reading. `started` lists readings
 with some passages read, and a number whose bits say which: 1 for the first
 passage, 2 for the second, 4 for the third, 8 for the fourth. Readings that the plan no longer has
 are kept. Later firmware must keep reading version 1.
