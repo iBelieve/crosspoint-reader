@@ -514,7 +514,7 @@ void OpdsBookBrowserActivity::navigateBack() {
     return;
   }
   if (navigationHistory.empty()) {
-    finish();  // back to Settings or the server picker, or Home when nothing is below
+    finish();  // once Wi-Fi has been on, leaving restarts to Home
     return;
   }
   currentPath = navigationHistory.back();

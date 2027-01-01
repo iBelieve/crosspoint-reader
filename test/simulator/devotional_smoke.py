@@ -152,6 +152,10 @@ def case_years(program, out):
         for _ in range(SAMPLE_PAGES):
             script.key("RIGHT").idle(700)
         script.screen(here)
+        # So do presses made faster than the pages are drawn.
+        for _ in range(SAMPLE_PAGES):
+            script.key("RIGHT", gap=60)
+        script.screen(f"0101.*of.*{following}").key("LEFT", hold=1000).screen(here)
         # The calendar shows the next year, and opens a day in it.
         script.key("ENTER").screen(f"{this}.*Sun.*Sat").key("RIGHT").screen(f"January.*{following}")
         script.key("RIGHT").idle(500).key("ENTER").screen(f"0102.*of.*{following}")

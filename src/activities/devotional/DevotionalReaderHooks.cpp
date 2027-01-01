@@ -120,7 +120,10 @@ std::string devotionalReader::resumePath(const std::string& path) {
   return file ? file->path : path;
 }
 
-void devotionalReader::openToday() { todayRequested = true; }
+void devotionalReader::openToday() {
+  todayRequested = true;
+  arrival = {};  // left behind when another year's file failed to open
+}
 
 devotional::Entry EpubReaderActivity::devotionalToday() {
   DevotionalReaderState& state = *devotionalState;

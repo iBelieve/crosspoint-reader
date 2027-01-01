@@ -1211,6 +1211,13 @@ void EpubReaderActivity::loop() {
     }
     bool succeeded = false;
     while (queued > 0 && section && !isAtEndOfBook()) {
+#if CROSSPOINT_BIBLE
+      if (devotionalState && turnDevotionalYear(forward)) {
+        queuedTurnTouch = pendingManualTurnTouch;
+        pendingManualTurnTouch = false;
+        return 0;  // another year's file opens next
+      }
+#endif
       if (!pageTurnLocked(forward)) break;
       succeeded = true;
       --queued;
