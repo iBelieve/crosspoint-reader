@@ -17,6 +17,8 @@
 #include "components/UITheme.h"
 #if CROSSPOINT_BIBLE
 #include "components/icons/bible.h"
+#include "components/icons/dailyReadingComplete.h"
+#include "components/icons/dailyReadingPending.h"
 #include "components/icons/devotional.h"
 #endif
 #include "components/icons/blocks.h"
@@ -72,6 +74,10 @@ const uint8_t* iconForName(UIIcon icon) {
 #if CROSSPOINT_BIBLE
     case UIIcon::Bible:
       return BibleIcon;
+    case UIIcon::ReadingPending:
+      return DailyReadingPendingIcon;
+    case UIIcon::ReadingComplete:
+      return DailyReadingCompleteIcon;
     case UIIcon::Devotional:
       return DevotionalIcon;
 #endif

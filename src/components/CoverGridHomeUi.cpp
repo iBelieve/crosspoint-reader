@@ -13,6 +13,8 @@
 #include "icons/book.h"
 #if CROSSPOINT_BIBLE
 #include "icons/bible.h"
+#include "icons/dailyReadingComplete.h"
+#include "icons/dailyReadingPending.h"
 #include "icons/devotional.h"
 #endif
 #include "icons/flashcards.h"
@@ -298,14 +300,17 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     tabIcons[count] = icon;
     ++count;
   };
-  addTab(LibraryIcon);
 #if CROSSPOINT_BIBLE
-  addTab(BibleIcon);
+  if (showPlan) addTab(planUpToDate ? DailyReadingCompleteIcon : DailyReadingPendingIcon);
   if (showDevotional) addTab(DevotionalIcon);
 #endif
 #if CROSSPOINT_FLASHCARDS
   addTab(FlashcardsIcon);
 #endif
+#if CROSSPOINT_BIBLE
+  addTab(BibleIcon);
+#endif
+  addTab(LibraryIcon);
   addTab(Settings2Icon);
   tabs.tabs = tabItems.data();
   tabs.count = count;

@@ -192,7 +192,8 @@ All other markup is ordinary XHTML.
 The exact page is kept in the book's usual `progress.bin`. Two more files are in
 `/.crosspoint`.
 
-`bible.json` holds the last translation, the last chapter, and the verse number
+`placeBible` is there only when a plan reading changed the translation after the
+place was saved in another one. `bible.json` holds the last translation, the last chapter, and the verse number
 choice:
 
 ```json

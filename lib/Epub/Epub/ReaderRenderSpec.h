@@ -47,6 +47,9 @@ struct ReaderRenderSpec {
   // The Bible's poetry and CSS rules, with the reader's settings for ordinary paragraphs.
   bool devotionalLayout = false;
 
+  // ChapterExcerpt::signature() of the open chapter. It picks the cache file, so the file does not store it.
+  uint32_t excerptSignature = 0;
+
   void useDevotionalLayout() {
     devotionalLayout = true;
     embeddedStyle = true;
@@ -82,6 +85,7 @@ inline uint32_t readerRenderSpecSignature(const ReaderRenderSpec& spec) {
 #if CROSSPOINT_BIBLE
   if (spec.hideVerseNumbers) mix(1);
   if (spec.devotionalLayout) mix(2);
+  if (spec.excerptSignature != 0) mix(spec.excerptSignature);
 #endif
   return signature == 0 ? 1 : signature;
 }

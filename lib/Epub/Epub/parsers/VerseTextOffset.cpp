@@ -18,6 +18,9 @@ constexpr int MAX_VERSE = 999;
 struct Scanner {
   XML_Parser parser = nullptr;
   bool byVerse = false;
+  VerseRange* range = nullptr;  // when set, finds the verses from targetVerse to lastVerse
+  int lastVerse = 0;
+  uint32_t lastTextEnd = 0;  // where the last text outside headings and verse numbers ended
   uint32_t targetOffset = 0;
   int targetVerse = 0;
   uint32_t offset = 0;
@@ -62,6 +65,17 @@ void XMLCALL onEnd(void* userData, const XML_Char* name) {
   if (s.depth == 0) return;
   s.depth--;
   if (s.depth > 0 || s.verse == 0 || s.done) return;
+  if (s.range) {
+    if (s.targetVerse > 0 && s.verse >= s.targetVerse) {
+      s.range->start = s.lastTextEnd;
+      s.targetVerse = 0;
+    }
+    if (s.lastVerse > 0 && s.verse > s.lastVerse) {
+      s.range->end = s.lastTextEnd;
+      s.stop();
+    }
+    return;
+  }
   if (s.byVerse) {
     if (s.verse > s.targetVerse) {
       s.stop();
@@ -80,6 +94,14 @@ void XMLCALL onText(void* userData, const XML_Char* text, const int len) {
   const auto* ptr = reinterpret_cast<const unsigned char*>(text);
   const auto* const end = ptr + len;
   if (s.depth == 0) {
+    if (s.range && s.headingDepth == 0) {
+      while (ptr < end) {
+        const uint32_t cp = utf8NextCodepoint(&ptr);
+        s.offset++;
+        if (!isSpace(cp)) s.lastTextEnd = s.offset;
+      }
+      return;
+    }
     if (s.byVerse || s.headingDepth > 0) {
       s.offset += VisibleTextUtils::countCodepoints(text, len);
       return;
@@ -132,15 +154,31 @@ void scan(const std::string& htmlPath, Scanner& scanner) {
 }  // namespace
 
 int findVerseAtTextOffset(const std::string& htmlPath, const uint32_t offset) {
-  Scanner scanner{nullptr, false, offset, 0};
+  Scanner scanner;
+  scanner.targetOffset = offset;
   scan(htmlPath, scanner);
   return scanner.found;
 }
 
 std::optional<uint32_t> findVerseTextOffset(const std::string& htmlPath, const int verse) {
-  Scanner scanner{nullptr, true, 0, verse};
+  Scanner scanner;
+  scanner.byVerse = true;
+  scanner.targetVerse = verse;
   scan(htmlPath, scanner);
   return scanner.found > 0 ? std::optional<uint32_t>(scanner.foundOffset) : std::nullopt;
+}
+
+VerseRange findVerseRange(const std::string& htmlPath, const int firstVerse, const int lastVerse) {
+  VerseRange range;
+  if (firstVerse == 0 && lastVerse == 0) return range;
+  Scanner scanner;
+  scanner.range = &range;
+  scanner.targetVerse = firstVerse;
+  scanner.lastVerse = lastVerse;
+  scan(htmlPath, scanner);
+  // The chapter ends before the first verse, so nothing of it belongs to the range.
+  if (scanner.targetVerse > 0 && scanner.verse > 0) range.start = scanner.offset;
+  return range;
 }
 
 #endif  // CROSSPOINT_BIBLE

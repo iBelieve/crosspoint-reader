@@ -17,6 +17,7 @@ struct State {
   std::string book;
   int chapter = 0;
   bool verseNumbers = true;
+  std::string placeBible;  // the version that saved book and chapter
 };
 
 void writeState(const State& state, JsonDocument& doc);
@@ -24,6 +25,8 @@ void writeState(const State& state, JsonDocument& doc);
 State readState(JsonVariantConst doc);
 // The saved chapter in `index`, or its first chapter.
 Chapter savedChapter(const State& state, const Index& index);
+// True when `index` is the version to open, but the place was saved in another one.
+bool isPlaceFromOtherVersion(const State& state, const Index& index);
 // True when the state changed.
 bool rememberPlace(State& state, const Index& index, Chapter at);
 

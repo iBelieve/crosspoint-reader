@@ -65,6 +65,24 @@ TEST(BibleState, RemembersThePlace) {
   EXPECT_EQ(parseState(R"({"version":1,"book":"JHN","chapter":0})").chapter, 0);
 }
 
+TEST(BibleState, KnowsAPlaceFromAnotherVersion) {
+  const Index index = makeIndex(bookLine("GEN", 50) + bookLine("JHN", 21));
+  State state;
+  rememberPlace(state, index, {1, 3});
+  EXPECT_FALSE(isPlaceFromOtherVersion(state, index));
+  state.placeBible = "OTHER";
+  JsonDocument doc;
+  writeState(state, doc);
+  state = readState(doc.as<JsonVariantConst>());
+  EXPECT_TRUE(isPlaceFromOtherVersion(state, index));
+  EXPECT_TRUE(rememberPlace(state, index, {1, 3}));
+  EXPECT_FALSE(isPlaceFromOtherVersion(state, index));
+  state.placeBible = "OTHER";
+  state.bible = "OTHER";
+  EXPECT_FALSE(isPlaceFromOtherVersion(state, index));
+  EXPECT_EQ(parseState(R"({"version":1,"bible":"BSB"})").placeBible, "BSB");
+}
+
 TEST(BibleSyncRecords, RoundTripAndMatch) {
   std::vector<SyncRecord> records;
   storeSyncRecord(records, synced(true, 1700000000));

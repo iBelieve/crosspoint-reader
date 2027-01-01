@@ -1732,6 +1732,17 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     hasHiddenAttr = true;
     self->inHiddenVerse = true;
   }
+  if (self->chapterTitleDepth < 0 && bible::isChapterTitle(name, classAttr.c_str())) {
+    self->chapterTitleDepth = self->depth;
+    // The note belongs to the title, and its own margin replaces the title's.
+    if (!self->excerpt.note.empty()) cssStyle.applyOver(CssParser::parseInlineStyle("margin-bottom:0.1em"));
+  }
+  // Nothing follows the excerpt, not even the gap of an empty paragraph.
+  if (self->visibleTextOffset >= self->excerpt.end && !self->syntheticCharacterData && isHeaderOrBlock(name)) {
+    hasHiddenAttr = true;
+  }
+  // The line breaks between verses before the excerpt would leave blank lines.
+  if (self->excerpt.start > 0 && !self->excerptStarted && strcmp(name, "br") == 0) hasHiddenAttr = true;
 
 #endif
   // HTML hidden attribute overrides CSS display.
@@ -2648,6 +2659,13 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
     return;
   }
 
+#if CROSSPOINT_BIBLE
+  if (self->outsideExcerpt(callbackVisibleOffset)) return;
+  if (self->chapterTitleDepth < 0 && !self->syntheticCharacterData && !self->excerptStarted) {
+    self->excerptStarted = std::any_of(s, s + len, [](const char c) { return !isWhitespace(c); });
+  }
+#endif
+
   // Collect ruby text instead of normal word processing.
   if (self->collectingRubyText) {
     self->rubyTextBuffer.append(s, len);
@@ -3117,7 +3135,14 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
       // Apply closing element's bottom margin to the current text block so
       // container spacing appears after the element's content (on the last child),
       // not on the first child via the empty-block merge in startNewTextBlock.
-      if (self->currentTextBlock) {
+#if CROSSPOINT_BIBLE
+      // A block before the excerpt has no gap to leave.
+      const bool skipped = self->excerpt.start > 0 && !self->excerptStarted && self->currentTextBlock &&
+                           self->currentTextBlock->isEmpty();
+#else
+      constexpr bool skipped = false;
+#endif
+      if (self->currentTextBlock && !skipped) {
         const auto style = self->currentTextBlock->getBlockStyle();
         self->currentTextBlock->setBlockStyle(style.addBottom(self->blockStyleStack.back()));
       }
@@ -3163,7 +3188,33 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
   if (strcmp(name, "html") == 0) {
     self->htmlEnded_ = true;
   }
+#if CROSSPOINT_BIBLE
+  if (self->chapterTitleDepth == self->depth) {
+    self->chapterTitleDepth = -1;
+    self->addExcerptNote();
+  }
+#endif
 }
+
+#if CROSSPOINT_BIBLE
+bool ChapterHtmlSlimParser::outsideExcerpt(const uint32_t offset) const {
+  return (offset < excerpt.start || offset >= excerpt.end) && chapterTitleDepth < 0 && !syntheticCharacterData;
+}
+
+// The note is not in the chapter's text, so it counts toward neither the offsets nor the paragraphs.
+void ChapterHtmlSlimParser::addExcerptNote() {
+  if (excerpt.note.empty()) return;
+  const std::string note = std::exchange(excerpt.note, {});
+  const auto paragraphs = xpathParagraphIndex;
+  const XML_Char* attributes[] = {"style", "text-align:center;text-indent:0;font-size:0.8em;margin:0", nullptr};
+  syntheticCharacterData = true;
+  startElement(this, "p", attributes);
+  characterData(this, note.data(), static_cast<int>(note.size()));
+  endElement(this, "p");
+  syntheticCharacterData = false;
+  xpathParagraphIndex = paragraphs;
+}
+#endif
 
 ChapterHtmlSlimParser::~ChapterHtmlSlimParser() { abortParse(); }
 

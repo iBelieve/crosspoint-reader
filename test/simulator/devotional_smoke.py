@@ -53,9 +53,9 @@ def new_card(program, out, name, days=None):
 
 
 def open_from_home(target):
-    # Home starts on the recent book; Library, Bible and then Daily Devotion follow.
+    # Home starts on the recent book; Daily Devotion follows.
     script = Script().screen("Daily Devotion")
-    return script.key("DOWN").key("DOWN").key("DOWN").key("ENTER").screen(target)
+    return script.key("DOWN").key("ENTER").screen(target)
 
 
 def other_day():

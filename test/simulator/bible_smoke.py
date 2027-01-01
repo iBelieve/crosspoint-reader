@@ -200,9 +200,9 @@ class Card:
 
 
 def open_from_home(target):
-    # Home starts on the recent book; Library and then Bible follow.
+    # Home starts on the recent book. Going up from it wraps to Settings, Library and then Bible.
     script = Script().screen("Library.*Settings")
-    return script.key("DOWN").key("DOWN").key("ENTER").screen(target)
+    return script.key("UP").key("UP").key("UP").key("ENTER").screen(target)
 
 
 def go_home(script):

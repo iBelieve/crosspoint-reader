@@ -12,6 +12,8 @@ namespace bibleStore {
 // Loaded on first use.
 const bible::State& state();
 void rememberPlace(const bible::Index& index, bible::Chapter at);
+// The version that opens next, without moving the place saved for the Bible.
+void rememberVersion(std::string_view id);
 void setVerseNumbers(bool shown);
 
 // Sync records for the configured account. `document` is the id progress syncs under.

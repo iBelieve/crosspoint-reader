@@ -74,6 +74,7 @@ class BibleVerseParser : public ::testing::Test {
   bool devotionalLayout = false;
   bool hyphenation = false;
   bool extraSpacing = false;
+  ChapterExcerpt excerpt;
 
   void loadCss(const std::string& rules) {
     const std::string cssPath = (tempDir.path() / "style.css").string();
@@ -119,6 +120,7 @@ class BibleVerseParser : public ::testing::Test {
     parser.setHideVerseNumbers(hide);
     parser.setBibleLayout(bibleLayout);
     parser.setDevotionalLayout(devotionalLayout);
+    parser.setExcerpt(excerpt);
     EXPECT_TRUE(parser.parseAndBuildPages());
     return out;
   }
@@ -640,4 +642,94 @@ TEST_F(BibleVerseParser, DevotionalCssAlignsParagraphs) {
   const Layout out = layout(false);
   EXPECT_EQ(out.find("Author").align, CssTextAlign::Right);
   EXPECT_EQ(out.find("prose").align, CssTextAlign::Justify);
+}
+
+namespace {
+const std::string CHAPTER = "<h2 class=\"chapter\">Mark 1</h2>\n<h3>First</h3>\n<p>" + verse(1) + "one " + verse(2) +
+                            "two</p>\n<h3>Second</h3>\n<p>" + verse(3) + "three</p>\n<p>" + verse(4) + "four " +
+                            verse(6) + "six</p>\n<h3>Third</h3>\n<p>" + verse(7) + "seven</p>\n";
+}  // namespace
+
+TEST_F(BibleVerseParser, ExcerptKeepsItsVersesAndTheirHeadings) {
+  write(CHAPTER);
+  bibleLayout = true;
+  const auto verses = [this](const int first, const int last) {
+    const VerseRange range = findVerseRange(path, first, last);
+    excerpt = {"", range.start, range.end};
+    return layout(false).text();
+  };
+  EXPECT_EQ(verses(0, 0), layout(false).text());
+  EXPECT_EQ(verses(1, 2), "Mark 1 First 1 one 2 two");
+  EXPECT_EQ(verses(2, 3), "Mark 1 2 two Second 3 three");
+  EXPECT_EQ(verses(3, 4), "Mark 1 Second 3 three 4 four");
+  EXPECT_EQ(verses(4, 0), "Mark 1 4 four 6 six Third 7 seven");
+  EXPECT_EQ(verses(0, 6), "Mark 1 First 1 one 2 two Second 3 three 4 four 6 six");
+  // Verse 5 is missing from this Bible.
+  EXPECT_EQ(verses(5, 5), "Mark 1");
+  EXPECT_EQ(verses(5, 6), "Mark 1 6 six");
+  EXPECT_EQ(verses(7, 99), "Mark 1 Third 7 seven");
+  // The chapter ends before the first verse.
+  EXPECT_EQ(verses(8, 9), "Mark 1");
+  EXPECT_EQ(verses(8, 0), "Mark 1");
+}
+
+TEST_F(BibleVerseParser, ExcerptKeepsTheChaptersOffsets) {
+  write(CHAPTER);
+  bibleLayout = true;
+  const Layout whole = layout(false);
+  const VerseRange range = findVerseRange(path, 3, 4);
+  excerpt = {"c. 970 BC", range.start, range.end};
+  const Layout part = layout(false);
+  EXPECT_EQ(part.find("three").start, whole.find("three").start);
+  EXPECT_EQ(part.find("four").start, whole.find("four").start);
+  EXPECT_LT(part.find("three").y, whole.find("three").y) << "the verses left out leave no gap";
+  EXPECT_EQ(part.pageStarts, std::vector<uint32_t>{0});
+}
+
+TEST_F(BibleVerseParser, ExcerptStartsWithoutBlankLines) {
+  write("<h2 class=\"chapter\">Luke 2</h2><p>" + verse(1) + "one</p><p class=\"poetry\">" + verse(2) +
+        "two<br/>&#160;&#160;more<br/>\n" + verse(3) + "three<br/>" + verse(4) + "four</p>");
+  bibleLayout = true;
+  const VerseRange range = findVerseRange(path, 3, 0);
+  excerpt = {"", range.start, range.end};
+  const Layout part = layout(false);
+  EXPECT_EQ(part.text(), "Luke 2 3 three 4 four");
+  const int lineHeight = part.find("four").y - part.find("three").y;
+  EXPECT_GT(lineHeight, 0);
+  EXPECT_LT(part.find("three").y - part.find("Luke").y, 2 * lineHeight);
+}
+
+TEST_F(BibleVerseParser, SkippedHeadingsLeaveNoGapAfterTheFirstParagraph) {
+  loadCss("h3 { margin: 0 0 3em 0; }");
+  write("<h2 class=\"chapter\">John 6</h2><h3>Head</h3><p>" + verse(1) + "one</p><p>" + verse(2) + "two</p><p>" +
+        verse(3) + "three</p><p>" + verse(4) + "four</p>");
+  bibleLayout = true;
+  const VerseRange range = findVerseRange(path, 2, 0);
+  excerpt = {"", range.start, range.end};
+  const Layout part = layout(false);
+  EXPECT_EQ(part.find("three").y - part.find("two").y, part.find("four").y - part.find("three").y);
+}
+
+TEST_F(BibleVerseParser, NoteStandsUnderTheChapterTitle) {
+  loadCss("h2 { margin: 0 0 1em 0; } h3 { text-align: left; }");
+  write(CHAPTER);
+  bibleLayout = true;
+  const Layout plain = layout(false);
+  excerpt.note = "c. 970 BC";
+  const Layout noted = layout(false);
+  EXPECT_EQ(noted.text(), "Mark 1 c. 970 BC First" + plain.text().substr(std::string("Mark 1 First").size()));
+  EXPECT_EQ(noted.find("c.").align, CssTextAlign::Center);
+  EXPECT_EQ(noted.find("c.").style, EpdFontFamily::REGULAR);
+  EXPECT_GT(noted.find("c.").y, noted.find("Mark").y);
+  EXPECT_LT(noted.find("c.").y, noted.find("First").y);
+  EXPECT_EQ(noted.find("seven").start, plain.find("seven").start);
+}
+
+TEST(ChapterExcerpt, SignatureTellsLayoutsApart) {
+  EXPECT_EQ(ChapterExcerpt{}.signature(), 0u);
+  const ChapterExcerpt dated{"c. 970 BC"};
+  EXPECT_NE(dated.signature(), 0u);
+  EXPECT_NE(dated.signature(), ChapterExcerpt{"c. 971 BC"}.signature());
+  EXPECT_NE(dated.signature(), (ChapterExcerpt{"c. 970 BC", 5}).signature());
+  EXPECT_NE((ChapterExcerpt{"", 5}).signature(), (ChapterExcerpt{"", 0, 5}).signature());
 }

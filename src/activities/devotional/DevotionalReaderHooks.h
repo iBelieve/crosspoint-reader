@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 class Epub;
@@ -15,4 +16,6 @@ std::string resumePath(const std::string& path);
 int yearPercent(const Epub& epub);
 // The next devotional reader opens on today's entry, wherever it was left.
 void openToday();
+// The date of today's readings as days since 1970, or -1 when the clock is not set.
+int32_t today();
 }  // namespace devotionalReader

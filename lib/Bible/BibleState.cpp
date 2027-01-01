@@ -19,6 +19,7 @@ void writeState(const State& state, JsonDocument& doc) {
   doc["bible"] = state.bible;
   doc["book"] = state.book;
   doc["chapter"] = state.chapter;
+  if (!state.placeBible.empty() && state.placeBible != state.bible) doc["placeBible"] = state.placeBible;
   doc["verseNumbers"] = state.verseNumbers;
 }
 
@@ -28,6 +29,8 @@ State readState(JsonVariantConst doc) {
   const std::string_view id = doc["bible"] | "";
   const std::string_view book = doc["book"] | "";
   if (id.size() <= MAX_ID_BYTES) state.bible = id;
+  const std::string_view placeId = doc["placeBible"] | "";
+  state.placeBible = !placeId.empty() && placeId.size() <= MAX_ID_BYTES ? std::string(placeId) : state.bible;
   if (book.size() == 3 && doc["chapter"].is<int>()) {
     const int chapter = doc["chapter"].as<int>();
     if (chapter >= 1 && chapter <= MAX_CHAPTERS) {
@@ -45,9 +48,17 @@ Chapter savedChapter(const State& state, const Index& index) {
   return {book, std::min(state.chapter, index.chapters(book))};
 }
 
+bool isPlaceFromOtherVersion(const State& state, const Index& index) {
+  return state.bible == index.id() && state.placeBible != index.id() && index.findBook(state.book) >= 0;
+}
+
 bool rememberPlace(State& state, const Index& index, const Chapter at) {
-  if (state.bible == index.id() && state.book == index.code(at.book) && state.chapter == at.chapter) return false;
+  if (state.bible == index.id() && state.placeBible == index.id() && state.book == index.code(at.book) &&
+      state.chapter == at.chapter) {
+    return false;
+  }
   state.bible = index.id();
+  state.placeBible = index.id();
   state.book = index.code(at.book);
   state.chapter = at.chapter;
   return true;

@@ -142,7 +142,9 @@ enum UIIcon {
   Blocks,
   Flashcards,
   Bible,
-  Devotional
+  Devotional,
+  ReadingPending,
+  ReadingComplete
 };
 
 // Default theme implementation (Classic Theme)
