@@ -40,7 +40,7 @@ class ChapterHtmlSlimParser {
   int skipUntilDepth = INT_MAX;
   int boldUntilDepth = INT_MAX;
   int italicUntilDepth = INT_MAX;
-  // Whether a block laid out with this style may hyphenate. Table cells do not ask: their columns are narrow.
+  // Whether a block laid out with this style may hyphenate.
   bool blockHyphenationEnabled(const BlockStyle& style) const;
   // buffer for building up words from characters, will auto break if longer than this
   // leave one char at end for null pointer

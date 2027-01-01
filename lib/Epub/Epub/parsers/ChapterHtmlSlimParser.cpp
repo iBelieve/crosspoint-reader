@@ -916,8 +916,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   if (effectivePreserveWhitespace) {
     currentTextBlock->suppressFirstLineIndent();
     auto& style = currentTextBlock->getBlockStyle();
-    if (style.alignment == CssTextAlign::Justify) style.alignment = CssTextAlign::Left;
-    if (!insideTableCell) currentTextBlock->setHyphenationEnabled(false);
+    if (style.alignment == CssTextAlign::Justify) {
+      style.alignment = CssTextAlign::Left;
+      currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled(style));
+    }
   }
 
 #if CROSSPOINT_BIBLE
@@ -1010,7 +1012,8 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 bool ChapterHtmlSlimParser::blockHyphenationEnabled(const BlockStyle& style) const {
   // A heading split across lines mid-word reads badly, and ragged text has no gaps for a hyphen to close.
   if (!hyphenationEnabled || blockStyleStack.back().isHeading) return false;
-  if (style.alignment == CssTextAlign::Justify) return true;
+  // Table columns are narrow.
+  if (insideTableCell || style.alignment == CssTextAlign::Justify) return true;
   // Left-aligned prose still hyphenates when the reader chose that alignment for everything.
   if (style.alignment != CssTextAlign::Left || paragraphAlignment != static_cast<uint8_t>(CssTextAlign::Left)) {
     return false;
@@ -2210,6 +2213,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
                                              : static_cast<CssTextAlign>(self->paragraphAlignment);
                   resetStyle.isHeading = self->currentTextBlock->getBlockStyle().isHeading;
                   self->currentTextBlock->setBlockStyle(resetStyle);
+                  self->currentTextBlock->setHyphenationEnabled(self->blockHyphenationEnabled(resetStyle));
                 }
 
                 self->depth += 1;

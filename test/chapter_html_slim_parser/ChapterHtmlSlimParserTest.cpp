@@ -561,7 +561,7 @@ TEST_F(ChapterHtmlSlimParserTest, OnlyJustifiedTextOrLeftAlignedProseIsHyphenate
   parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::Left);
   parser.beginParse();
   EXPECT_TRUE(inBlock("p", nullptr));
-  EXPECT_FALSE(inBlock("pre", nullptr));
+  EXPECT_TRUE(inBlock("p", "white-space: pre-wrap"));
   EXPECT_FALSE(inListItem(false));
   EXPECT_FALSE(inListItem(true));
   EXPECT_TRUE(hyphenated());  // straight after </ul>
@@ -579,6 +579,45 @@ TEST_F(ChapterHtmlSlimParserTest, OnlyJustifiedTextOrLeftAlignedProseIsHyphenate
   parser.beginParse();
   EXPECT_FALSE(inBlock("p", nullptr));
   parser.abortParse();
+}
+
+TEST_F(ChapterHtmlSlimParserTest, EveryBlockOfATableCellKeepsTheHyphenationSetting) {
+  const XML_Char* none[] = {nullptr};
+  parser.hyphenationEnabled = true;
+  parser.beginParse();
+  for (const char* name : {"table", "tr", "td"}) ChapterHtmlSlimParser::startElement(&parser, name, none);
+  ChapterHtmlSlimParser::characterData(&parser, "one ", 4);
+  EXPECT_TRUE(parser.currentTextBlock->isHyphenationEnabled());
+  ChapterHtmlSlimParser::startElement(&parser, "br", none);
+  ChapterHtmlSlimParser::endElement(&parser, "br");
+  ChapterHtmlSlimParser::characterData(&parser, "two ", 4);
+  EXPECT_TRUE(parser.currentTextBlock->isHyphenationEnabled());
+  parser.abortParse();
+}
+
+TEST_F(ChapterHtmlSlimParserTest, TextAfterAnImageHyphenatesWhenItIsJustified) {
+  parser.epub = std::make_shared<Epub>();
+  parser.epub->imageBytes = {'G', 'I', 'F', '8', '9', 'a', 1, 0, 1, 0};
+  parser.imageRendering = 0;
+  const ScopedTempDir tempDir;
+  parser.imageBasePath = (tempDir.path() / "image-").string();
+  Epub::enableGifProbeForTest = true;
+  parser.hyphenationEnabled = true;
+  parser.embeddedStyle = true;
+  parser.cssParser = &cssParser;
+  parser.paragraphAlignment = static_cast<uint8_t>(CssTextAlign::None);
+  parser.beginParse();
+  const XML_Char* left[] = {"style", "text-align: left", nullptr};
+  const XML_Char* image[] = {"src", "probe.gif", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "p", left);
+  EXPECT_FALSE(parser.currentTextBlock->isHyphenationEnabled());
+  ChapterHtmlSlimParser::startElement(&parser, "img", image);
+  ChapterHtmlSlimParser::endElement(&parser, "img");
+  ChapterHtmlSlimParser::characterData(&parser, "text ", 5);
+  EXPECT_EQ(parser.currentTextBlock->getBlockStyle().alignment, CssTextAlign::Justify);
+  EXPECT_TRUE(parser.currentTextBlock->isHyphenationEnabled());
+  parser.abortParse();
+  Epub::enableGifProbeForTest = false;
 }
 
 TEST_F(ChapterHtmlSlimParserTest, SpanWithHiddenAttributeShouldBeSkipped) {
