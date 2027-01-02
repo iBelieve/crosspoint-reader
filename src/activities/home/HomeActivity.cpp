@@ -281,6 +281,7 @@ void HomeActivity::onEnter() {
 
 #if CROSSPOINT_BIBLE
   hasPlan = planStore::installed();
+  planUpToDate = hasPlan && planStore::isUpToDate();
   hasDevotional = devotionalReader::installed();
 #endif
 
@@ -297,7 +298,7 @@ void HomeActivity::onEnter() {
     resolveGridCoverPaths();
     coverGridUi->begin(recentBooks, hasContinueReading);
 #if CROSSPOINT_BIBLE
-    coverGridUi->setShown(hasPlan, hasDevotional);
+    coverGridUi->setShown(hasPlan, planUpToDate, hasDevotional);
 #endif
   } else if (hasContinueReading &&
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
@@ -615,7 +616,7 @@ void HomeActivity::render(RenderLock&&) {
   }
   if (hasPlan) {
     menuItems.insert(menuItems.begin() + 1, tr(STR_DAILY_READING));
-    menuIcons.insert(menuIcons.begin() + 1, Book);  // until the plan has an icon of its own
+    menuIcons.insert(menuIcons.begin() + 1, planUpToDate ? ReadingComplete : ReadingPending);
   }
   menuItems.insert(menuItems.begin() + 1, tr(STR_BIBLE));
   menuIcons.insert(menuIcons.begin() + 1, Bible);

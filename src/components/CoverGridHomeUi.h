@@ -24,8 +24,9 @@ class CoverGridHomeUi final : public UiAppHost {
   void refreshCoverPaths();
   void setSelection(int selection) { selected = selection; }
 #if CROSSPOINT_BIBLE
-  void setShown(const bool plan, const bool devotional) {
+  void setShown(const bool plan, const bool upToDate, const bool devotional) {
     showPlan = plan;
+    planUpToDate = upToDate;
     showDevotional = devotional;
   }
 #endif
@@ -70,6 +71,7 @@ class CoverGridHomeUi final : public UiAppHost {
   std::array<freeink::ui::TabItem, 6> tabItems;
   std::array<const uint8_t*, 6> tabIcons;
   bool showPlan = false;
+  bool planUpToDate = false;
   bool showDevotional = false;
 #else
   std::array<freeink::ui::TabItem, 3> tabItems;

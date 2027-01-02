@@ -88,17 +88,30 @@ out the verses outside the passage and carry the date. Their cache files are
 named `<chapter>-<hash>.bin` in the Bible's `sections` cache folder, where the
 hash covers the range and the date. Text offsets are the same in both.
 
+## Home icon
+
+The calendar on Home has a check mark when no reading from a past week is unread
+and one of these is true:
+
+- a reading, or today's Sunday reading, was finished today;
+- all of this week's readings are done;
+- the whole plan is done.
+
+Otherwise it is blank. A day starts at 4 AM. Without a clock only a finished plan
+has the check mark.
+
 ## Saved progress
 
 Each plan has its own file, `/.crosspoint/plan-<id>.json`:
 
 ```json
-{"version":1,"start":"2027-01-03","done":[[1,1],[1,2]],"started":[[1,3,1]],
+{"version":1,"start":"2027-01-03","done":[[1,1,"2027-01-04"],[1,2]],"started":[[1,3,1]],
  "lessons":["2027-01-10"]}
 ```
 
 `start` is the Sunday that week 1 begins on. `lessons` holds the dates of finished
-lectionary readings. `done` lists the week and day of each finished reading. `started` lists readings
+lectionary readings. `done` lists the week and day of each finished reading,
+and the date it was finished when the clock was set. `started` lists readings
 with some passages read, and a number whose bits say which: 1 for the first
 passage, 2 for the second, 4 for the third, 8 for the fourth. Readings that the plan no longer has
 are kept. Later firmware must keep reading version 1.

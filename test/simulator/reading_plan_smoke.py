@@ -62,7 +62,8 @@ def shows(screen, text):
 
 
 def done(card):
-    return card.load("plan-smoke.json")["done"]
+    # Without the date that each reading was finished on.
+    return [reading[:2] for reading in card.load("plan-smoke.json")["done"]]
 
 
 def case_read(program, out):
@@ -101,7 +102,11 @@ def case_mark(program, out):
         script = open_plan(FIRST_READING).key("ENTER", hold=700).screen("1 of 6 done").key("RIGHT")
         script.screen("Week 1, reading 2").key("ENTER", hold=700).screen("2 of 6 done")
         script.key("ENTER", hold=700).screen("1 of 6 done")
-        card.run(go_home(script))
+        # Home shows the check mark once today's reading is done, and a blank calendar once it is undone.
+        script.key("BACK").wait("Up to date in").screen("Daily Reading.*Settings").key("ENTER").screen("reading 2")
+        script.key("LEFT").key("ENTER", hold=700).screen("0 of 6 done").key("BACK").wait("Reading due in")
+        script.screen("Daily Reading.*Settings").key("ENTER").screen(FIRST_READING).key("ENTER", hold=700)
+        card.run(go_home(script.screen("1 of 6 done")))
         check(done(card) == [[1, 1]], f"wrong readings done: {done(card)}")
         # The next unread reading is open the next time.
         card.run(go_home(open_plan("Week 1, reading 2")))

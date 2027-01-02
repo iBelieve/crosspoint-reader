@@ -18,6 +18,7 @@ class HomeActivity final : public Activity {
   bool firstRenderDone = false;
 #if CROSSPOINT_BIBLE
   bool hasPlan = false;
+  bool planUpToDate = false;
   bool hasDevotional = false;
 #endif
   bool hasContinueReading = false;

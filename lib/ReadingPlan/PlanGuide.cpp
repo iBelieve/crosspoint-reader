@@ -61,7 +61,7 @@ void Guide::setDone(const Key key, const bool done) {
   if (key.day == SUNDAY) {
     progress.setLessonDone(dateOf(key), done);
   } else {
-    progress.setDone(key, done);
+    progress.setDone(key, done, today);
   }
 }
 
@@ -74,11 +74,19 @@ int Guide::nextPassage(const Key key) const {
 }
 
 bool Guide::finishPassage(const Key key, const int index) {
-  if (key.day != SUNDAY) return progress.finishPassage(plan.reading(plan.find(key)), index);
+  if (key.day != SUNDAY) return progress.finishPassage(plan.reading(plan.find(key)), index, today);
   // The passages of a Sunday are not tracked one by one, so the last one completes it.
   if (isDone(key) || index + 1 < passageCount(key)) return false;
   setDone(key, true);
   return true;
+}
+
+bool Guide::isUpToDate() const {
+  if (allDone()) return true;
+  if (today == NO_DAY || overdue() > 0) return false;
+  const int week = currentWeek();
+  return progress.isDoneOn(today) || progress.isLessonDone(today) ||
+         (week > 0 && countOverdue(plan, progress, week + 1) == 0);
 }
 
 Key Guide::opening() const {

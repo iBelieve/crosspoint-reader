@@ -89,12 +89,8 @@ void loadLessons(readingplan::Guide& guide) {
   LOG_ERR("PLAN", "%s is not valid", LECTIONARY_PATH);
   guide.lessons.clear();
 }
-}  // namespace
 
-bool planStore::installed() { return Storage.exists(PLAN_PATH); }
-
-std::unique_ptr<readingplan::Guide> planStore::load() {
-  const unsigned long started = millis();
+std::unique_ptr<readingplan::Guide> loadPlan() {
   auto guide = makeUniqueNoThrow<readingplan::Guide>();
   if (!guide) {
     LOG_ERR("PLAN", "OOM: plan");
@@ -111,6 +107,24 @@ std::unique_ptr<readingplan::Guide> planStore::load() {
   }
   guide->today = devotionalReader::today();
   loadProgress(*guide);
+  return guide;
+}
+}  // namespace
+
+bool planStore::installed() { return Storage.exists(PLAN_PATH); }
+
+bool planStore::isUpToDate() {
+  const unsigned long started = millis();
+  const auto guide = loadPlan();
+  const bool upToDate = guide && guide->isUpToDate();
+  LOG_INF("PLAN", "%s in %lu ms", upToDate ? "Up to date" : "Reading due", millis() - started);
+  return upToDate;
+}
+
+std::unique_ptr<readingplan::Guide> planStore::load() {
+  const unsigned long started = millis();
+  auto guide = loadPlan();
+  if (!guide) return nullptr;
   if (guide->begin()) save(*guide);
   loadLessons(*guide);
   LOG_INF("PLAN", "Loaded %d readings and %u Sundays in %lu ms", guide->plan.count(),

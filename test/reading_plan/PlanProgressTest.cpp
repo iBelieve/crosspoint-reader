@@ -102,6 +102,24 @@ TEST(PlanProgress, RoundTrips) {
   EXPECT_TRUE(loaded.isPassageRead(plan.reading(2), 1));
 }
 
+TEST(PlanProgress, KnowsWhatWasFinishedOnADay) {
+  const Plan plan = samplePlan();
+  Progress progress;
+  progress.setDone({1, 2}, true);
+  EXPECT_FALSE(progress.isDoneOn(-1));
+  progress.finishPassage(plan.reading(2), 0, 20828);
+  EXPECT_FALSE(progress.isDoneOn(20828));
+  progress.setDone({1, 1}, true, 20828);
+  const std::string text = save(progress);
+  EXPECT_EQ(text, R"({"version":1,"done":[[1,1,"2027-01-10"],[1,2]],"started":[[2,1,1]],"lessons":[]})");
+  Progress loaded;
+  ASSERT_TRUE(load(loaded, text.c_str()));
+  EXPECT_TRUE(loaded.isDoneOn(20828));
+  EXPECT_FALSE(loaded.isDoneOn(20829));
+  loaded.setDone({1, 1}, false, 20828);
+  EXPECT_FALSE(loaded.isDoneOn(20828));
+}
+
 TEST(PlanProgress, KeepsReadingsThePlanLacks) {
   const Plan plan = samplePlan();
   Progress progress;

@@ -13,6 +13,8 @@ namespace planStore {
 
 // True when the card has a plan, valid or not.
 bool installed();
+// True when today's reading is done and nothing is overdue, for the Home icon. Does not start the plan.
+bool isUpToDate();
 // The plan with its progress, and today's date. nullptr when it is missing or invalid, which is logged.
 std::unique_ptr<readingplan::Guide> load();
 // False when the progress could not be saved.

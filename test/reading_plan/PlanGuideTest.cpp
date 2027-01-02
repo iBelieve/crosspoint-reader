@@ -76,6 +76,47 @@ TEST(PlanGuide, OpensToSundayOnlyWhenCaughtUp) {
   EXPECT_EQ(guide.opening(), (Key{4, 5}));
 }
 
+TEST(PlanGuide, IsUpToDateOnceTodaysReadingIsDone) {
+  Guide guide = sampleGuide(START + 1);
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, 1}, true);
+  EXPECT_TRUE(guide.isUpToDate());
+  guide.today = START + 2;  // the next day asks for the next reading
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, 2}, true);
+  guide.today = START + 5;  // the whole week is done
+  EXPECT_TRUE(guide.isUpToDate());
+  guide.today = START + 7;  // a new week, with a Sunday reading
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({2, SUNDAY}, true);
+  EXPECT_TRUE(guide.isUpToDate());
+  guide.today = START + 8;
+  EXPECT_FALSE(guide.isUpToDate());
+}
+
+TEST(PlanGuide, IsNotUpToDateWhileBehind) {
+  Guide guide = sampleGuide(START + 8);
+  guide.setDone({2, 1}, true);
+  guide.setDone({1, 1}, true);
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, 2}, true);
+  EXPECT_TRUE(guide.isUpToDate());
+  guide.setDone({1, 2}, false);
+  EXPECT_FALSE(guide.isUpToDate());
+}
+
+TEST(PlanGuide, IsUpToDateBeforeTheStartOrWithoutAClockOnlyAfterReading) {
+  Guide guide = sampleGuide(START - 2);
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, 1}, true);
+  EXPECT_TRUE(guide.isUpToDate());
+  guide = sampleGuide(NO_DAY);
+  guide.setDone({1, 1}, true);
+  EXPECT_FALSE(guide.isUpToDate());
+  for (const Key key : {Key{1, 2}, Key{2, 1}, Key{4, 5}}) guide.setDone(key, true);
+  EXPECT_TRUE(guide.isUpToDate());
+}
+
 TEST(PlanGuide, ASundayIsDoneWithItsLastPassage) {
   Guide guide = sampleGuide();
   const Key sunday{1, SUNDAY};

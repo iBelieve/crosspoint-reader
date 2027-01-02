@@ -45,6 +45,9 @@ struct Guide {
   int overdue() const { return countOverdue(plan, progress, currentWeek()); }
   // Today's Sunday readings when nothing is overdue, or the first unread reading, or the last one.
   Key opening() const;
+  // True when nothing is overdue and today's reading is done: any reading finished today, today's Sunday
+  // readings, or the whole week. Without a clock, only when the whole plan is done.
+  bool isUpToDate() const;
   bool allDone() const { return progress.firstUnread(plan) < 0; }
 
   // One cell on or back, or `from` at either end.

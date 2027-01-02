@@ -45,7 +45,7 @@ bool Progress::isPassageRead(const Reading& reading, const int passage) const {
   return entry && (entry->done || (entry->passages >> passage & 1) != 0);
 }
 
-bool Progress::finishPassage(const Reading& reading, const int passage) {
+bool Progress::finishPassage(const Reading& reading, const int passage, const int32_t today) {
   if (passage < 0 || passage >= reading.passageCount || isDone(reading.key)) return false;
   Entry& entry = at(reading.key);
   const uint8_t before = entry.passages;
@@ -53,17 +53,22 @@ bool Progress::finishPassage(const Reading& reading, const int passage) {
   const uint8_t all = allPassages(reading);
   // Also true when the plan has since dropped the passages that were unread.
   if ((entry.passages & all) == all) {
-    entry.done = true;
-    entry.passages = 0;
+    setDone(reading.key, true, today);
     return true;
   }
   return entry.passages != before;
 }
 
-void Progress::setDone(const Key key, const bool done) {
+void Progress::setDone(const Key key, const bool done, const int32_t today) {
   Entry& entry = at(key);
   entry.done = done;
   entry.passages = 0;
+  entry.day = done ? today : NO_DAY;
+}
+
+bool Progress::isDoneOn(const int32_t day) const {
+  return day != NO_DAY &&
+         std::any_of(entries.begin(), entries.end(), [day](const Entry& entry) { return entry.day == day; });
 }
 
 int Progress::nextPassage(const Reading& reading) const {
@@ -105,7 +110,11 @@ void Progress::write(JsonDocument& doc) const {
     const JsonArray item = (entry.done ? done : started).add<JsonArray>();
     item.add(entry.key.week);
     item.add(entry.key.day);
-    if (!entry.done) item.add(entry.passages);
+    if (!entry.done) {
+      item.add(entry.passages);
+    } else if (entry.day != NO_DAY) {
+      item.add(dateText(entry.day));
+    }
   }
   const JsonArray dates = doc["lessons"].to<JsonArray>();
   for (const int32_t day : lessons) dates.add(dateText(day));
@@ -125,7 +134,7 @@ bool Progress::read(JsonVariantConst doc) {
     at(key).passages = static_cast<uint8_t>(passages);
   }
   for (JsonVariantConst item : doc["done"].as<JsonArrayConst>()) {
-    if (readKey(item, key)) setDone(key, true);
+    if (readKey(item, key)) setDone(key, true, parseDate(item[2] | ""));
   }
   for (JsonVariantConst item : doc["lessons"].as<JsonArrayConst>()) {
     const DayNumber day = parseDate(item | "");

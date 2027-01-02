@@ -852,7 +852,8 @@ Copy a plan to the SD card as `/Bibles/reading-plan.txt`, beside your Bibles. **
 - While reading, press **Confirm** for the plan, or hold it for the Bible menu. Verse numbers and text settings are the same as in the [Bible](#54-bible-x4-classic-only). Your place in the Bible itself does not move.
 - Week 1 starts on the Sunday of the week you first open the plan, or on the next one from Wednesday on. Readings from past weeks count as readings to catch up. The plan never skips them.
 - The **S** box holds the Sunday readings. They never count as readings to catch up. On a Sunday the plan opens on them if you are caught up.
-- If the clock is not set, the plan works without dates and without Sunday readings.
+- The calendar icon on the Home screen gets a check mark when you have no readings to catch up and have finished one today, or all of this week's. A new day starts at 4 AM.
+- If the clock is not set, the plan works without dates, Sunday readings, and the check mark on Home.
 
 Progress stays on this device and is not synced.
 
