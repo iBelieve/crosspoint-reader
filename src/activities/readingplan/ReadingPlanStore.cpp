@@ -65,9 +65,17 @@ void loadProgress(readingplan::Guide& guide) {
   progressWritable = true;
   if (!Storage.exists(path.c_str())) return;
   JsonDocument doc;
-  if (!PersistableStoreBase::readDocFromFile(path.c_str(), doc)) {
+  const String json = Storage.readFile(path.c_str());
+  const DeserializationError error = deserializeJson(doc, json);
+  if (error) {
+    LOG_ERR("PLAN", "Could not read %s: %s", path.c_str(), error.c_str());
+    // An empty result may be a passing card error, so the file stays and nothing is saved over it.
+    progressWritable = false;
+    if (json.isEmpty() || error == DeserializationError::NoMemory) return;
     // Keep what may still be read by hand.
-    progressWritable = Storage.rename(path.c_str(), (path + ".bad").c_str());
+    const std::string bad = path + ".bad";
+    if (Storage.exists(bad.c_str())) Storage.remove(bad.c_str());
+    progressWritable = Storage.rename(path.c_str(), bad.c_str());
     return;
   }
   progressWritable = guide.progress.read(doc.as<JsonVariantConst>());
@@ -131,6 +139,8 @@ std::unique_ptr<readingplan::Guide> planStore::load() {
           static_cast<unsigned>(guide->lessons.size()), millis() - started);
   return guide;
 }
+
+void planStore::refreshToday(readingplan::Guide& guide) { guide.today = devotionalReader::today(); }
 
 bool planStore::save(const readingplan::Guide& guide) {
   if (!progressWritable) return false;

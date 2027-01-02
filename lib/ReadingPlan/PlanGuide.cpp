@@ -53,6 +53,14 @@ const Passage& Guide::passage(const Key key, const int index) const {
   return plan.passage(plan.reading(plan.find(key)), index);
 }
 
+bool Guide::isIn(const Key key, const bible::Index& index) const {
+  Range range;
+  for (int i = 0; i < passageCount(key); ++i) {
+    if (!resolvePassage(passage(key, i), index, range)) return false;
+  }
+  return true;
+}
+
 bool Guide::isDone(const Key key) const {
   return key.day == SUNDAY ? progress.isLessonDone(dateOf(key)) : progress.isDone(key);
 }
@@ -85,8 +93,10 @@ bool Guide::isUpToDate() const {
   if (allDone()) return true;
   if (today == NO_DAY || overdue() > 0) return false;
   const int week = currentWeek();
-  return progress.isDoneOn(today) || progress.isLessonDone(today) ||
-         (week > 0 && countOverdue(plan, progress, week + 1) == 0);
+  const DayNumber sunday = sundayOf(today + 1);  // today or tomorrow, when that is a Sunday
+  const bool sundayDone = sunday >= today && progress.isLessonDone(sunday) &&
+                          countOverdue(plan, progress, weekOn(progress.start, sunday)) == 0;
+  return progress.isDoneOn(today) || sundayDone || (week > 0 && countOverdue(plan, progress, week + 1) == 0);
 }
 
 Key Guide::opening() const {
@@ -123,7 +133,8 @@ Key Guide::stepWeek(const Key from, const int weeks) const {
     }
   }
   // An empty week: go on to the closest reading.
-  return step(target, weeks);
+  const Key near = step(target, weeks);
+  return has(near) ? near : from;
 }
 
 int firstVisibleWeek(const int week, const int rows, const int lastWeek) {

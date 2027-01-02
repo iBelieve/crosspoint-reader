@@ -210,7 +210,13 @@ void ReadingPlanActivity::buildReading(UiScreen& screen, const fui::Rect& area) 
     y += PASSAGE_GAP;
   }
   const int noteY = area.bottom() - smallLine;
-  for (int i = 0; i < guide->passageCount(chosen) && y + bodyLine <= noteY; ++i) {
+  const int bottom = noteY - CELL_GAP - smallLine;
+  const int count = guide->passageCount(chosen);
+  for (int i = 0; i < count && y + bodyLine <= bottom; ++i) {
+    if (i + 1 < count && y + 2 * bodyLine + PASSAGE_GAP > bottom) {
+      target.text(rect(area.x, y, area.width, bodyLine), "\xE2\x80\xA6", theme.bodyText);
+      break;
+    }
     const fui::Rect box = rect(area.x, y + (bodyLine - CHECK_BOX) / 2, CHECK_BOX, CHECK_BOX);
     target.stroke(box, fui::Paint::solid(fui::Color::Black), 2, 4);
     if (guide->isPassageRead(chosen, i)) planText::drawCheck(target, box, fui::Color::Black);
@@ -221,10 +227,12 @@ void ReadingPlanActivity::buildReading(UiScreen& screen, const fui::Rect& area) 
   }
   if (saveFailed) {
     snprintf(text, sizeof(text), "%s", tr(STR_PLAN_SAVE_FAILED));
+  } else if (!guide->isIn(chosen, *index)) {
+    snprintf(text, sizeof(text), tr(STR_PLAN_NOT_IN_BIBLE), index->id());
   } else {
     planText::pace(*guide, text, sizeof(text));
   }
-  target.text(rect(area.x, noteY - CELL_GAP - smallLine, area.width, smallLine), text, theme.smallText);
+  target.text(rect(area.x, bottom, area.width, smallLine), text, theme.smallText);
 }
 
 void ReadingPlanActivity::render(RenderLock&&) {
@@ -275,6 +283,7 @@ void ReadingPlanActivity::select(const Key key) {
 void ReadingPlanActivity::toggleDone() {
   {
     RenderLock lock;
+    planStore::refreshToday(*guide);
     guide->setDone(chosen, !guide->isDone(chosen));
     saveFailed = !planStore::save(*guide);
   }
@@ -282,6 +291,7 @@ void ReadingPlanActivity::toggleDone() {
 }
 
 void ReadingPlanActivity::read() {
+  if (!guide->isIn(chosen, *index)) return;  // the screen says so
   if (fromHome) {
     planReader::request(biblePath, chosen);
     activityManager.goToReader(biblePath);

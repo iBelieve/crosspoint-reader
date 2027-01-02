@@ -122,17 +122,17 @@ void ReadingDoneActivity::loop() {
     leave({});
     return;
   }
-  const bool swapped = mappedInput.isNavDirectionSwapped();
+  // A remote's clicks keep their direction in every orientation.
+  const bool swapped = mappedInput.isNavDirectionSwapped() && !mappedInput.hasRemoteClick();
   const bool left = mappedInput.wasReleased(Button::Left);
   const bool right = mappedInput.wasReleased(Button::Right);
-  const bool up = mappedInput.wasReleased(Button::Up);
-  const bool down = mappedInput.wasReleased(Button::Down);
-  if (swapped ? right || down : left || up) {
+  // The side buttons turn pages as they do in the reader.
+  if (mappedInput.wasReleased(Button::PageBack) || (swapped ? right : left)) {
     ActivityResult result;
     result.isCancelled = true;
     setResult(std::move(result));
     finish();
-  } else if (hasNext && (swapped ? left || up : right || down)) {
+  } else if (hasNext && (mappedInput.wasReleased(Button::PageForward) || (swapped ? left : right))) {
     leave(next);
   }
 }

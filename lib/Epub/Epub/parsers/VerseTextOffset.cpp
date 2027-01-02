@@ -176,6 +176,8 @@ VerseRange findVerseRange(const std::string& htmlPath, const int firstVerse, con
   scanner.targetVerse = firstVerse;
   scanner.lastVerse = lastVerse;
   scan(htmlPath, scanner);
+  // The chapter ends before the first verse, so nothing of it belongs to the range.
+  if (scanner.targetVerse > 0 && scanner.verse > 0) range.start = scanner.offset;
   return range;
 }
 

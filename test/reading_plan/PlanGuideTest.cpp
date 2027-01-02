@@ -89,6 +89,9 @@ TEST(PlanGuide, ReadsTheNextSundayOnSaturday) {
   EXPECT_TRUE(guide.isUpToDate());
   guide.today = START - 1;  // the plan starts tomorrow
   EXPECT_EQ(guide.opening(), (Key{1, SUNDAY}));
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, SUNDAY}, true);
+  EXPECT_TRUE(guide.isUpToDate());
   guide = sampleGuide(START + 13);  // a Sunday without readings is next
   for (const Key key : {Key{1, 1}, Key{1, 2}, Key{2, 1}}) guide.setDone(key, true);
   EXPECT_EQ(guide.opening(), (Key{4, 5}));
@@ -133,6 +136,21 @@ TEST(PlanGuide, IsUpToDateBeforeTheStartOrWithoutAClockOnlyAfterReading) {
   EXPECT_FALSE(guide.isUpToDate());
   for (const Key key : {Key{1, 2}, Key{2, 1}, Key{4, 5}}) guide.setDone(key, true);
   EXPECT_TRUE(guide.isUpToDate());
+}
+
+TEST(PlanGuide, KnowsWhichBibleHasAReading) {
+  const Guide guide = sampleGuide();
+  bible::Index index;
+  ASSERT_EQ(index.parse("crosspoint-bible\t1\nid\tNT\ntitle\tSome\nbook\tGEN\t50\tGenesis\tGenesis\n"),
+            bible::IndexStatus::Ok);
+  EXPECT_FALSE(guide.isIn({1, 1}, index));  // Matthew is missing
+  EXPECT_TRUE(guide.isIn({1, 2}, index));
+}
+
+TEST(PlanGuide, StaysPutWhenThereIsNoEarlierWeek) {
+  Guide guide;
+  ASSERT_EQ(parsePlan(guide.plan, PLAN_HEADER + "reading\t2\t1\t12\tGEN 1\n"), PlanStatus::Ok);
+  EXPECT_EQ(guide.stepWeek({2, 1}, -1), (Key{2, 1}));
 }
 
 TEST(PlanGuide, ASundayIsDoneWithItsLastPassage) {

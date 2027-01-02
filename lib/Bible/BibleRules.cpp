@@ -14,7 +14,8 @@ size_t selectMenuRows(const MenuRows offered, const size_t versionCount, MenuRow
   rows = static_cast<MenuRows>(rows & ~rowBit(MenuRow::Version));
   if (versionCount >= 2) rows = static_cast<MenuRows>(rows | rowBit(MenuRow::Version));
   if (inPlan) {
-    const int left = rowBit(MenuRow::Bookmarks) | rowBit(MenuRow::ViewClippings) | rowBit(MenuRow::Sync);
+    const int left = rowBit(MenuRow::ToggleBookmark) | rowBit(MenuRow::Bookmarks) | rowBit(MenuRow::ViewClippings) |
+                     rowBit(MenuRow::Sync);
     rows = static_cast<MenuRows>(rows & ~left);
   }
   size_t count = 0;

@@ -360,7 +360,7 @@ class EpubReaderActivity final : public ReaderActivity {
   bool turnPlanPassage(bool forward);
   bool skipPlanPassage(int amount);
   bool savePlanPlace(int spine, int page, int pageCount, std::optional<uint32_t> offset) const;
-  void openPlan();
+  void openPlan(readingplan::Key selected);
   void openPlanReading(readingplan::Key key);
   void showPlanDone();
   void carryPlanTo(const std::string& biblePath) const;

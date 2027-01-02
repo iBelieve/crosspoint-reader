@@ -50,6 +50,8 @@ void planReader::resume(const std::string& path) {
   pending.waking = true;
 }
 
+void planReader::cancel() { pending = {}; }
+
 bool planReader::reading() { return planOpen; }
 
 void EpubReaderActivity::loadPlan() {
@@ -71,6 +73,11 @@ void EpubReaderActivity::loadPlan() {
   }
   state->guide = planStore::load();
   if (!state->guide || !state->guide->has(request.key)) return;
+  if (request.waking && place.plan != state->guide->plan.id()) {  // another plan's week and day mean nothing here
+    place.open = false;
+    planStore::savePlace(place);
+    return;
+  }
   planState = std::move(state);
   if (!setPlanReading(request.key)) {
     planState.reset();
@@ -78,6 +85,7 @@ void EpubReaderActivity::loadPlan() {
   }
   planOpen = true;
   bibleState->inPlan = true;
+  bibleState->moved = false;  // arriving from another version is no move of the Bible itself
   bibleStore::rememberVersion(bibleState->index.id());
   fallbackSpineIndex = -1;  // the Bible's own saved place is not touched
 
@@ -122,6 +130,7 @@ bool EpubReaderActivity::setPlanReading(const Key key) {
     ranges.push_back(range);
   }
   if (ranges.empty()) return false;
+  bibleState->versionsScanned = false;  // the menu offers only versions with every passage
   state.key = key;
   state.ranges = std::move(ranges);
   state.passage = 0;
@@ -160,6 +169,7 @@ void EpubReaderActivity::startPlanPassage(const int passage, const bool atEnd) {
   nextPageNumber = 0;
   bookFinished = false;
   section.reset();
+  lastSavedSpineIndex = -1;  // the same page of the same chapter is a new place in another passage
   if (atEnd) pendingPageJump = std::numeric_limits<uint16_t>::max();
   noteBibleMove(false);
 }
@@ -187,6 +197,7 @@ bool EpubReaderActivity::turnPlanPassage(const bool forward) {
     return true;
   }
   if (!atPlanPassageEnd()) return false;
+  planStore::refreshToday(*state.guide);
   if (state.guide->finishPassage(state.key, state.passage) && !planStore::save(*state.guide)) {
     LOG_ERR("PLAN", "Could not save the progress");
     state.saveFailed = true;
@@ -243,10 +254,11 @@ void EpubReaderActivity::openPlanReading(const Key key) {
   startPlanPassage(planState->guide->nextPassage(key), false);
 }
 
-void EpubReaderActivity::openPlan() {
+void EpubReaderActivity::openPlan(const Key selected) {
   bibleState->deferredAction = -1;
-  auto plan = makeUniqueNoThrow<ReadingPlanActivity>(renderer, mappedInput, *planState->guide, bibleState->index,
-                                                     planState->key);
+  planStore::refreshToday(*planState->guide);
+  auto plan =
+      makeUniqueNoThrow<ReadingPlanActivity>(renderer, mappedInput, *planState->guide, bibleState->index, selected);
   if (!plan) {
     LOG_ERR("PLAN", "OOM: plan screen");
     return;
@@ -289,10 +301,14 @@ void EpubReaderActivity::showPlanDone() {
     }
     const auto& chosen = std::get<PlanReadingResult>(result.data);
     if (chosen.week == 0) {
-      openPlan();
+      openPlan(planState->key);
       return;
     }
     const Key next{chosen.week, chosen.day};
+    if (!planState->guide->isIn(next, bibleState->index)) {  // the plan screen says so
+      openPlan(next);
+      return;
+    }
     if (next == planState->key) {  // passages were skipped, so the same reading goes on
       RenderLock lock;
       startPlanPassage(planState->guide->nextPassage(next), false);

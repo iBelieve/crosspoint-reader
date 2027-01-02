@@ -29,6 +29,7 @@
 #include "util/BookProgress.h"
 #if CROSSPOINT_BIBLE
 #include "activities/devotional/DevotionalReaderHooks.h"
+#include "activities/readingplan/PlanReaderHooks.h"
 #include "activities/readingplan/ReadingPlanStore.h"
 #endif
 
@@ -280,6 +281,7 @@ void HomeActivity::onEnter() {
   Activity::onEnter();
 
 #if CROSSPOINT_BIBLE
+  planReader::cancel();
   hasPlan = planStore::installed();
   planUpToDate = hasPlan && planStore::isUpToDate();
   hasDevotional = devotionalReader::installed();

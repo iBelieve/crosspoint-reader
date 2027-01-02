@@ -17,6 +17,8 @@ bool installed();
 bool isUpToDate();
 // The plan with its progress, and today's date. nullptr when it is missing or invalid, which is logged.
 std::unique_ptr<readingplan::Guide> load();
+// Call before marking a reading, since a reader may stay open into the next day.
+void refreshToday(readingplan::Guide& guide);
 // False when the progress could not be saved.
 bool save(const readingplan::Guide& guide);
 

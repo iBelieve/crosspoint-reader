@@ -34,6 +34,8 @@ struct Guide {
 
   int passageCount(Key key) const;
   const Passage& passage(Key key, int index) const;
+  // True when the Bible has every passage of a reading.
+  bool isIn(Key key, const bible::Index& index) const;
   bool isDone(Key key) const;
   void setDone(Key key, bool done);
   bool isPassageRead(Key key, int index) const;
@@ -45,8 +47,8 @@ struct Guide {
   int overdue() const { return countOverdue(plan, progress, currentWeek()); }
   // The Sunday readings from sundayToOpen(), or the first unread reading, or the last one.
   Key opening() const;
-  // True when nothing is overdue and today's reading is done: any reading finished today, today's Sunday
-  // readings, or the whole week. Without a clock, only when the whole plan is done.
+  // True when nothing is overdue and today's reading is done: any reading finished today, the Sunday
+  // readings of today or tomorrow, or the whole week. Without a clock, only when the whole plan is done.
   bool isUpToDate() const;
   bool allDone() const { return progress.firstUnread(plan) < 0; }
 

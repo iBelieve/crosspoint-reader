@@ -245,6 +245,13 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
     currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
     cachedSpineIndex = currentSpineIndex;
     fallbackSpineIndex = currentSpineIndex;
+  } else if (bible::isPlaceFromOtherVersion(saved, bibleState->index)) {
+    // A reading of the plan changed the version, so the Bible's place comes along, as in a switch from the menu.
+    clearDeferredReposition();
+    currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
+    cachedSpineIndex = currentSpineIndex;
+    nextPageNumber = 0;
+    noteBibleMove(false);
   }
   LOG_INF("BIBLE", "Opened %s at spine %d", bibleState->index.id(), currentSpineIndex);
 }
@@ -363,6 +370,13 @@ void EpubReaderActivity::openBibleMenu() {
   if (!bibleState->versionsScanned) {
     bibleState->versions = bibleLibrary::findVersions(bookPath);
     bibleState->versionsScanned = true;
+    if (planState) {
+      std::erase_if(bibleState->versions, [this](const bible::Version& version) {
+        bible::Index other;
+        return version.id != bibleState->index.id() &&
+               (!bibleLibrary::readIndex(version.path, other) || !planState->guide->isIn(planState->key, other));
+      });
+    }
   }
   const bible::Index& index = bibleState->index;
   auto menu = makeUniqueNoThrow<EpubReaderMenuActivity>(
@@ -391,7 +405,7 @@ bool EpubReaderActivity::handleBibleAction(const Action action) {
   const MenuRow row = rowOf(action);
   if (row == MenuRow::GoToChapter) {
     if (planState) {
-      openPlan();
+      openPlan(planState->key);
     } else {
       openBiblePicker();
     }

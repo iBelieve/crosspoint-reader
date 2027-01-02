@@ -668,6 +668,9 @@ TEST_F(BibleVerseParser, ExcerptKeepsItsVersesAndTheirHeadings) {
   EXPECT_EQ(verses(5, 5), "Mark 1");
   EXPECT_EQ(verses(5, 6), "Mark 1 6 six");
   EXPECT_EQ(verses(7, 99), "Mark 1 Third 7 seven");
+  // The chapter ends before the first verse.
+  EXPECT_EQ(verses(8, 9), "Mark 1");
+  EXPECT_EQ(verses(8, 0), "Mark 1");
 }
 
 TEST_F(BibleVerseParser, ExcerptKeepsTheChaptersOffsets) {

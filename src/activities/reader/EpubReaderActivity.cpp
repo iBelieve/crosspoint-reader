@@ -1078,7 +1078,7 @@ void EpubReaderActivity::loop() {
     if (confirmLongPressed) {
       openReaderMenu();
     } else if (planState) {
-      openPlan();
+      openPlan(planState->key);
     } else {
       openBiblePicker();
     }
@@ -4095,12 +4095,18 @@ void EpubReaderActivity::loadCachedBookmarks() {
     return;
   }
 
+#if CROSSPOINT_BIBLE
+  if (planState) return;
+#endif
   BookmarkFile::load(epub->getPath(), cachedBookmarks);
   updateBookmarkFlag();
 }
 
 void EpubReaderActivity::addBookmark() {
   if (!epub) return;
+#if CROSSPOINT_BIBLE
+  if (planState) return;  // a reading shows no bookmarks, and saving would drop the Bible's own
+#endif
   int currentPage;
   int pageCount;
   CrossPointPosition position;

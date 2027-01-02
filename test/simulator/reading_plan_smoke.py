@@ -41,11 +41,13 @@ def sunday():
     return today() - timedelta(days=(today().weekday() + 1) % 7)
 
 
-def new_card(program, out, name, done=(), plan=PLAN):
+def new_card(program, out, name, done=(), plan=PLAN, sundays=False):
     card = Card(program, out, f"plan-{name}")
     (card.sd / "Bibles/reading-plan.txt").write_text(plan)
+    # On a Sunday its readings would open instead of the plan's.
     lessons = f"crosspoint-lectionary\t1\n{sunday():%Y-%m-%d}\tSmoke Sunday\tEXO 1:2-3\tJHN 1\n"
-    (card.sd / "Bibles/lectionary.txt").write_text(lessons)
+    if sundays:
+        (card.sd / "Bibles/lectionary.txt").write_text(lessons)
     progress = {"version": 1, "start": f"{sunday():%Y-%m-%d}", "done": list(done), "started": [], "lessons": []}
     card.save("plan-smoke.json", progress)
     return card
@@ -133,12 +135,19 @@ def case_wake(program, out):
 def case_switch(program, out):
     card = new_card(program, out, "switch")
     try:
+        # The second version has an old place of its own. The Bible was last read in the first one.
+        card.save("bible.json", {"version": 1, "bible": "BBB", "book": "GEN", "chapter": 2})
+        script = Script().screen("Daily Reading.*Settings").key("UP").key("UP").key("UP").key("ENTER")
+        card.run(go_home(script.screen(mark("B", "GEN", 2)).idle(500)))
+        card.save("bible.json", {"version": 1, "bible": "AAA", "book": "JHN", "chapter": 1})
         script = open_plan(FIRST_READING).key("ENTER").screen(mark("A", "GEN", 1))
         script.key("RIGHT").screen(mark("A", "JHN", 2, 30)).idle(500)
         script.key("ENTER", hold=700).screen("Reading Plan").key("DOWN").key("ENTER")
         script.screen("BBB Test Bible").key("DOWN").key("ENTER").screen(mark("B", "JHN", 2, 30)).key("RIGHT").screen(
             "Reading complete"
         )
+        # The Bible opens in the new version, at the chapter it was left at.
+        script = go_home(script).key("DOWN").key("DOWN").key("ENTER").screen(mark("B", "JHN", 1))
         card.run(go_home(script))
         check(done(card) == [[1, 1]], f"wrong readings done: {done(card)}")
     finally:
@@ -146,7 +155,7 @@ def case_switch(program, out):
 
 
 def case_sunday(program, out):
-    card = new_card(program, out, "sunday", done=[[1, d] for d in range(1, 6)])
+    card = new_card(program, out, "sunday", done=[[1, d] for d in range(1, 6)], sundays=True)
     try:
         # It opens by itself on the Sunday only. Later it is the box to the left of the week's first reading.
         if today().date() == sunday().date():
