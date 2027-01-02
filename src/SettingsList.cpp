@@ -6,6 +6,9 @@
 #include <string_view>
 
 #include "SettingLabels.h"
+#if CROSSPOINT_BIBLE
+#include "activities/contentsync/ContentSyncStore.h"
+#endif
 #if CROSSPOINT_FLASHCARDS
 #include "activities/flashcards/FlashcardSyncStore.h"
 #endif
@@ -36,6 +39,9 @@ struct SettingDef {
     KoText,
 #if CROSSPOINT_FLASHCARDS
     CardText,
+#endif
+#if CROSSPOINT_BIBLE
+    ContentText,
 #endif
     Builder
   };
@@ -120,6 +126,16 @@ constexpr SettingDef cardText(StrId nameId, SettingDef::TextAccess access, const
   SettingDef d = koString(nameId, access, key, flags);
   d.source = Source::CardText;
   d.category = StrId::STR_FLASHCARDS;
+  return d;
+}
+#endif
+
+#if CROSSPOINT_BIBLE
+// The same for ContentSyncStore.
+constexpr SettingDef contentText(StrId nameId, SettingDef::TextAccess access, const char* key, uint8_t flags = 0) {
+  SettingDef d = koString(nameId, access, key, flags);
+  d.source = Source::ContentText;
+  d.category = StrId::STR_CONTENT_SYNC;
   return d;
 }
 #endif
@@ -343,6 +359,18 @@ constexpr SettingDef SETTINGS_TABLE[] = {
              "flashcardsToken", OBFUSCATED),
 #endif
 
+#if CROSSPOINT_BIBLE
+    // --- Content sync (web-only; the device lists Sync Content once both are set) ---
+    contentText(
+        StrId::STR_FLASHCARDS_SERVICE_ADDRESS,
+        {[] { return CONTENT_SYNC_STORE.getUrl(); }, [](const std::string& v) { CONTENT_SYNC_STORE.setUrl(v); }},
+        "contentUrl"),
+    contentText(
+        StrId::STR_FLASHCARDS_TOKEN,
+        {[] { return CONTENT_SYNC_STORE.getToken(); }, [](const std::string& v) { CONTENT_SYNC_STORE.setToken(v); }},
+        "contentToken", OBFUSCATED),
+#endif
+
     // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
     koString(StrId::STR_KOREADER_USERNAME,
              {[] { return KOREADER_STORE.getUsername(); },
@@ -504,6 +532,14 @@ SettingInfo expand(const SettingDef& d) {
     s.stringSetter = [set = d.access.text.set](const std::string& v) {
       set(v);
       FLASHCARD_SYNC_STORE.saveToFile();
+    };
+#endif
+#if CROSSPOINT_BIBLE
+  } else if (d.source == Source::ContentText) {
+    s.stringGetter = d.access.text.get;
+    s.stringSetter = [set = d.access.text.set](const std::string& v) {
+      set(v);
+      CONTENT_SYNC_STORE.saveToFile();
     };
 #endif
   } else {

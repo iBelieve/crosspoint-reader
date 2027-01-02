@@ -153,6 +153,8 @@ add_subdirectory(glyph_bitmap)
 add_subdirectory(bmp_stream_writer)
 
 add_subdirectory(flashcards)
+add_subdirectory(service_access)
+add_subdirectory(content_sync)
 add_subdirectory(bible)
 add_subdirectory(devotional)
 add_subdirectory(reading_plan)

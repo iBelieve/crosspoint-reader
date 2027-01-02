@@ -8,7 +8,7 @@
 
 // Settings root: one row per SettingsSection, each opening a
 // SettingsActivity with that group's settings, then the tools that are not
-// on Home: File Transfer, the OPDS browser once a server is saved, Browse Files,
+// on Home: File Transfer, Sync Content once its service is set, the OPDS browser once a server is saved, Browse Files,
 // and Plugins while they are enabled.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none), e.g. returning to
@@ -16,7 +16,14 @@ class SettingsListActivity final : public UiListActivity {
   SettingsSection pendingSection;
 
   // What a row opens: a SettingsSection, or one of these.
-  enum Tool : int16_t { FILE_TRANSFER = SETTINGS_SECTION_COUNT, OPDS_BROWSER, BROWSE_FILES, PLUGINS, TOOL_END };
+  enum Tool : int16_t {
+    FILE_TRANSFER = SETTINGS_SECTION_COUNT,
+    SYNC_CONTENT,
+    OPDS_BROWSER,
+    BROWSE_FILES,
+    PLUGINS,
+    TOOL_END
+  };
   std::array<freeink::ui::ListItem, TOOL_END> rowItems_{};
   std::array<int16_t, TOOL_END> rowTargets_{};
   size_t rowCount_ = 0;

@@ -2,16 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
-#include <string_view>
 
 namespace flashcards {
-
-// Makes "https://host[:port][/path]" from what was typed, or "" if it cannot be
-// used. Plain http is refused unless `allowHttp`: it would show the token to the network.
-std::string normalizeServiceUrl(std::string_view typed, bool allowHttp);
-// Drops surrounding spaces. "" if what is left cannot go in a request header.
-std::string normalizeToken(std::string_view typed);
 
 // The two calls of the homelab service. Each returns the HTTP status, or 0 when
 // there was no complete reply.

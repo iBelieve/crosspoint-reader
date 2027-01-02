@@ -94,18 +94,34 @@ void loadProgress(readingplan::Guide& guide) {
   if (!progressWritable) LOG_ERR("PLAN", "%s has an unknown version", path.c_str());
 }
 
-void loadLessons(readingplan::Guide& guide) {
-  if (guide.progress.start < 0 || !Storage.exists(LECTIONARY_PATH)) return;
+// Adds the lessons to `guide`, unless it is null. False when the file is not valid.
+bool readLessons(const char* path, readingplan::Guide* guide) {
   bool started = false;
   readingplan::Lesson lesson;
-  const bool ok = readLines(LECTIONARY_PATH, [&](const std::string& line) {
+  const bool ok = readLines(path, [&](const std::string& line) {
     if (!started) return started = readingplan::isLectionaryHeader(line);
     if (line.empty() || line == "\r") return true;
     if (!readingplan::parseLesson(line, lesson)) return false;
-    guide.addLesson(lesson);
+    if (guide) guide->addLesson(lesson);
     return true;
   });
-  if (ok) return;
+  return ok && started;
+}
+
+bool readPlan(const char* path, readingplan::Plan& plan) {
+  int lines = 0;
+  const bool read = readLines(path, [&](const std::string& line) {
+    ++lines;
+    return plan.addLine(line) == readingplan::PlanStatus::Ok;
+  });
+  if (read && plan.finish() == readingplan::PlanStatus::Ok) return true;
+  LOG_ERR("PLAN", "%s is not valid, line %d", path, lines);
+  return false;
+}
+
+void loadLessons(readingplan::Guide& guide) {
+  if (guide.progress.start < 0 || !Storage.exists(LECTIONARY_PATH)) return;
+  if (readLessons(LECTIONARY_PATH, &guide)) return;
   LOG_ERR("PLAN", "%s is not valid", LECTIONARY_PATH);
   guide.lessons.clear();
 }
@@ -116,20 +132,20 @@ std::unique_ptr<readingplan::Guide> loadPlan() {
     LOG_ERR("PLAN", "OOM: plan");
     return nullptr;
   }
-  int lines = 0;
-  const bool read = readLines(PLAN_PATH, [&](const std::string& line) {
-    ++lines;
-    return guide->plan.addLine(line) == readingplan::PlanStatus::Ok;
-  });
-  if (!read || guide->plan.finish() != readingplan::PlanStatus::Ok) {
-    LOG_ERR("PLAN", "%s is not valid, line %d", PLAN_PATH, lines);
-    return nullptr;
-  }
+  if (!readPlan(PLAN_PATH, guide->plan)) return nullptr;
   guide->today = devotionalReader::today();
   loadProgress(*guide);
   return guide;
 }
 }  // namespace
+
+bool planStore::isReadable(const std::string& path, const char* file) {
+  if (path == LECTIONARY_PATH) return readLessons(file, nullptr);
+  if (path != PLAN_PATH) return true;
+  const auto plan = makeUniqueNoThrow<readingplan::Plan>();
+  if (!plan) LOG_ERR("PLAN", "OOM: plan");
+  return plan && readPlan(file, *plan);
+}
 
 bool planStore::installed() { return Storage.exists(PLAN_PATH); }
 
