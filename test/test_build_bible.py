@@ -44,6 +44,7 @@ def para(style, body):
 DIVISION = '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n'
 INDENT = "&#160;" * 5
 POETRY = '<p class="poetry">'
+INSET_POETRY = '<p class="poetry" style="margin-left: 1em">'
 PSALM_TITLE = '<p class="psalm-title">'
 LETTER = '<h4 class="letter">'
 NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
@@ -170,14 +171,24 @@ class BsbTest(unittest.TestCase):
             para("p", verse(1) + "He sang:") + para("q1", "One line,") + para("qr", "Selah") + para("p", "Then left.")
         )
         html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
-        self.assertEqual(html, f"<p>{v(1)}He sang:</p>\n{POETRY}One line,<br/>\n{INDENT}Selah</p>\n<p>Then left.</p>")
+        self.assertEqual(
+            html, f"<p>{v(1)}He sang:</p>\n{INSET_POETRY}One line,<br/>\n{INDENT}Selah</p>\n<p>Then left.</p>"
+        )
+
+    def test_poetry_is_set_in_only_where_most_of_the_chapter_is_prose(self):
+        prose = para("p", verse(1) + "x" * 30)
+        for lines, set_in in ((2, True), (3, False), (4, False)):
+            # A heading counts as neither prose nor poetry.
+            body = para("s1", "h" * 50) + prose + para("q1", "y" * 10) * lines
+            html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
+            self.assertEqual(INSET_POETRY in html, set_in, lines)
 
     def test_list_with_poetry_lines_is_a_list(self):
         for first, second in (("li1", "qr"), ("q1", "li1")):
             body = para(first, verse(1) + "Item.") + para(second, "Amen.") + '<para style="b"/>' + para("q1", "Song.")
             html = bb.parse_usx(usx("GEN", chapter(1) + body), "GEN")[0].html()
             self.assertTrue(html.startswith(f'<p class="list">{v(1)}Item.<br/>\n'), html)
-            self.assertTrue(html.endswith(f"Amen.</p>\n{POETRY}Song.</p>"), html)
+            self.assertTrue(html.endswith(f"Amen.</p>\n{INSET_POETRY}Song.</p>"), html)
 
     def test_kinds_of_title(self):
         def html(code, body):
@@ -235,7 +246,7 @@ class EhvTest(unittest.TestCase):
         body += "".join(para(s, s) for s in ("li", "li2", "li3"))
         self.assertEqual(
             self.html(body),
-            f"{POETRY}q<br/>\nq1<br/>\n{INDENT}q2<br/>\n{INDENT * 2}q3</p>\n"
+            f"{INSET_POETRY}q<br/>\nq1<br/>\n{INDENT}q2<br/>\n{INDENT * 2}q3</p>\n"
             f'<p class="list">li<br/>\n{INDENT}li2<br/>\n{INDENT * 2}li3</p>',
         )
 
@@ -243,7 +254,7 @@ class EhvTest(unittest.TestCase):
         body = para("mi", "Call.") + para("li2", "Answer.") + para("mi", "Next.") + para("q", "Song.")
         self.assertEqual(
             self.html(body),
-            f'<p class="inset list">Call.<br/>\n{INDENT}Answer.</p>\n<p class="inset">Next.</p>\n{POETRY}Song.</p>',
+            f'<p class="inset list">Call.<br/>\n{INDENT}Answer.</p>\n<p class="inset">Next.</p>\n{INSET_POETRY}Song.</p>',
         )
 
     def test_centered_lines_stay_together(self):
@@ -482,7 +493,7 @@ class KjvTest(unittest.TestCase):
         self.assertIn(
             f"<p>{v(1)}And the reader was <i>well</i> pleased.</p>\n"
             f"<p>Then came LORD. {v(2)}He said,</p>\n"
-            f"{POETRY}<i>go now</i><br/>\nhome.</p>",
+            f"{INSET_POETRY}<i>go now</i><br/>\nhome.</p>",
             html,
         )
         self.assertNotIn("FOOTNOTE", html)
@@ -541,7 +552,7 @@ class KjvTest(unittest.TestCase):
         text = "\\c 1\n\\p\n\\v 1 One.\n\\c 2\n\\p\n\\v 1 Two. He left.\n"
         layout = "\\c 1\n\\q1\n\\v 1 One.\n\\c 2\n\\v 1 Two.\n\\m He left.\n"
         self.assertEqual(
-            self.convert(text, layout), [f"{POETRY}{v(1)}One.</p>", f"{POETRY}{v(1)}Two.</p>\n<p>He left.</p>"]
+            self.convert(text, layout), [f"{POETRY}{v(1)}One.</p>", f"{INSET_POETRY}{v(1)}Two.</p>\n<p>He left.</p>"]
         )
 
     def test_new_block_despite_nb(self):
