@@ -93,7 +93,7 @@ class Plan {
 
   struct Date {
     Passage chapters;
-    uint16_t text;  // its place in dateText
+    uint16_t text = 0;  // its place in dateText
   };
 
   std::string planId;
