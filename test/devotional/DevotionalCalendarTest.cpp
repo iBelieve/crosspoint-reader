@@ -192,6 +192,14 @@ TEST(Devotional, StepsByMonth) {
   EXPECT_EQ(stepMonth(sparse, 2027, {1, 5}, 1), (Day{6, 10}));
   EXPECT_EQ(stepMonth(sparse, 2027, {6, 10}, -1), (Day{1, 5}));
   EXPECT_EQ(stepMonth(sparse, 2027, {6, 10}, 1), (Day{6, 10}));
+  // The file ends, or starts, within the next month.
+  DayMap autumn;
+  autumn.add(0, "day-10-12.xhtml");
+  autumn.add(1, "day-10-25.xhtml");
+  autumn.add(2, "day-11-05.xhtml");
+  autumn.add(3, "day-11-20.xhtml");
+  EXPECT_EQ(stepMonth(autumn, 2027, {10, 25}, 1), (Day{11, 20}));
+  EXPECT_EQ(stepMonth(autumn, 2027, {11, 5}, -1), (Day{10, 12}));
 }
 
 TEST(Devotional, SkipsWholeDays) {
