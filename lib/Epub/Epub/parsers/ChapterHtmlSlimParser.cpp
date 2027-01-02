@@ -3216,6 +3216,7 @@ void ChapterHtmlSlimParser::addExcerptVerses() {
   std::string verses = std::exchange(excerpt.verses, {});
   const char last = partWordBufferIndex > 0 ? partWordBuffer[partWordBufferIndex - 1] : ' ';
   verses.insert(0, 1, last >= '0' && last <= '9' ? ':' : ' ');
+  if (currentTextBlock) currentTextBlock->setSourceLimit(visibleTextOffset);
   syntheticCharacterData = true;
   characterData(this, verses.data(), static_cast<int>(verses.size()));
   syntheticCharacterData = false;
@@ -3229,6 +3230,7 @@ void ChapterHtmlSlimParser::addExcerptNote() {
   const XML_Char* attributes[] = {"style", "text-align:center;text-indent:0;font-size:0.8em;margin:0", nullptr};
   syntheticCharacterData = true;
   startElement(this, "p", attributes);
+  if (currentTextBlock) currentTextBlock->setSourceLimit(visibleTextOffset);
   characterData(this, note.data(), static_cast<int>(note.size()));
   endElement(this, "p");
   syntheticCharacterData = false;

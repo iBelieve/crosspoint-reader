@@ -747,6 +747,16 @@ TEST_F(BibleVerseParser, TitleNamesTheVersesOfAnExcerpt) {
   EXPECT_EQ(part.find(first).style, whole.find("Mark").style);
   EXPECT_EQ(part.find("4").style, whole.find("Mark").style);
   EXPECT_EQ(part.find("three").start, whole.find("three").start);
+  // What the reader adds ends where the title does, so highlights and clippings of the text below leave it out.
+  const uint32_t titleEnd = whole.find("1").end;
+  EXPECT_EQ(part.find(first).start, whole.find("1").start);
+  EXPECT_EQ(part.find(first).end, titleEnd);
+  for (const char* added : {"4", "c.", "30", "AD"}) {
+    EXPECT_EQ(part.find(added).start, titleEnd) << added;
+    EXPECT_EQ(part.find(added).end, titleEnd) << added;
+  }
+  EXPECT_EQ(part.find("Second").start, whole.find("Second").start);
+  EXPECT_EQ(part.find("Second").end, whole.find("Second").end);
   write("<h2 class=\"chapter\">Jude</h2><p>" + verse(1) + "one " + verse(2) + "two</p>");
   excerpt = {"", 0, ChapterExcerpt::TO_THE_END, "2"};
   EXPECT_EQ(layout(false).text(), "Jude 2 1 one 2 two");

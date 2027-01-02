@@ -79,6 +79,7 @@ class ParsedText {
   };
   std::vector<uint16_t> wordVisibleOffsetDeltas;
   uint32_t visibleOffsetBase = 0;
+  uint32_t sourceLimit = UINT32_MAX;
   std::vector<VisibleOffsetRebase> visibleOffsetRebases;
   // Sparse NFC source positions, in small nothrow chunks rather than a large contiguous array.
   struct AbsorbedSourceChunk {
@@ -191,6 +192,9 @@ class ParsedText {
                                              (smallCaps ? EpdFontFamily::SMALL_CAPS : 0));
   }
   std::string getRubyTextAt(size_t index) const { return index < rubyTexts.size() ? rubyTexts[index] : std::string(); }
+  // Text that layout adds after this source offset gets an empty range there, so that it never overlaps the
+  // text that follows.
+  void setSourceLimit(const uint32_t offset) { sourceLimit = offset; }
   void suppressFirstLineIndent() { firstLineConsumed = true; }
 #if CROSSPOINT_BIBLE
   // Wrapped lines start where the line's text starts: after its first-line indent and leading spaces.

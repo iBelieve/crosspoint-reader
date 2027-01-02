@@ -1989,7 +1989,7 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     if (logical + 1 < words.size() && visibleOffsetAt(logical + 1) > start) {
       end = std::min(end, visibleOffsetAt(logical + 1));
     }
-    sourceRanges.push_back({start, end});
+    sourceRanges.push_back({std::min(start, sourceLimit), std::min(end, sourceLimit)});
   }
 
   if (!lineHasFocusSplit) {

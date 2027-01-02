@@ -387,7 +387,9 @@ bool ClipSelectionActivity::buildSelectedText(const int first, const int last, s
     char separator = '\0';
     if (i > 0) {
       const WordBox& previous = words[order[i - 1]];
-      const bool sourceKnown = previous.endOffset != UINT32_MAX && current.startOffset != UINT32_MAX;
+      // Text that layout added, such as a reading's verses in the title, has an empty range.
+      const bool added = previous.startOffset == previous.endOffset || current.startOffset == current.endOffset;
+      const bool sourceKnown = !added && previous.endOffset != UINT32_MAX && current.startOffset != UINT32_MAX;
       const bool separated = sourceKnown ? current.startOffset > previous.endOffset
                                          : current.row != previous.row || current.x > previous.x + previous.width + 2;
       if (current.paragraphStart) {
