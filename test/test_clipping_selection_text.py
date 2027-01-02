@@ -624,6 +624,21 @@ int main() {
   expect(activity, 0, 7, "אחד alpha beta שני واحد gamma delta اثنان");
   activity.words[4].paragraphStart = true;
   expect(activity, 0, 7, "אחד alpha beta שני\nواحد gamma delta اثنان");
+  // Text that layout added to a title has an empty range at the title's end.
+  const auto loadTitle = [&activity](const std::vector<std::string>& title, const int dashGap) {
+    loadLine(activity, title, false);
+    for (int i = 1; i < 5; ++i) activity.words[i].startOffset = activity.words[i].endOffset = 9;
+    activity.words[1].startOffset = 8;
+    activity.words[2].x = activity.words[1].x + activity.words[1].width + dashGap;
+    activity.words[3].paragraphStart = true;
+  };
+  const std::vector<std::string> title{"Mark", "1:3–", "4", "c.", "30"};
+  loadTitle(title, 0);
+  expect(activity, 0, 4, "Mark 1:3–4\nc. 30");
+  for (int i = 2; i < 5; ++i) ++activity.words[i].row;  // the title wraps after the dash
+  expect(activity, 0, 4, "Mark 1:3–4\nc. 30");
+  std::swap(activity.words[3].x, activity.words[4].x);  // right to left
+  expect(activity, 3, 4, "c. 30");
   const std::vector<std::string> plain{"one", "two"};
   loadLine(activity, plain, false);
   activity.words[0].startOffset = activity.words[0].endOffset = UINT32_MAX;

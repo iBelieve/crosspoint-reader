@@ -1043,6 +1043,7 @@ void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, cons
     // already have a text block running and it is empty - just reuse it
     if (currentTextBlock->isEmpty()) {
       if (paragraphEnd) currentTextBlock->resetFirstLineIndent();
+      currentTextBlock->setSourceLimit(UINT32_MAX);
       // The reused block may have been created for a different kind of text.
       currentTextBlock->setHyphenationEnabled(blockHyphenationEnabled(blockStyle));
       // The stack accumulates horizontal margins and text properties from ancestors.
@@ -3212,7 +3213,7 @@ bool ChapterHtmlSlimParser::outsideExcerpt(const uint32_t offset) const {
 
 // "Matthew 2" becomes "Matthew 2:1–12". A title without a chapter number, such as "Jude", takes a space.
 void ChapterHtmlSlimParser::addExcerptVerses() {
-  if (excerpt.verses.empty()) return;
+  if (excerpt.verses.empty() || skipUntilDepth < depth) return;
   std::string verses = std::exchange(excerpt.verses, {});
   const char last = partWordBufferIndex > 0 ? partWordBuffer[partWordBufferIndex - 1] : ' ';
   verses.insert(0, 1, last >= '0' && last <= '9' ? ':' : ' ');

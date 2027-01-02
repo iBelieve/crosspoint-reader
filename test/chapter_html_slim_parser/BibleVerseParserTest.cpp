@@ -762,6 +762,19 @@ TEST_F(BibleVerseParser, TitleNamesTheVersesOfAnExcerpt) {
   EXPECT_EQ(layout(false).text(), "Jude 2 1 one 2 two");
 }
 
+TEST_F(BibleVerseParser, HiddenTitleLeavesTheTextItsOffsets) {
+  loadCss("h2 { display: none; }");
+  write(CHAPTER);
+  bibleLayout = true;
+  const Layout whole = layout(false);
+  const VerseRange range = findVerseRange(path, 3, 4);
+  excerpt = {"", range.start, range.end, range.verses};
+  const Layout part = layout(false);
+  EXPECT_EQ(part.text(), "Second 3 three 4 four");
+  EXPECT_EQ(part.find("Second").end, whole.find("Second").end);
+  EXPECT_EQ(part.find("three").end, whole.find("three").end);
+}
+
 TEST_F(BibleVerseParser, NoteStandsUnderTheChapterTitle) {
   loadCss("h2 { margin: 0 0 1em 0; } h3 { text-align: left; }");
   write(CHAPTER);
