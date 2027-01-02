@@ -58,6 +58,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #if CROSSPOINT_BIBLE
+#include "activities/contentsync/ContentSyncStore.h"
 #include "activities/devotional/DevotionalReaderHooks.h"
 #include "activities/readingplan/PlanReaderHooks.h"
 #endif
@@ -959,6 +960,9 @@ void setup() {
   KOREADER_STORE.loadFromFile();
 #if CROSSPOINT_FLASHCARDS
   FLASHCARD_SYNC_STORE.loadFromFile();
+#endif
+#if CROSSPOINT_BIBLE
+  CONTENT_SYNC_STORE.loadFromFile();
 #endif
   OPDS_STORE.loadFromFile();
   OPDS_TOKENS.loadFromFile();

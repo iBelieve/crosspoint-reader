@@ -10,13 +10,14 @@
 // Credential stores no web request (file manager, plugin endpoints) or plugin
 // manifest may read or write: their passwords are obfuscated with a device
 // key, so the files must stay on the device. Mirrors the getFilePath() of
-// WifiCredentialStore, OpdsServerStore, KOReaderCredentialStore and
-// FlashcardSyncStore. Prefix
+// WifiCredentialStore, OpdsServerStore, KOReaderCredentialStore,
+// FlashcardSyncStore and ContentSyncStore. Prefix
 // match, so the stores' temp/backup siblings are covered too.
 namespace protectedpaths {
 
 inline constexpr const char* SENSITIVE_FILES[] = {"/.crosspoint/wifi.json", "/.crosspoint/opds.json",
-                                                  "/.crosspoint/koreader.json", "/.crosspoint/flashcards.json"};
+                                                  "/.crosspoint/koreader.json", "/.crosspoint/flashcards.json",
+                                                  "/.crosspoint/content-sync.json"};
 
 // The name SdFat opens for a path segment: it skips leading spaces and drops
 // trailing dots and spaces.

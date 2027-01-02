@@ -416,6 +416,10 @@ jobs:
         if: matrix.env == 'simulator_x4c'
         run: python3 test/simulator/reading_plan_smoke.py .pio/build/simulator_x4c/program --out sim-artifacts
 
+      - name: Run content sync smoke test
+        if: matrix.env == 'simulator_x4c'
+        run: python3 test/simulator/content_sync_smoke.py .pio/build/simulator_x4c/program --out sim-artifacts
+
       - name: Upload screenshots and log
         if: always()
         uses: actions/upload-artifact@v6

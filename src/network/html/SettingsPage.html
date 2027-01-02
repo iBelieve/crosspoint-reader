@@ -366,11 +366,14 @@
       }
 
       showWebToast('Settings saved successfully!', false);
-      if (changes.flashcardsUrl) {
+      if (changes.flashcardsUrl || changes.contentUrl) {
         // A new address clears the token, so show whether there still is one.
         await loadSettings();
-        if (!findSetting('flashcardsToken').hasPassword) {
+        if (changes.flashcardsUrl && !findSetting('flashcardsToken').hasPassword) {
           showWebToast('Saved. Enter the flashcards access token too.', false);
+        }
+        if (changes.contentUrl && !findSetting('contentToken').hasPassword) {
+          showWebToast('Saved. Enter the content access token too.', false);
         }
       }
       btn.textContent = 'Save Settings';

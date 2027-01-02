@@ -50,6 +50,9 @@
 #include "WifiCredentialStore.h"
 #include "WifiPowerSaveGuard.h"
 #include "activities/RenderLock.h"
+#if CROSSPOINT_BIBLE
+#include "activities/contentsync/ContentSyncStore.h"
+#endif
 #if CROSSPOINT_FLASHCARDS
 #include "activities/flashcards/FlashcardSyncStore.h"
 #endif
@@ -1608,12 +1611,14 @@ void CrossPointWebServer::handlePostSettings() {
   DictionaryRegistry::discover(dictionaries);
   const auto& settings = getSettingsList(&sdFontSystem.registry(), &dictionaries);
 
-#if CROSSPOINT_FLASHCARDS
-  if (doc["flashcardsUrl"].is<const char*>() && !FlashcardSyncStore::isUsableUrl(doc["flashcardsUrl"])) {
+#if CROSSPOINT_FLASHCARDS || CROSSPOINT_BIBLE
+  for (const char* key : {"flashcardsUrl", "contentUrl"}) {
+    if (!doc[key].is<const char*>() || ServiceAccess::isUsableUrl(doc[key])) continue;
     server->send(400, "text/plain", String(tr(STR_FLASHCARDS_SERVICE_ADDRESS)) + ": " + tr(STR_FLASHCARDS_BAD_ADDRESS));
     return;
   }
-  if (doc["flashcardsToken"].is<const char*>() && !FlashcardSyncStore::isUsableToken(doc["flashcardsToken"])) {
+  for (const char* key : {"flashcardsToken", "contentToken"}) {
+    if (!doc[key].is<const char*>() || ServiceAccess::isUsableToken(doc[key])) continue;
     server->send(400, "text/plain", String(tr(STR_FLASHCARDS_TOKEN)) + ": " + tr(STR_FLASHCARDS_BAD_TOKEN));
     return;
   }

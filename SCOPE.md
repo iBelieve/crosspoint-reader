@@ -27,7 +27,8 @@ owner will use on the device regularly.
     in the installed Bible, with progress tracking and Sunday readings.
 * **Other interactive apps** when they suit an e-ink screen and the device's
   buttons: short, mostly static screens and little animation.
-* **Sync or import for those apps** (for example deck or progress import) when
+* **Sync or import for those apps** (for example deck or progress import, or
+  Bibles and plans from the owner's content service) when
   the app needs it. Wi-Fi stays on only while the screen that uses it is open.
 
 ## 3. Out of scope, or ask first

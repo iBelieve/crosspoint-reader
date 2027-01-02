@@ -11,6 +11,9 @@
 // See docs/reading-plan-format.md.
 namespace planStore {
 
+// Whether this firmware can read `file` as the plan or lectionary that belongs at `path`.
+// True for any other path.
+bool isReadable(const std::string& path, const char* file);
 // True when the card has a plan, valid or not.
 bool installed();
 // True when today's reading is done and nothing is overdue, for the Home icon. Does not start the plan.

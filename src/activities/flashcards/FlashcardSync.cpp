@@ -6,6 +6,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <SecureHttpClient.h>
+#include <ServiceRoots.h>
 
 #include <string>
 #include <utility>
@@ -13,7 +14,6 @@
 #include "CrossPointState.h"
 #include "FlashcardSession.h"
 #include "FlashcardSyncStore.h"
-#include "IsrgRoots.h"
 #include "network/WifiPowerSaveGuard.h"
 
 namespace {
@@ -24,7 +24,7 @@ constexpr uint32_t REPLY_TIMEOUT_MS = 120000;
 class HttpCardService final : public flashcards::CardService {
  public:
   explicit HttpCardService(std::function<bool()> cancelled) : cancelled(std::move(cancelled)) {
-    http.setCACert(ISRG_ROOTS);
+    http.setCACert(SERVICE_ROOTS);
     http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
   }
 

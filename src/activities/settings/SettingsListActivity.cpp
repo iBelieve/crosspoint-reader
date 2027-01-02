@@ -11,6 +11,10 @@
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
 #include "SettingsActivity.h"
+#if CROSSPOINT_BIBLE
+#include "activities/contentsync/ContentSyncActivity.h"
+#include "activities/contentsync/ContentSyncStore.h"
+#endif
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
@@ -66,6 +70,9 @@ void SettingsListActivity::rebuildRows() {
     addRow(static_cast<int16_t>(i), SETTINGS_SECTION_TITLES[i], *SECTION_ICONS[i]);
   }
   addRow(FILE_TRANSFER, StrId::STR_FILE_TRANSFER, icon_upload_32);
+#if CROSSPOINT_BIBLE
+  if (CONTENT_SYNC_STORE.isSet()) addRow(SYNC_CONTENT, StrId::STR_CONTENT_SYNC, icon_refresh_cw_32);
+#endif
   if (OPDS_STORE.hasServers()) addRow(OPDS_BROWSER, StrId::STR_OPDS_BROWSER, icon_book_32);
   addRow(BROWSE_FILES, StrId::STR_BROWSE_FILES, icon_folder_32);
   // Listed while enabled even with none installed: Plugin Hub installs from there.
@@ -99,6 +106,11 @@ void SettingsListActivity::activateIndex(const int index) {
     case FILE_TRANSFER:
       openTool(makeUniqueNoThrow<CrossPointWebServerActivity>(renderer, mappedInput));
       break;
+#if CROSSPOINT_BIBLE
+    case SYNC_CONTENT:
+      openTool(makeUniqueNoThrow<ContentSyncActivity>(renderer, mappedInput));
+      break;
+#endif
     case OPDS_BROWSER:
       openTool(OpdsServerListActivity::createBrowser(renderer, mappedInput));
       break;

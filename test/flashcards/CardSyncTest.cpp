@@ -217,27 +217,3 @@ TEST_F(CardSyncTest, SendsTheSameAnswersAgainAfterAFailure) {
   EXPECT_GT(service.received[1].size(), service.received[0].size());
   EXPECT_EQ(oldAnswers().count, 0u);
 }
-
-TEST(NormalizeServiceUrl, AcceptsWhatPeopleType) {
-  EXPECT_EQ(normalizeServiceUrl("cards.example.com", false), "https://cards.example.com");
-  EXPECT_EQ(normalizeServiceUrl("  https://cards.example.com/ \n", false), "https://cards.example.com");
-  EXPECT_EQ(normalizeServiceUrl("https://example.com:8443/cards//", false), "https://example.com:8443/cards");
-}
-
-TEST(NormalizeServiceUrl, NeverSendsTheTokenUnencrypted) {
-  EXPECT_EQ(normalizeServiceUrl("http://cards.example.com", false), "");
-  EXPECT_EQ(normalizeServiceUrl("http://127.0.0.1:5000", true), "http://127.0.0.1:5000");
-}
-
-TEST(NormalizeServiceUrl, RefusesWhatIsNotAnAddress) {
-  for (const char* typed : {"", "  ", "https://", "https:///", "/cards", "ftp://example.com", "a b", "x.com?a=b",
-                            "x.com#a", "user@x.com", "x.com\r\nHost: y"}) {
-    EXPECT_EQ(normalizeServiceUrl(typed, true), "") << typed;
-  }
-}
-
-TEST(NormalizeToken, RemovesOnlySurroundingSpaces) {
-  EXPECT_EQ(normalizeToken(" abc123\n"), "abc123");
-  EXPECT_EQ(normalizeToken(""), "");
-  EXPECT_EQ(normalizeToken("abc\r\nX-Evil: 1"), "");
-}
