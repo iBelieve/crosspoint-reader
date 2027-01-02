@@ -413,6 +413,25 @@ TEST_F(BibleVerseParser, JustifiedLinesKeepTheSameGapAfterEveryVerseNumber) {
   EXPECT_LE(*fixed.begin(), 4);
 }
 
+TEST_F(BibleVerseParser, PoetryInProseWrapsAtItsInlineMargin) {
+  loadCss("p.inset { margin: 0 0 0 1.5em; }");
+  const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
+  write("<p>flush</p><p class=\"inset\">inset</p><p class=\"poetry\" style=\"margin-left: 1.5em\">start " + line +
+        "</p>");
+  bibleLayout = true;
+  const Layout out = layout(false);
+  const int margin = out.find("inset").x;
+  EXPECT_GT(margin, out.find("flush").x);
+  std::map<int, int> lineStarts;
+  for (const auto& w : out.words) {
+    if (w.y < out.find("start").y) continue;
+    const auto [it, added] = lineStarts.emplace(w.y, w.x);
+    if (!added) it->second = std::min(it->second, w.x);
+  }
+  EXPECT_GT(lineStarts.size(), 1u);
+  for (const auto& [y, x] : lineStarts) EXPECT_EQ(x, margin) << y;
+}
+
 TEST_F(BibleVerseParser, InsetParagraphsAndListsKeepTheirMargin) {
   loadCss("p.inset { margin: 0 0 0 1.5em; } span.sc { font-variant: small-caps; }");
   const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";

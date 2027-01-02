@@ -183,6 +183,10 @@ BLOCK_TAGS = {
 }
 ITALIC_KINDS = {"range", "note", "psalm-title"}
 BEFORE_CHAPTER = {"division", "range"}
+PROSE_KINDS = {"p", "inset", "inset2", "inset3", "list", "inset-list"}
+# An inline style, because the firmware compares the class with exactly "poetry".
+# The same margin as p.inset.
+INSET_POETRY = ' style="margin-left: 1.5em"'
 STYLE_TAGS = {"i": "i", "r": 'span class="roman"', "c": 'span class="sc"', "s": "sup"}
 
 
@@ -289,11 +293,23 @@ class Chapter:
     def verses(self):
         return [item for run in self.runs() for item in run if isinstance(item, int)]
 
+    def mostly_prose(self):
+        """Whether the chapter has more prose than poetry, so that its poetry is set in from the margin."""
+        prose = poetry = 0
+        for kind, lines in self.blocks:
+            length = sum(len(plain(run)) for _, run in lines)
+            if kind == "poetry":
+                poetry += length
+            elif kind in PROSE_KINDS:
+                prose += length
+        return prose > poetry
+
     def html(self, heading=None):
         # A Psalm's number and title read as one heading, with little space between them.
         titled = next((kind for kind, _ in self.blocks if kind not in BEFORE_CHAPTER), None) == "psalm-section"
         name = "chapter psalm" if titled else "chapter"
         chapter = f'<h2 class="{name}">{escape(heading)}</h2>' if heading else None
+        inset = self.mostly_prose()
         out = []
         for kind, lines in self.blocks:
             tag, name = BLOCK_TAGS[kind]
@@ -302,6 +318,8 @@ class Chapter:
                 chapter = None
             body = "<br/>\n".join(INDENT * indent + render_run(run, kind in ITALIC_KINDS) for indent, run in lines)
             start = f'{tag} class="{name}"' if name else tag
+            if inset and kind == "poetry":
+                start += INSET_POETRY
             out.append(f"<{start}>{body}</{tag}>")
         return "\n".join(out)
 
