@@ -91,8 +91,10 @@ bool Guide::isUpToDate() const {
 
 Key Guide::opening() const {
   if (progress.start >= 0 && today != NO_DAY) {
-    const Key sunday{static_cast<uint8_t>(currentWeek()), SUNDAY};
-    if (lesson(sunday) && opensToSunday(plan, progress, progress.start, today)) return sunday;
+    const DayNumber sunday = sundayToOpen(plan, progress, progress.start, today);
+    const int week = sunday == NO_DAY ? 0 : weekOn(progress.start, sunday);
+    const Key key{static_cast<uint8_t>(week), SUNDAY};
+    if (week > 0 && week <= lastWeek() && lesson(key)) return key;
   }
   const int unread = progress.firstUnread(plan);
   return plan.reading(unread < 0 ? plan.count() - 1 : unread).key;

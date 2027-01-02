@@ -71,9 +71,11 @@ int countOverdue(const Plan& plan, const Progress& progress, const int week) {
   return count;
 }
 
-bool opensToSunday(const Plan& plan, const Progress& progress, const DayNumber start, const DayNumber today) {
-  return weekday(today) == 0 && !progress.isLessonDone(today) &&
-         countOverdue(plan, progress, weekOn(start, today)) == 0;
+DayNumber sundayToOpen(const Plan& plan, const Progress& progress, const DayNumber start, const DayNumber today) {
+  const DayNumber sunday = sundayOf(today + 1);
+  const bool opens =
+      sunday >= today && !progress.isLessonDone(sunday) && countOverdue(plan, progress, weekOn(start, sunday)) == 0;
+  return opens ? sunday : NO_DAY;
 }
 
 bool isLectionaryHeader(const std::string_view line) { return withoutReturn(line) == "crosspoint-lectionary\t1"; }

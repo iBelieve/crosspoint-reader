@@ -29,8 +29,9 @@ int weekOn(DayNumber start, DayNumber today);
 DayNumber sundayOfWeek(DayNumber start, int week);
 // Unread readings from the weeks before `week`.
 int countOverdue(const Plan& plan, const Progress& progress, int week);
-// True when the plan opens to today's Sunday readings: only on the day itself, unread, and with nothing overdue.
-bool opensToSunday(const Plan& plan, const Progress& progress, DayNumber start, DayNumber today);
+// The Sunday whose readings the plan opens to: today, or tomorrow on a Saturday. NO_DAY unless they are
+// unread and every reading from the weeks before that Sunday is done.
+DayNumber sundayToOpen(const Plan& plan, const Progress& progress, DayNumber start, DayNumber today);
 
 inline constexpr size_t MAX_LECTIONARY_PASSAGES = 8;
 

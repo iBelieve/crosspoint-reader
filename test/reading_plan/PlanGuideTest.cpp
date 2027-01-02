@@ -76,6 +76,24 @@ TEST(PlanGuide, OpensToSundayOnlyWhenCaughtUp) {
   EXPECT_EQ(guide.opening(), (Key{4, 5}));
 }
 
+TEST(PlanGuide, ReadsTheNextSundayOnSaturday) {
+  Guide guide = sampleGuide(START + 6);
+  guide.setDone({1, 1}, true);
+  EXPECT_EQ(guide.opening(), (Key{1, 2}));
+  guide.setDone({1, 2}, true);
+  EXPECT_EQ(guide.opening(), (Key{2, SUNDAY}));
+  EXPECT_TRUE(guide.finishPassage({2, SUNDAY}, 0));
+  EXPECT_EQ(guide.opening(), (Key{2, 1}));
+  guide.today = START + 7;
+  EXPECT_EQ(guide.opening(), (Key{2, 1}));
+  EXPECT_TRUE(guide.isUpToDate());
+  guide.today = START - 1;  // the plan starts tomorrow
+  EXPECT_EQ(guide.opening(), (Key{1, SUNDAY}));
+  guide = sampleGuide(START + 13);  // a Sunday without readings is next
+  for (const Key key : {Key{1, 1}, Key{1, 2}, Key{2, 1}}) guide.setDone(key, true);
+  EXPECT_EQ(guide.opening(), (Key{4, 5}));
+}
+
 TEST(PlanGuide, IsUpToDateOnceTodaysReadingIsDone) {
   Guide guide = sampleGuide(START + 1);
   EXPECT_FALSE(guide.isUpToDate());

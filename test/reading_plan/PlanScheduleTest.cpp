@@ -67,14 +67,29 @@ TEST(PlanSchedule, OpensToSundayOnlyWhenCaughtUp) {
   const DayNumber start = day("2027-01-03");
   const DayNumber sunday = day("2027-01-10");
   Progress progress;
-  EXPECT_TRUE(opensToSunday(plan, progress, start, start));
+  EXPECT_EQ(sundayToOpen(plan, progress, start, start), start);
   progress.setDone({1, 1}, true);
-  EXPECT_FALSE(opensToSunday(plan, progress, start, sunday));
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), NO_DAY);
   progress.setDone({1, 2}, true);
-  EXPECT_TRUE(opensToSunday(plan, progress, start, sunday));
-  EXPECT_FALSE(opensToSunday(plan, progress, start, sunday + 1));
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), sunday);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday + 1), NO_DAY);
   progress.setLessonDone(sunday, true);
-  EXPECT_FALSE(opensToSunday(plan, progress, start, sunday));
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), NO_DAY);
+}
+
+TEST(PlanSchedule, OpensToTheNextSundayOnASaturdayOnceTheWeekIsDone) {
+  const Plan plan = samplePlan();
+  const DayNumber start = day("2027-01-03");
+  const DayNumber sunday = day("2027-01-10");
+  Progress progress;
+  EXPECT_EQ(sundayToOpen(plan, progress, start, start - 1), start);  // the day before the plan starts
+  progress.setDone({1, 1}, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
+  progress.setDone({1, 2}, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), sunday);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 2), NO_DAY);
+  progress.setLessonDone(sunday, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
 }
 
 TEST(PlanSchedule, ReadsLessons) {

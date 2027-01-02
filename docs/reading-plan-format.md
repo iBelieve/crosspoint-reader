@@ -79,7 +79,8 @@ A plan week begins on Sunday. Week 1 begins on the Sunday of the week in which
 the plan is first opened, or on the next one from Wednesday on. A reading is
 overdue once its week has ended. The plan opens on the first unread reading. On
 a Sunday it opens that day's lectionary readings instead, if they are unread and
-nothing is overdue. Lectionary readings are never overdue.
+nothing is overdue. On a Saturday it opens the next day's, if they are unread and
+this week's readings are done too. Lectionary readings are never overdue.
 
 ## Layout
 
