@@ -152,7 +152,7 @@ Each paragraph of poetry is written like this:
   a line that starts with them. The converter indents the second line of a couplet
   by five no-break spaces.
 - Poetry in a chapter that is mostly prose, such as a prophecy quoted in Matthew,
-  also has `style="margin-left: 1.5em"`, the margin of an inset paragraph. In a
+  also has `style="margin-left: 1em"`, the margin of an inset paragraph. In a
   chapter that is mostly poetry, such as a Psalm or Exodus 15, it starts at the
   margin, so that fewer lines wrap. The converter compares the length of the text
   in each. The style is inline because the firmware compares the class exactly.

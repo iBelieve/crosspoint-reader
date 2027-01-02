@@ -414,9 +414,9 @@ TEST_F(BibleVerseParser, JustifiedLinesKeepTheSameGapAfterEveryVerseNumber) {
 }
 
 TEST_F(BibleVerseParser, PoetryInProseWrapsAtItsInlineMargin) {
-  loadCss("p.inset { margin: 0 0 0 1.5em; }");
+  loadCss("p.inset { margin: 0 0 0 1em; }");
   const std::string line = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike";
-  write("<p>flush</p><p class=\"inset\">inset</p><p class=\"poetry\" style=\"margin-left: 1.5em\">start " + line +
+  write("<p>flush</p><p class=\"inset\">inset</p><p class=\"poetry\" style=\"margin-left: 1em\">start " + line +
         "</p>");
   bibleLayout = true;
   const Layout out = layout(false);

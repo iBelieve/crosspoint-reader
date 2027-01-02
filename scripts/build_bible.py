@@ -135,9 +135,9 @@ h4.letter { font-style: normal; font-weight: bold; text-align: center; margin: 0
 p.psalm-title { font-style: italic; text-align: center; margin: 0; }
 p.note { font-style: italic; text-align: center; margin: 0; }
 p.center { text-align: center; margin: 0; }
-p.inset { margin: 0 0 0 1.5em; }
-p.inset2 { margin: 0 0 0 3em; }
-p.inset3 { margin: 0 0 0 4.5em; }
+p.inset { margin: 0 0 0 1em; }
+p.inset2 { margin: 0 0 0 2.5em; }
+p.inset3 { margin: 0 0 0 4em; }
 span.roman { font-style: normal; }
 span.sc { font-variant: small-caps; }
 """
@@ -186,7 +186,7 @@ BEFORE_CHAPTER = {"division", "range"}
 PROSE_KINDS = {"p", "inset", "inset2", "inset3", "list", "inset-list"}
 # An inline style, because the firmware compares the class with exactly "poetry".
 # The same margin as p.inset.
-INSET_POETRY = ' style="margin-left: 1.5em"'
+INSET_POETRY = ' style="margin-left: 1em"'
 STYLE_TAGS = {"i": "i", "r": 'span class="roman"', "c": 'span class="sc"', "s": "sup"}
 
 

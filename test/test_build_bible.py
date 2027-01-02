@@ -44,7 +44,7 @@ def para(style, body):
 DIVISION = '<h1>BOOK I</h1>\n<p class="range"><i>Psalms 1–2</i></p>\n'
 INDENT = "&#160;" * 5
 POETRY = '<p class="poetry">'
-INSET_POETRY = '<p class="poetry" style="margin-left: 1.5em">'
+INSET_POETRY = '<p class="poetry" style="margin-left: 1em">'
 PSALM_TITLE = '<p class="psalm-title">'
 LETTER = '<h4 class="letter">'
 NOTE = '<note style="f" caller="+"><char style="fr">1:1</char><char style="ft">FOOTNOTE</char></note>'
