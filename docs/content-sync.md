@@ -21,8 +21,10 @@ The row appears in Settings once both are saved. They are kept in
 
 ## Calls
 
-Both need `Authorization: Bearer <token>` and HTTPS with a Let's Encrypt
-certificate.
+The service is a Cloudflare Worker. Both calls need `Authorization: Bearer <token>`
+and HTTPS. The reader trusts only the roots in `lib/ServiceAccess/ServiceRoots.h`,
+which are the ones Cloudflare uses. If Cloudflare takes up another, syncing fails
+until that root is added.
 
 `GET /api/v1/files` returns the list, at most 65,536 bytes and 256 files:
 

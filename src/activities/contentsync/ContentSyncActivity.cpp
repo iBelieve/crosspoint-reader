@@ -9,6 +9,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <SecureHttpClient.h>
+#include <ServiceRoots.h>
 #include <WiFi.h>
 
 #include <algorithm>
@@ -20,7 +21,6 @@
 #include "MappedInputManager.h"
 #include "Sha256.h"
 #include "SilentRestart.h"
-#include "activities/flashcards/IsrgRoots.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -76,7 +76,7 @@ std::string resultText(const contentsync::Result& result) {
 class ContentSyncActivity::ReaderHost final : public contentsync::Host {
  public:
   explicit ReaderHost(ContentSyncActivity& screen) : screen(screen) {
-    http.setCACert(ISRG_ROOTS);
+    http.setCACert(SERVICE_ROOTS);
     http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
   }
 
