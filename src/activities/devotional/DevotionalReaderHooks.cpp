@@ -172,16 +172,15 @@ void EpubReaderActivity::loadDevotional() {
   }
 
   const devotional::Entry today = devotionalToday();
+  const std::string date = dateText(state.today);
+  const bool openedToday = loadSaved().opened == date;
+  // Waking or syncing later today keeps the place, in another year's file too.
+  if (state.today.year != 0 && !openedToday) state.openedDate = date;
   int target = -1;
   if (arrived.path == bookPath) {
     target = arrived.lastPage ? count - 1 : state.days.spineFor(arrived.day);
-    // Waking later today keeps this place.
-    if (today.start >= 0) state.openedDate = dateText(state.today);
   } else if (today.start >= 0) {
-    const std::string date = dateText(state.today);
-    const bool openedToday = loadSaved().opened == date;
     target = devotional::openingSpine(currentSpineIndex, today, openedToday, fromHome);
-    if (!openedToday) state.openedDate = date;
   }
   if (target < 0) return;
   clearDeferredReposition();

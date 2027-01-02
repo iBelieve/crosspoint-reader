@@ -196,6 +196,8 @@ def case_old_year(program, out):
     try:
         add_year(card, today().year - 2)
         card.run(go_home(open_from_home("No devotional for this year")))
+        # That counts as today's opening, so waking stays in this file.
+        check(card.load("devotional.json")["opened"] == f"{today():%Y-%m-%d}", "the opening was not saved")
     finally:
         card.close()
 

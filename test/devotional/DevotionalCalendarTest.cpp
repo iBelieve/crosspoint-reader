@@ -270,5 +270,6 @@ TEST(Devotional, SyncKeepsTodayOverAnotherDay) {
   EXPECT_FALSE(todayWins(today, 5, 5));
   EXPECT_FALSE(todayWins(today, 5, 6));
   EXPECT_FALSE(todayWins(today, 4, 3));
+  EXPECT_FALSE(todayWins(today, 5, -1));
   EXPECT_FALSE(todayWins({}, -1, 3));
 }

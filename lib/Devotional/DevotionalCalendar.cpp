@@ -193,7 +193,7 @@ int openingSpine(const int saved, const Entry today, const bool openedToday, con
 }
 
 bool todayWins(const Entry today, const int local, const int remote) {
-  return today.contains(local) && !today.contains(remote);
+  return remote >= 0 && today.contains(local) && !today.contains(remote);
 }
 
 }  // namespace devotional

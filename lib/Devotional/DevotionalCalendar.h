@@ -104,6 +104,7 @@ int skipDay(const DayMap& days, int year, int spine, bool atStart, int delta);
 int openingSpine(int saved, Entry today, bool openedToday, bool fromHome);
 
 // True when sync should upload today's entry over a place outside it, although nobody turned a page.
+// `remote` is -1 when its place in the book is unknown.
 bool todayWins(Entry today, int local, int remote);
 
 }  // namespace devotional
