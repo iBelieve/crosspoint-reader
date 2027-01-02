@@ -229,6 +229,7 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
   state->hideVerses = !saved.verseNumbers;
   bibleState = std::move(state);
 
+  bibleState->placeCarried = bible::isPlaceFromOtherVersion(saved, bibleState->index);
   if (arrival.path == bookPath) {
     clearDeferredReposition();
     currentSpineIndex = bibleState->index.spineIndex(bibleState->index.chapterAt(arrival.spine));
@@ -245,13 +246,13 @@ void EpubReaderActivity::loadBible(const bool progressLoaded) {
     currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
     cachedSpineIndex = currentSpineIndex;
     fallbackSpineIndex = currentSpineIndex;
-  } else if (bible::isPlaceFromOtherVersion(saved, bibleState->index)) {
+  } else if (bibleState->placeCarried) {
     // A reading of the plan changed the version, so the Bible's place comes along, as in a switch from the menu.
+    // It is not a move for sync, since it was read earlier.
     clearDeferredReposition();
     currentSpineIndex = bibleState->index.spineIndex(bible::savedChapter(saved, bibleState->index));
     cachedSpineIndex = currentSpineIndex;
     nextPageNumber = 0;
-    noteBibleMove(false);
   }
   LOG_INF("BIBLE", "Opened %s at spine %d", bibleState->index.id(), currentSpineIndex);
 }
@@ -283,6 +284,14 @@ void EpubReaderActivity::noteBibleDrawn() {
 }
 
 void EpubReaderActivity::saveFirstBibleMove() {
+  if (bibleState->placeCarried && bibleState->moveDrawn) {
+    // Once the page shows, or a crash would bring the old chapter back at the next opening.
+    RenderLock lock;
+    bibleState->placeCarried = false;
+    if (!bibleState->inPlan) {
+      bibleStore::rememberPlace(bibleState->index, bibleState->index.chapterAt(currentSpineIndex));
+    }
+  }
   if (bibleState->firstMoveSaved || !bibleState->moved || !bibleState->moveDrawn) return;
   bibleState->firstMoveSaved = true;
   bibleStore::noteMoved(bibleState->index.id(), bookPath, bibleState->movedAt);

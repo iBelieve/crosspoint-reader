@@ -57,6 +57,21 @@ bool readLines(const char* path, Take take) {
 
 std::string progressPath(const readingplan::Guide& guide) { return "/.crosspoint/plan-" + guide.plan.id() + ".json"; }
 
+bool isEmptyFile(const std::string& path) {
+  HalFile file;
+  return Storage.openFileForRead("PLAN", path, file) && file.size() == 0;
+}
+
+// Keeps a damaged file, which may still be read by hand, beside any earlier ones.
+bool setAside(const std::string& path) {
+  constexpr int MAX_KEPT = 9;
+  for (int i = 1; i <= MAX_KEPT; ++i) {
+    const std::string bad = path + ".bad" + std::to_string(i);
+    if (!Storage.exists(bad.c_str())) return Storage.rename(path.c_str(), bad.c_str());
+  }
+  return Storage.remove(path.c_str());
+}
+
 void loadProgress(readingplan::Guide& guide) {
   const std::string path = progressPath(guide);
   const std::string temp = path + ".tmp";
@@ -71,11 +86,8 @@ void loadProgress(readingplan::Guide& guide) {
     LOG_ERR("PLAN", "Could not read %s: %s", path.c_str(), error.c_str());
     // An empty result may be a passing card error, so the file stays and nothing is saved over it.
     progressWritable = false;
-    if (json.isEmpty() || error == DeserializationError::NoMemory) return;
-    // Keep what may still be read by hand.
-    const std::string bad = path + ".bad";
-    if (Storage.exists(bad.c_str())) Storage.remove(bad.c_str());
-    progressWritable = Storage.rename(path.c_str(), bad.c_str());
+    if ((json.isEmpty() && !isEmptyFile(path)) || error == DeserializationError::NoMemory) return;
+    progressWritable = setAside(path);
     return;
   }
   progressWritable = guide.progress.read(doc.as<JsonVariantConst>());
@@ -140,7 +152,10 @@ std::unique_ptr<readingplan::Guide> planStore::load() {
   return guide;
 }
 
-void planStore::refreshToday(readingplan::Guide& guide) { guide.today = devotionalReader::today(); }
+void planStore::refreshToday(readingplan::Guide& guide) {
+  const readingplan::DayNumber today = devotionalReader::today();
+  if (today != readingplan::NO_DAY) guide.today = today;  // the clock may fail to answer once
+}
 
 bool planStore::save(const readingplan::Guide& guide) {
   if (!progressWritable) return false;
