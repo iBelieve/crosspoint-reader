@@ -576,10 +576,10 @@ TEST_F(BibleVerseParser, StylesheetDecidesHeadingWeightAndTitleAlignment) {
   EXPECT_EQ(bible.find("Title").align, CssTextAlign::Center);
   EXPECT_EQ(bible.find("prose").align, CssTextAlign::Justify);
 
-  // Other books keep bold headings and the reader's alignment.
+  // Other books follow the heading weight too, but keep the reader's alignment.
   bibleLayout = false;
   const Layout ordinary = layout(false);
-  EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::BOLD_ITALIC);
+  EXPECT_EQ(ordinary.find("First").style, EpdFontFamily::ITALIC);
   EXPECT_EQ(ordinary.find("Title").align, CssTextAlign::Justify);
 }
 
@@ -594,7 +594,7 @@ TEST_F(BibleVerseParser, DevotionalHeadingsFollowTheCssWeight) {
   EXPECT_EQ(devotional.find("Text").style, EpdFontFamily::REGULAR);
 
   devotionalLayout = false;
-  EXPECT_EQ(layout(false).find("Theme").style, EpdFontFamily::BOLD_ITALIC);
+  EXPECT_EQ(layout(false).find("Theme").style, EpdFontFamily::ITALIC);
 }
 
 TEST_F(BibleVerseParser, DevotionalIndentsOnlyProse) {

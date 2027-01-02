@@ -518,7 +518,7 @@ void ImageBlock::render(GfxRenderer& renderer, const int logicalX, const int log
   LOG_DBG("IMG", "Decode successful");
 }
 
-bool ImageBlock::serialize(HalFile& file) {
+bool ImageBlock::serialize(serialization::BufferedFileWriter& file) {
   serialization::writeString(file, imagePath);
   // An over-long zip path is dropped; the block then shows its placeholder.
   serialization::writeString(file, serialization::keyOrEmpty(srcPath));
