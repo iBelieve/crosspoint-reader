@@ -8,7 +8,7 @@ namespace {
 
 // Feeds both classes as the input manager and a screen do. The screen is ready at `readyAt`.
 struct Screen {
-  uint32_t readyAt;
+  uint32_t readyAt = 0;
   PowerButtonClickInput clicks{};
   EarlyPowerClick guard{};
   Click seen = Click::None;
