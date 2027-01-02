@@ -79,8 +79,10 @@ void FlashcardSyncActivity::sync() {
   status = flashcardSync::run([this, &cancelled, &readAt] {
     if (cancelled || millis() - readAt < BUTTON_READ_MS) return cancelled;
     readAt = millis();
-    mappedInput.update(true);  // a power click is kept for the main loop
-    cancelled = mappedInput.isPressed(MappedInputManager::Button::Back);
+    mappedInput.update(true);
+    // A power click that acts as Back is only reported as an edge, for one update.
+    cancelled = mappedInput.isPressed(MappedInputManager::Button::Back) ||
+                mappedInput.wasPressed(MappedInputManager::Button::Back);
     return cancelled;
   });
 }

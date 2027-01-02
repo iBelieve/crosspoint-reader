@@ -314,6 +314,14 @@ void FlashcardStudyActivity::loop() {
     for (const Button button : {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down}) {
       if (mappedInput.isPressed(button)) mappedInput.suppressNextRelease(button);
     }
+    // The same for a power click that acts as one of them. Holding power still sleeps.
+    const auto isButton = [](const uint8_t action) {
+      return action == CrossPointSettings::PWR_CONFIRM || action == CrossPointSettings::PWR_BACK;
+    };
+    if ((isButton(SETTINGS.shortPwrBtn) || isButton(SETTINGS.doublePwrBtn)) &&
+        !mappedInput.suppressPowerAfterRestart()) {
+      mappedInput.beginPowerInput(false, mappedInput.isPowerHeld());
+    }
     return;
   }
   if (menu.isActive()) {
