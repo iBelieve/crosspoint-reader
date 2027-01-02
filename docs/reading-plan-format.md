@@ -75,27 +75,30 @@ last line for a date.
 
 ## Calendar
 
-A plan week begins on Sunday. Week 1 begins on the Sunday of the week in which
-the plan is first opened, or on the next one from Wednesday on. A reading is
+A plan week runs from Monday to Sunday, so the weekend is there for catching up.
+Week 1 begins on the Monday of the week in which the plan is first opened, or on
+the next one from Thursday on. A reading is
 overdue once its week has ended. The plan opens on the first unread reading. On
 a Sunday it opens that day's lectionary readings instead, if they are unread and
-nothing is overdue. On a Saturday it opens the next day's, if they are unread and
-this week's readings are done too. Lectionary readings are never overdue.
+every reading up to that week is done. On a Saturday it opens the next day's in
+the same way. Lectionary readings are never overdue. Those dated before
+week 1 are left out.
 
 ## Layout
 
 A reading's chapters are laid out apart from the Bible's own, because they leave
-out the verses outside the passage and carry the date. Their cache files are
+out the verses outside the passage and carry the date. The title of a chapter that
+is read in part names the verses, such as `Matthew 2:1–12`. Their cache files are
 named `<chapter>-<hash>.bin` in the Bible's `sections` cache folder, where the
-hash covers the range and the date. Text offsets are the same in both.
+hash covers the range, the title and the date. Text offsets are the same in both.
 
 ## Home icon
 
 The calendar on Home has a check mark when no reading from a past week is unread
 and one of these is true:
 
-- a reading, or today's Sunday reading, was finished today;
-- all of this week's readings are done;
+- a reading was finished today;
+- all of this week's readings are done, and on a Sunday the lectionary readings too;
 - the whole plan is done.
 
 Otherwise it is blank. A day starts at 4 AM. Without a clock only a finished plan
@@ -106,11 +109,12 @@ has the check mark.
 Each plan has its own file, `/.crosspoint/plan-<id>.json`:
 
 ```json
-{"version":1,"start":"2027-01-03","done":[[1,1,"2027-01-04"],[1,2]],"started":[[1,3,1]],
+{"version":1,"start":"2027-01-04","done":[[1,1,"2027-01-04"],[1,2]],"started":[[1,3,1]],
  "lessons":["2027-01-10"]}
 ```
 
-`start` is the Sunday that week 1 begins on. `lessons` holds the dates of finished
+`start` is the Monday that week 1 begins on. Plans started by the first firmware
+have the Sunday before it, which is read as that Monday. `lessons` holds the dates of finished
 lectionary readings. `done` lists the week and day of each finished reading,
 and the date it was finished when the clock was set. `started` lists readings
 with some passages read, and a number whose bits say which: 1 for the first

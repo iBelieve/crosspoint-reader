@@ -43,6 +43,11 @@ constexpr int READING_LINES = 7;
 fui::Rect rect(const int x, const int y, const int width, const int height) {
   return {static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(width), static_cast<int16_t>(height)};
 }
+
+// The left edge of a day's box within the screen's body.
+int cellX(const int day, const int rowHeight) {
+  return SIDE_MARGIN + LABEL_WIDTH + (day - 1) * rowHeight + (day == readingplan::SUNDAY ? SUNDAY_GAP : 0);
+}
 }  // namespace
 
 ReadingPlanActivity::ReadingPlanActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -97,12 +102,13 @@ void ReadingPlanActivity::buildScreen(UiScreen& screen) {
   const fui::Rect names = screen.takeTop(static_cast<int16_t>(smallLine + CELL_GAP), 0);
   const fui::Rect body = screen.body();
   const int cells = body.width - 2 * SIDE_MARGIN - LABEL_WIDTH - SUNDAY_GAP;
-  const int cell = std::min(MAX_CELL, cells / (readingplan::DAYS_PER_WEEK + 1) - CELL_GAP);
+  const int cell = std::min(MAX_CELL, cells / readingplan::SUNDAY - CELL_GAP);
   const int rowHeight = cell + CELL_GAP;
   const int rows = std::clamp((body.height - READING_LINES * line) / rowHeight, 1, WEEKS_SHOWN);
   if (cell <= 0) return;
   if (!guide->lessons.empty()) {
-    screen.target().text(rect(body.x + SIDE_MARGIN + LABEL_WIDTH, names.y, cell, smallLine), tr(STR_SUN), heading);
+    screen.target().text(rect(body.x + cellX(readingplan::SUNDAY, rowHeight), names.y, cell, smallLine), tr(STR_SUN),
+                         heading);
   }
   buildWeeks(screen, body, rows, rowHeight);
   const int below = body.y + rows * rowHeight + CELL_GAP;
@@ -126,7 +132,7 @@ void ReadingPlanActivity::buildProblem(UiScreen& screen) const {
 }
 
 void ReadingPlanActivity::weekLabel(const int week, char* text, const size_t size) const {
-  const readingplan::DayNumber date = guide->dateOf({static_cast<uint8_t>(week), readingplan::SUNDAY});
+  const readingplan::DayNumber date = guide->dateOf(week);
   if (date == readingplan::NO_DAY) {
     snprintf(text, size, tr(STR_PLAN_WEEK), week);
   } else {
@@ -159,12 +165,10 @@ void ReadingPlanActivity::buildWeeks(UiScreen& screen, const fui::Rect& area, co
       const int width = target.measureText(theme.smallText.font, label, theme.smallText).width;
       target.fill(rect(area.x + SIDE_MARGIN, labelY + line + 1, width, 3), fui::Paint::solid(fui::Color::Black));
     }
-    for (int day = readingplan::SUNDAY; day <= readingplan::DAYS_PER_WEEK; ++day) {
+    for (int day = 1; day <= readingplan::SUNDAY; ++day) {
       const Key key{static_cast<uint8_t>(week), static_cast<uint8_t>(day)};
       if (!guide->has(key)) continue;
-      const int x =
-          area.x + SIDE_MARGIN + LABEL_WIDTH + day * rowHeight + (day == readingplan::SUNDAY ? 0 : SUNDAY_GAP);
-      const fui::Rect box = rect(x, y, cell, cell);
+      const fui::Rect box = rect(area.x + cellX(day, rowHeight), y, cell, cell);
       const bool selected = key == chosen;
       const bool done = guide->isDone(key);
       char number[4];

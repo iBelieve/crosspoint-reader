@@ -37,18 +37,23 @@ FIRST_READING = "Week 1, reading 1"
 
 
 def sunday():
-    """This week's Sunday."""
-    return today() - timedelta(days=(today().weekday() + 1) % 7)
+    """The Sunday that this week ends on."""
+    return today() + timedelta(days=6 - today().weekday())
 
 
 def new_card(program, out, name, done=(), plan=PLAN, sundays=False):
     card = Card(program, out, f"plan-{name}")
     (card.sd / "Bibles/reading-plan.txt").write_text(plan)
-    # On a Sunday its readings would open instead of the plan's.
     lessons = f"crosspoint-lectionary\t1\n{sunday():%Y-%m-%d}\tSmoke Sunday\tEXO 1:2-3\tJHN 1\n"
     if sundays:
         (card.sd / "Bibles/lectionary.txt").write_text(lessons)
-    progress = {"version": 1, "start": f"{sunday():%Y-%m-%d}", "done": list(done), "started": [], "lessons": []}
+    progress = {
+        "version": 1,
+        "start": f"{sunday() - timedelta(days=6):%Y-%m-%d}",
+        "done": list(done),
+        "started": [],
+        "lessons": [],
+    }
     card.save("plan-smoke.json", progress)
     return card
 
@@ -88,7 +93,7 @@ def case_read(program, out):
         check(done(card) == [], f"a skipped passage counted as read: {done(card)}")
         check(any(shows(s, "Genesis 1 c. 4000 BC 1 ") for s in screens), "no date under the chapter's title")
         part = next(s for s in screens if mark("A", "JHN", 2, 30) in s)
-        check(shows(part, "John 2 c. 27 AD 30 "), f"wrong start of the passage: {part}")
+        check(shows(part, "John 2:30– 31 c. 27 AD 30 "), f"wrong start of the passage: {part}")
         check(mark("A", "JHN", 2, 31) in part and mark("A", "JHN", 2, 32) not in part, f"wrong verses: {part}")
         check(card.load("bible.json")["chapter"] == 0, "the reading moved the Bible's own place")
         check(card.load("recent.json")["books"][0]["path"] == "/Regular.txt", "the Bible entered recent books")
@@ -157,11 +162,9 @@ def case_switch(program, out):
 def case_sunday(program, out):
     card = new_card(program, out, "sunday", done=[[1, d] for d in range(1, 6)], sundays=True)
     try:
-        # It opens by itself on the Sunday only. Later it is the box to the left of the week's first reading.
-        if today().date() == sunday().date():
-            script = open_plan("Smoke Sunday")
-        else:
-            script = open_plan("Week 2, reading 1").key("UP").screen("Week 1, reading 1").key("LEFT")
+        # It opens by itself on the weekend only. Before that it is the box after the week's last reading.
+        weekend = today().weekday() >= 5
+        script = open_plan("Smoke Sunday") if weekend else open_plan("Week 2, reading 1").key("LEFT")
         script.screen("Smoke Sunday.*Exodus 1:2.*3").key("ENTER").screen(mark("A", "EXO", 1, 2))
         script.key("RIGHT").screen(mark("A", "JHN", 1)).key("RIGHT").screen("Reading complete.*Next: week 2")
         screens = card.run(go_home(script))

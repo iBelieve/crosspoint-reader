@@ -88,14 +88,14 @@ TEST(PlanProgress, RoundTrips) {
   progress.setDone({1, 2}, true);
   progress.setDone({1, 1}, true);
   progress.finishPassage(plan.reading(2), 1);
-  progress.start = 20821;
+  progress.start = 20822;
   progress.setLessonDone(20828, true);
   progress.setLessonDone(20828, true);
   progress.setLessonDone(20835, true);
   progress.setLessonDone(20835, false);
   const std::string text = save(progress);
   EXPECT_EQ(text,
-            R"({"version":1,"start":"2027-01-03","done":[[1,1],[1,2]],"started":[[2,1,2]],"lessons":["2027-01-10"]})");
+            R"({"version":1,"start":"2027-01-04","done":[[1,1],[1,2]],"started":[[2,1,2]],"lessons":["2027-01-10"]})");
   Progress loaded;
   ASSERT_TRUE(load(loaded, text.c_str()));
   EXPECT_EQ(save(loaded), text);
@@ -135,4 +135,13 @@ TEST(PlanProgress, SkipsBadEntriesAndRefusesOtherVersions) {
   EXPECT_EQ(save(progress), R"({"version":1,"done":[[1,1]],"started":[],"lessons":[]})");
   EXPECT_FALSE(load(progress, R"({"version":2,"done":[[1,1]]})"));
   EXPECT_FALSE(load(progress, R"([])"));
+}
+
+TEST(PlanProgress, MovesAPlanThatStartedOnASundayToTheNextDay) {
+  Progress progress;
+  ASSERT_TRUE(load(progress, R"({"version":1,"start":"2027-01-03","done":[[1,1]]})"));
+  EXPECT_EQ(progress.start, 20822);
+  EXPECT_TRUE(progress.isDone({1, 1}));
+  ASSERT_TRUE(load(progress, R"({"version":1,"start":"2027-01-04"})"));
+  EXPECT_EQ(progress.start, 20822);
 }

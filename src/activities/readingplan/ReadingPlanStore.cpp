@@ -136,6 +136,10 @@ bool planStore::installed() { return Storage.exists(PLAN_PATH); }
 bool planStore::isUpToDate() {
   const unsigned long started = millis();
   const auto guide = loadPlan();
+  // Only a Sunday has lectionary readings to finish.
+  if (guide && guide->today != readingplan::NO_DAY && guide->today == readingplan::sundayOf(guide->today)) {
+    loadLessons(*guide);
+  }
   const bool upToDate = guide && guide->isUpToDate();
   LOG_INF("PLAN", "%s in %lu ms", upToDate ? "Up to date" : "Reading due", millis() - started);
   return upToDate;
@@ -176,9 +180,9 @@ planStore::Place planStore::loadPlace() {
   JsonDocument doc;
   if (!Storage.exists(PLACE_PATH) || !PersistableStoreBase::readDocFromFile(PLACE_PATH, doc)) return place;
   const int week = doc["week"] | 0;
-  const int day = doc["day"] | -1;
-  if ((doc["version"] | 0) != PLACE_VERSION || week < 1 || week > readingplan::MAX_WEEKS || day < readingplan::SUNDAY ||
-      day > readingplan::DAYS_PER_WEEK) {
+  const int day = doc["day"] | 0;
+  if ((doc["version"] | 0) != PLACE_VERSION || week < 1 || week > readingplan::MAX_WEEKS || day < 1 ||
+      day > readingplan::SUNDAY) {
     return place;
   }
   place.plan = doc["plan"] | "";

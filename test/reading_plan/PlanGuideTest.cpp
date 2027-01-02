@@ -6,7 +6,7 @@
 using namespace readingplan;
 
 namespace {
-constexpr DayNumber START = 20821;  // Sunday, January 3, 2027
+constexpr DayNumber START = 20822;  // Monday, January 4, 2027
 
 Lesson lesson(const char* line) {
   Lesson parsed;
@@ -22,11 +22,12 @@ Guide sampleGuide(const DayNumber today = START) {
   if (today != NO_DAY) guide.progress.start = START;
   guide.today = today;
   guide.addLesson(lesson("2026-12-27\tToo Early\tLUK 1"));
-  guide.addLesson(lesson("2027-01-03\tDawn\tLUK 1"));
-  guide.addLesson(lesson("2027-01-03\tDay\tISA 1\tLUK 2"));
-  guide.addLesson(lesson("2027-01-06\tA Wednesday\tLUK 3"));
-  guide.addLesson(lesson("2027-01-10\tNext\tLUK 4"));
-  guide.addLesson(lesson("2027-01-31\tToo Late\tLUK 5"));
+  guide.addLesson(lesson("2027-01-03\tBefore\tLUK 6"));
+  guide.addLesson(lesson("2027-01-10\tDawn\tLUK 1"));
+  guide.addLesson(lesson("2027-01-10\tDay\tISA 1\tLUK 2"));
+  guide.addLesson(lesson("2027-01-13\tA Wednesday\tLUK 3"));
+  guide.addLesson(lesson("2027-01-17\tNext\tLUK 4"));
+  guide.addLesson(lesson("2027-02-07\tToo Late\tLUK 5"));
   return guide;
 }
 }  // namespace
@@ -48,6 +49,7 @@ TEST(PlanGuide, StartsOnceWithAClock) {
 TEST(PlanGuide, KeepsTheSundaysOfThePlan) {
   const Guide guide = sampleGuide();
   ASSERT_EQ(guide.lessons.size(), 2u);
+  EXPECT_EQ(guide.dateOf(1), START);
   ASSERT_NE(guide.lesson({1, SUNDAY}), nullptr);
   EXPECT_EQ(guide.lesson({1, SUNDAY})->name, "Day");
   EXPECT_EQ(guide.lesson({3, SUNDAY}), nullptr);
@@ -59,16 +61,17 @@ TEST(PlanGuide, KeepsTheSundaysOfThePlan) {
 }
 
 TEST(PlanGuide, OpensToSundayOnlyWhenCaughtUp) {
-  Guide guide = sampleGuide(START + 7);
-  EXPECT_EQ(guide.overdue(), 2);
-  EXPECT_EQ(guide.opening(), (Key{1, 1}));
+  Guide guide = sampleGuide(START + 6);
   guide.setDone({1, 1}, true);
+  EXPECT_EQ(guide.overdue(), 0);  // the week is not over
+  EXPECT_EQ(guide.opening(), (Key{1, 2}));
   guide.setDone({1, 2}, true);
-  EXPECT_EQ(guide.opening(), (Key{2, SUNDAY}));
-  EXPECT_FALSE(guide.progress.isLessonDone(START));
-  EXPECT_TRUE(guide.finishPassage({2, SUNDAY}, 0));
+  EXPECT_EQ(guide.opening(), (Key{1, SUNDAY}));
+  EXPECT_FALSE(guide.finishPassage({1, SUNDAY}, 0));
+  EXPECT_TRUE(guide.finishPassage({1, SUNDAY}, 1));
+  EXPECT_TRUE(guide.progress.isLessonDone(START + 6));
   EXPECT_EQ(guide.opening(), (Key{2, 1}));
-  guide.today = START + 14;  // a Sunday without readings
+  guide.today = START + 20;  // a Sunday without readings
   guide.setDone({2, 1}, true);
   EXPECT_EQ(guide.opening(), (Key{4, 5}));
   guide.setDone({4, 5}, true);
@@ -76,43 +79,58 @@ TEST(PlanGuide, OpensToSundayOnlyWhenCaughtUp) {
   EXPECT_EQ(guide.opening(), (Key{4, 5}));
 }
 
-TEST(PlanGuide, ReadsTheNextSundayOnSaturday) {
+TEST(PlanGuide, IsBehindOnceTheSundayIsOver) {
   Guide guide = sampleGuide(START + 6);
+  EXPECT_EQ(guide.overdue(), 0);
+  guide.today = START + 7;
+  EXPECT_EQ(guide.overdue(), 2);
+  EXPECT_EQ(guide.opening(), (Key{1, 1}));
+}
+
+TEST(PlanGuide, ReadsTheNextSundayOnSaturday) {
+  Guide guide = sampleGuide(START + 5);
   guide.setDone({1, 1}, true);
   EXPECT_EQ(guide.opening(), (Key{1, 2}));
   guide.setDone({1, 2}, true);
-  EXPECT_EQ(guide.opening(), (Key{2, SUNDAY}));
-  EXPECT_TRUE(guide.finishPassage({2, SUNDAY}, 0));
-  EXPECT_EQ(guide.opening(), (Key{2, 1}));
-  guide.today = START + 7;
-  EXPECT_EQ(guide.opening(), (Key{2, 1}));
-  EXPECT_TRUE(guide.isUpToDate());
-  guide.today = START - 1;  // the plan starts tomorrow
   EXPECT_EQ(guide.opening(), (Key{1, SUNDAY}));
-  EXPECT_FALSE(guide.isUpToDate());
   guide.setDone({1, SUNDAY}, true);
+  EXPECT_EQ(guide.opening(), (Key{2, 1}));
+  guide.today = START + 6;
+  EXPECT_EQ(guide.opening(), (Key{2, 1}));
   EXPECT_TRUE(guide.isUpToDate());
-  guide = sampleGuide(START + 13);  // a Sunday without readings is next
-  for (const Key key : {Key{1, 1}, Key{1, 2}, Key{2, 1}}) guide.setDone(key, true);
-  EXPECT_EQ(guide.opening(), (Key{4, 5}));
+}
+
+TEST(PlanGuide, LeavesOutTheSundayBeforeWeekOne) {
+  Guide guide = sampleGuide(START - 2);  // a Saturday
+  EXPECT_EQ(guide.opening(), (Key{1, 1}));
+  guide.today = START - 1;
+  EXPECT_EQ(guide.opening(), (Key{1, 1}));
+  EXPECT_EQ(guide.step({1, 1}, -1), (Key{1, 1}));
+  EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({1, 1}, true);  // week 1 started early
+  EXPECT_TRUE(guide.isUpToDate());
+  EXPECT_EQ(guide.opening(), (Key{1, 2}));
 }
 
 TEST(PlanGuide, IsUpToDateOnceTodaysReadingIsDone) {
-  Guide guide = sampleGuide(START + 1);
+  Guide guide = sampleGuide(START);
   EXPECT_FALSE(guide.isUpToDate());
   guide.setDone({1, 1}, true);
   EXPECT_TRUE(guide.isUpToDate());
-  guide.today = START + 2;  // the next day asks for the next reading
+  guide.today = START + 1;  // the next day asks for the next reading
   EXPECT_FALSE(guide.isUpToDate());
   guide.setDone({1, 2}, true);
   guide.today = START + 5;  // the whole week is done
   EXPECT_TRUE(guide.isUpToDate());
-  guide.today = START + 7;  // a new week, with a Sunday reading
+  guide.today = START + 6;  // the Sunday has readings of its own
   EXPECT_FALSE(guide.isUpToDate());
-  guide.setDone({2, SUNDAY}, true);
+  guide.setDone({1, SUNDAY}, true);
   EXPECT_TRUE(guide.isUpToDate());
-  guide.today = START + 8;
+  guide.today = START + 7;
   EXPECT_FALSE(guide.isUpToDate());
+  guide.setDone({2, 1}, true);
+  guide.today = START + 20;  // a Sunday without readings
+  EXPECT_TRUE(guide.isUpToDate());
 }
 
 TEST(PlanGuide, IsNotUpToDateWhileBehind) {
@@ -168,12 +186,12 @@ TEST(PlanGuide, ASundayIsDoneWithItsLastPassage) {
 
 TEST(PlanGuide, StepsThroughTheCellsThatExist) {
   const Guide guide = sampleGuide();
-  EXPECT_EQ(guide.step({1, SUNDAY}, -1), (Key{1, SUNDAY}));
-  EXPECT_EQ(guide.step({1, SUNDAY}, 1), (Key{1, 1}));
-  EXPECT_EQ(guide.step({1, 2}, 1), (Key{2, SUNDAY}));
-  EXPECT_EQ(guide.step({2, 1}, 1), (Key{4, 5}));
+  EXPECT_EQ(guide.step({1, 1}, -1), (Key{1, 1}));
+  EXPECT_EQ(guide.step({1, 2}, 1), (Key{1, SUNDAY}));
+  EXPECT_EQ(guide.step({1, SUNDAY}, 1), (Key{2, 1}));
+  EXPECT_EQ(guide.step({2, SUNDAY}, 1), (Key{4, 5}));
   EXPECT_EQ(guide.step({4, 5}, 1), (Key{4, 5}));
-  EXPECT_EQ(guide.step({4, 5}, -1), (Key{2, 1}));
+  EXPECT_EQ(guide.step({4, 5}, -1), (Key{2, SUNDAY}));
 }
 
 TEST(PlanGuide, StepsByWeek) {
@@ -181,7 +199,7 @@ TEST(PlanGuide, StepsByWeek) {
   EXPECT_EQ(guide.stepWeek({1, 1}, 1), (Key{2, 1}));
   EXPECT_EQ(guide.stepWeek({1, 2}, 1), (Key{2, 1}));
   EXPECT_EQ(guide.stepWeek({2, 1}, 1), (Key{4, 5}));
-  EXPECT_EQ(guide.stepWeek({4, 5}, -1), (Key{2, 1}));
+  EXPECT_EQ(guide.stepWeek({4, 5}, -1), (Key{2, SUNDAY}));
   EXPECT_EQ(guide.stepWeek({1, 2}, -5), (Key{1, 2}));
   EXPECT_EQ(guide.stepWeek({1, 2}, 50), (Key{4, 5}));
 }

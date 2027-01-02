@@ -2989,6 +2989,9 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
     self->depth -= 1;
     return;
   }
+#if CROSSPOINT_BIBLE
+  if (self->chapterTitleDepth == self->depth - 1) self->addExcerptVerses();
+#endif
   // Check if any style state will change after we decrement depth
   // If so, we MUST flush the partWordBuffer with the CURRENT style first
   // Note: depth hasn't been decremented yet, so we check against (depth - 1)
@@ -3205,6 +3208,17 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
 #if CROSSPOINT_BIBLE
 bool ChapterHtmlSlimParser::outsideExcerpt(const uint32_t offset) const {
   return (offset < excerpt.start || offset >= excerpt.end) && chapterTitleDepth < 0 && !syntheticCharacterData;
+}
+
+// "Matthew 2" becomes "Matthew 2:1–12". A title without a chapter number, such as "Jude", takes a space.
+void ChapterHtmlSlimParser::addExcerptVerses() {
+  if (excerpt.verses.empty()) return;
+  std::string verses = std::exchange(excerpt.verses, {});
+  const char last = partWordBufferIndex > 0 ? partWordBuffer[partWordBufferIndex - 1] : ' ';
+  verses.insert(0, 1, last >= '0' && last <= '9' ? ':' : ' ');
+  syntheticCharacterData = true;
+  characterData(this, verses.data(), static_cast<int>(verses.size()));
+  syntheticCharacterData = false;
 }
 
 // The note is not in the chapter's text, so it counts toward neither the offsets nor the paragraphs.

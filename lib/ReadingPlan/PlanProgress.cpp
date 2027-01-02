@@ -126,7 +126,8 @@ bool Progress::read(JsonVariantConst doc) {
   start = -1;
   if (!doc["version"].is<int>() || doc["version"].as<int>() != VERSION) return false;
   const DayNumber saved = parseDate(doc["start"] | "");
-  if (saved != NO_DAY) start = sundayOf(saved);
+  // Weeks began on the day before, a Sunday, when the first plans were started.
+  if (saved != NO_DAY) start = mondayOf(saved + 1);
   Key key;
   for (JsonVariantConst item : doc["started"].as<JsonArrayConst>()) {
     const int passages = item[2] | 0;

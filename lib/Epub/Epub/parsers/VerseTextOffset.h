@@ -19,5 +19,6 @@ std::optional<uint32_t> findVerseTextOffset(const std::string& htmlPath, int ver
 struct VerseRange {
   uint32_t start = 0;
   uint32_t end = UINT32_MAX;
+  std::string verses;  // such as "1–12" or "5"; empty for the whole chapter
 };
 VerseRange findVerseRange(const std::string& htmlPath, int firstVerse, int lastVerse);

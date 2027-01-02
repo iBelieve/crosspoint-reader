@@ -69,6 +69,7 @@ class ChapterHtmlSlimParser {
   bool excerptStarted = false;  // some of its text was laid out
   int chapterTitleDepth = -1;   // -1 outside the chapter's title
   bool outsideExcerpt(uint32_t offset) const;
+  void addExcerptVerses();
   void addExcerptNote();
   bool bibleLayout = false;
   bool devotionalLayout = false;
