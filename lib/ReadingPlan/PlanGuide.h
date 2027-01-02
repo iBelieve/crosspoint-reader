@@ -9,8 +9,8 @@
 // A plan, its progress, and the Sundays beside it: what the plan screen shows and moves through.
 namespace readingplan {
 
-// The Sunday column. A Key with this day names the Sunday that its week begins on.
-inline constexpr uint8_t SUNDAY = 0;
+// The Sunday column. A Key with this day names the Sunday that its week ends on.
+inline constexpr uint8_t SUNDAY = DAYS_PER_WEEK + 1;
 
 struct Guide {
   Plan plan;
@@ -26,8 +26,8 @@ struct Guide {
   int lastWeek() const;
   // The week that today is in, or 0 when unknown or before the plan starts.
   int currentWeek() const;
-  // NO_DAY before the plan has a start.
-  DayNumber dateOf(Key key) const;
+  // The Monday of a week. NO_DAY before the plan has a start.
+  DayNumber dateOf(int week) const;
   // nullptr unless `key` is a Sunday with readings.
   const Lesson* lesson(Key key) const;
   bool has(Key key) const { return key.day == SUNDAY ? lesson(key) != nullptr : plan.find(key) >= 0; }
@@ -47,8 +47,8 @@ struct Guide {
   int overdue() const { return countOverdue(plan, progress, currentWeek()); }
   // The Sunday readings from sundayToOpen(), or the first unread reading, or the last one.
   Key opening() const;
-  // True when nothing is overdue and today's reading is done: any reading finished today, the Sunday
-  // readings of today or tomorrow, or the whole week. Without a clock, only when the whole plan is done.
+  // True when nothing is overdue and today's reading is done: any reading finished today, or the whole
+  // week, which on a Sunday includes the Sunday readings. Without a clock, only when the whole plan is done.
   bool isUpToDate() const;
   bool allDone() const { return progress.firstUnread(plan) < 0; }
 

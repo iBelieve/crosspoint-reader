@@ -631,6 +631,7 @@ void Section::findExcerpt(const int firstVerse, const int lastVerse, ChapterExce
       [firstVerse, lastVerse](const std::string& path) { return findVerseRange(path, firstVerse, lastVerse); });
   excerpt.start = range.start;
   excerpt.end = range.end;
+  excerpt.verses = range.verses;
 }
 #endif
 

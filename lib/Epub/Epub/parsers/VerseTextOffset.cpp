@@ -8,6 +8,8 @@
 #include <XmlParserUtils.h>
 #include <expat.h>
 
+#include <algorithm>
+
 #include "Epub/VisibleTextUtils.h"
 
 namespace {
@@ -20,6 +22,7 @@ struct Scanner {
   bool byVerse = false;
   VerseRange* range = nullptr;  // when set, finds the verses from targetVerse to lastVerse
   int lastVerse = 0;
+  int lastSeen = 0;          // the last verse in the range
   uint32_t lastTextEnd = 0;  // where the last text outside headings and verse numbers ended
   uint32_t targetOffset = 0;
   int targetVerse = 0;
@@ -73,6 +76,8 @@ void XMLCALL onEnd(void* userData, const XML_Char* name) {
     if (s.lastVerse > 0 && s.verse > s.lastVerse) {
       s.range->end = s.lastTextEnd;
       s.stop();
+    } else {
+      s.lastSeen = s.verse;
     }
     return;
   }
@@ -178,6 +183,13 @@ VerseRange findVerseRange(const std::string& htmlPath, const int firstVerse, con
   scan(htmlPath, scanner);
   // The chapter ends before the first verse, so nothing of it belongs to the range.
   if (scanner.targetVerse > 0 && scanner.verse > 0) range.start = scanner.offset;
+  const bool cut = range.end != UINT32_MAX;
+  const int first = std::max(firstVerse, 1);
+  const int last = cut ? lastVerse : scanner.lastSeen;
+  if ((first > 1 || cut) && first <= last) {
+    range.verses = std::to_string(first);
+    if (last > first) range.verses += "\xE2\x80\x93" + std::to_string(last);
+  }
   return range;
 }
 

@@ -18,19 +18,20 @@ inline constexpr DayNumber NO_DAY = -1;
 // Reads "2027-01-10". NO_DAY for anything else.
 DayNumber parseDate(std::string_view text);
 std::string dateText(DayNumber day);
-// The Sunday on or before `day`. Plan weeks begin on it.
+// The first and last day of the plan week that `day` is in. Saturday and Sunday are for catching up.
+DayNumber mondayOf(DayNumber day);
 DayNumber sundayOf(DayNumber day);
 
-// The Sunday that week 1 of a plan begins on, for a plan opened first on `today`.
+// The Monday that week 1 of a plan begins on, for a plan opened first on `today`.
 // Late in a week it is the next one, so that nobody starts out behind.
 DayNumber startOfPlan(DayNumber today);
 // The plan's week on `today`; below 1 before the plan starts.
 int weekOn(DayNumber start, DayNumber today);
-DayNumber sundayOfWeek(DayNumber start, int week);
+DayNumber mondayOfWeek(DayNumber start, int week);
 // Unread readings from the weeks before `week`.
 int countOverdue(const Plan& plan, const Progress& progress, int week);
-// The Sunday whose readings the plan opens to: today, or tomorrow on a Saturday. NO_DAY unless they are
-// unread and every reading from the weeks before that Sunday is done.
+// The Sunday whose readings the plan opens to: today, or tomorrow on a Saturday. NO_DAY before week 1, or unless they
+// are unread and every reading up to that Sunday is done.
 DayNumber sundayToOpen(const Plan& plan, const Progress& progress, DayNumber start, DayNumber today);
 
 inline constexpr size_t MAX_LECTIONARY_PASSAGES = 8;

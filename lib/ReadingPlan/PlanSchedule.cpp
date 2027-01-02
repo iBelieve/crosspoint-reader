@@ -11,8 +11,8 @@ namespace readingplan {
 namespace {
 constexpr int WEEK = 7;
 
-// 0 for Sunday. January 1, 1970 was a Thursday.
-int weekday(const DayNumber day) { return (day + 4) % WEEK; }
+// 0 for Monday. January 1, 1970 was a Thursday.
+int weekday(const DayNumber day) { return (day + 3) % WEEK; }
 
 // -1 unless every character is a digit.
 int digits(const std::string_view text) {
@@ -50,16 +50,18 @@ std::string dateText(const DayNumber day) {
   return text;
 }
 
-DayNumber sundayOf(const DayNumber day) { return day - weekday(day); }
+DayNumber mondayOf(const DayNumber day) { return day - weekday(day); }
+
+DayNumber sundayOf(const DayNumber day) { return mondayOf(day) + WEEK - 1; }
 
 DayNumber startOfPlan(const DayNumber today) {
-  constexpr int LAST_START_WEEKDAY = 2;  // Tuesday leaves five days
-  return sundayOf(today) + (weekday(today) > LAST_START_WEEKDAY ? WEEK : 0);
+  constexpr int LAST_START_WEEKDAY = 2;  // Wednesday leaves five days
+  return mondayOf(today) + (weekday(today) > LAST_START_WEEKDAY ? WEEK : 0);
 }
 
-int weekOn(const DayNumber start, const DayNumber today) { return (sundayOf(today) - start) / WEEK + 1; }
+int weekOn(const DayNumber start, const DayNumber today) { return (mondayOf(today) - start) / WEEK + 1; }
 
-DayNumber sundayOfWeek(const DayNumber start, const int week) { return start + (week - 1) * WEEK; }
+DayNumber mondayOfWeek(const DayNumber start, const int week) { return start + (week - 1) * WEEK; }
 
 int countOverdue(const Plan& plan, const Progress& progress, const int week) {
   int count = 0;
@@ -72,9 +74,10 @@ int countOverdue(const Plan& plan, const Progress& progress, const int week) {
 }
 
 DayNumber sundayToOpen(const Plan& plan, const Progress& progress, const DayNumber start, const DayNumber today) {
-  const DayNumber sunday = sundayOf(today + 1);
+  const DayNumber sunday = sundayOf(today);
+  const int week = weekOn(start, sunday);
   const bool opens =
-      sunday >= today && !progress.isLessonDone(sunday) && countOverdue(plan, progress, weekOn(start, sunday)) == 0;
+      week > 0 && sunday - today <= 1 && !progress.isLessonDone(sunday) && countOverdue(plan, progress, week + 1) == 0;
   return opens ? sunday : NO_DAY;
 }
 

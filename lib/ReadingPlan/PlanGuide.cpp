@@ -4,6 +4,10 @@
 
 namespace readingplan {
 
+namespace {
+DayNumber sundayIn(const Guide& guide, const int week) { return sundayOf(guide.dateOf(week)); }
+}  // namespace
+
 bool Guide::begin() {
   if (progress.start >= 0 || today == NO_DAY) return false;
   progress.start = startOfPlan(today);
@@ -30,13 +34,13 @@ int Guide::currentWeek() const {
   return std::max(0, weekOn(progress.start, today));
 }
 
-DayNumber Guide::dateOf(const Key key) const {
-  return progress.start < 0 ? NO_DAY : sundayOfWeek(progress.start, key.week);
+DayNumber Guide::dateOf(const int week) const {
+  return progress.start < 0 ? NO_DAY : mondayOfWeek(progress.start, week);
 }
 
 const Lesson* Guide::lesson(const Key key) const {
   if (key.day != SUNDAY || progress.start < 0) return nullptr;
-  const DayNumber day = dateOf(key);
+  const DayNumber day = sundayIn(*this, key.week);
   const auto at = std::lower_bound(lessons.begin(), lessons.end(), day,
                                    [](const Lesson& other, const DayNumber wanted) { return other.day < wanted; });
   return at != lessons.end() && at->day == day ? &*at : nullptr;
@@ -62,12 +66,12 @@ bool Guide::isIn(const Key key, const bible::Index& index) const {
 }
 
 bool Guide::isDone(const Key key) const {
-  return key.day == SUNDAY ? progress.isLessonDone(dateOf(key)) : progress.isDone(key);
+  return key.day == SUNDAY ? progress.isLessonDone(sundayIn(*this, key.week)) : progress.isDone(key);
 }
 
 void Guide::setDone(const Key key, const bool done) {
   if (key.day == SUNDAY) {
-    progress.setLessonDone(dateOf(key), done);
+    progress.setLessonDone(sundayIn(*this, key.week), done);
   } else {
     progress.setDone(key, done, today);
   }
@@ -92,11 +96,11 @@ bool Guide::finishPassage(const Key key, const int index) {
 bool Guide::isUpToDate() const {
   if (allDone()) return true;
   if (today == NO_DAY || overdue() > 0) return false;
+  if (progress.isDoneOn(today)) return true;
   const int week = currentWeek();
-  const DayNumber sunday = sundayOf(today + 1);  // today or tomorrow, when that is a Sunday
-  const bool sundayDone = sunday >= today && progress.isLessonDone(sunday) &&
-                          countOverdue(plan, progress, weekOn(progress.start, sunday)) == 0;
-  return progress.isDoneOn(today) || sundayDone || (week > 0 && countOverdue(plan, progress, week + 1) == 0);
+  if (week == 0 || countOverdue(plan, progress, week + 1) > 0) return false;
+  const Key sunday{static_cast<uint8_t>(week), SUNDAY};
+  return today != sundayOf(today) || !lesson(sunday) || isDone(sunday);
 }
 
 Key Guide::opening() const {
@@ -112,10 +116,10 @@ Key Guide::opening() const {
 
 Key Guide::step(const Key from, const int delta) const {
   const int direction = delta < 0 ? -1 : 1;
-  constexpr int COLUMNS = DAYS_PER_WEEK + 1;
-  for (int at = from.week * COLUMNS + from.day + direction; at >= COLUMNS && at < (lastWeek() + 1) * COLUMNS;
+  constexpr int COLUMNS = SUNDAY;
+  for (int at = from.week * COLUMNS + from.day - 1 + direction; at >= COLUMNS && at < (lastWeek() + 1) * COLUMNS;
        at += direction) {
-    const Key key{static_cast<uint8_t>(at / COLUMNS), static_cast<uint8_t>(at % COLUMNS)};
+    const Key key{static_cast<uint8_t>(at / COLUMNS), static_cast<uint8_t>(at % COLUMNS + 1)};
     if (has(key)) return key;
   }
   return from;
@@ -126,10 +130,10 @@ Key Guide::stepWeek(const Key from, const int weeks) const {
   const Key target{static_cast<uint8_t>(week), from.day};
   if (week == from.week) return from;
   if (has(target)) return target;
-  for (int distance = 1; distance <= DAYS_PER_WEEK; ++distance) {
+  for (int distance = 1; distance < SUNDAY; ++distance) {
     for (const int day : {from.day - distance, from.day + distance}) {
       const Key near{static_cast<uint8_t>(week), static_cast<uint8_t>(day)};
-      if (day >= SUNDAY && day <= DAYS_PER_WEEK && has(near)) return near;
+      if (day >= 1 && day <= SUNDAY && has(near)) return near;
     }
   }
   // An empty week: go on to the closest reading.

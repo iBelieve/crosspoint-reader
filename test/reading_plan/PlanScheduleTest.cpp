@@ -32,22 +32,26 @@ TEST(PlanSchedule, ReadsDates) {
   }
 }
 
-TEST(PlanSchedule, WeeksBeginOnSunday) {
-  EXPECT_EQ(sundayOf(day("2027-01-03")), day("2027-01-03"));
-  EXPECT_EQ(sundayOf(day("2027-01-09")), day("2027-01-03"));
-  const DayNumber start = day("2027-01-03");
-  EXPECT_EQ(weekOn(start, day("2027-01-01")), 0);
-  EXPECT_EQ(weekOn(start, day("2027-01-03")), 1);
-  EXPECT_EQ(weekOn(start, day("2027-01-09")), 1);
-  EXPECT_EQ(weekOn(start, day("2027-01-10")), 2);
-  EXPECT_EQ(sundayOfWeek(start, 2), day("2027-01-10"));
+TEST(PlanSchedule, WeeksRunFromMondayToSunday) {
+  EXPECT_EQ(mondayOf(day("2027-01-04")), day("2027-01-04"));
+  EXPECT_EQ(mondayOf(day("2027-01-10")), day("2027-01-04"));
+  EXPECT_EQ(sundayOf(day("2027-01-04")), day("2027-01-10"));
+  EXPECT_EQ(sundayOf(day("2027-01-10")), day("2027-01-10"));
+  const DayNumber start = day("2027-01-04");
+  EXPECT_EQ(weekOn(start, day("2027-01-03")), 0);
+  EXPECT_EQ(weekOn(start, day("2026-12-27")), -1);
+  EXPECT_EQ(weekOn(start, day("2027-01-04")), 1);
+  EXPECT_EQ(weekOn(start, day("2027-01-10")), 1);
+  EXPECT_EQ(weekOn(start, day("2027-01-11")), 2);
+  EXPECT_EQ(mondayOfWeek(start, 2), day("2027-01-11"));
 }
 
 TEST(PlanSchedule, ALateStartWaitsForTheNextWeek) {
-  EXPECT_EQ(startOfPlan(day("2027-01-03")), day("2027-01-03"));
-  EXPECT_EQ(startOfPlan(day("2027-01-05")), day("2027-01-03"));
-  EXPECT_EQ(startOfPlan(day("2027-01-06")), day("2027-01-10"));
-  EXPECT_EQ(startOfPlan(day("2027-01-01")), day("2027-01-03"));
+  EXPECT_EQ(startOfPlan(day("2027-01-02")), day("2027-01-04"));
+  EXPECT_EQ(startOfPlan(day("2027-01-03")), day("2027-01-04"));
+  EXPECT_EQ(startOfPlan(day("2027-01-04")), day("2027-01-04"));
+  EXPECT_EQ(startOfPlan(day("2027-01-06")), day("2027-01-04"));
+  EXPECT_EQ(startOfPlan(day("2027-01-07")), day("2027-01-11"));
 }
 
 TEST(PlanSchedule, OnlyPastWeeksAreOverdue) {
@@ -64,32 +68,23 @@ TEST(PlanSchedule, OnlyPastWeeksAreOverdue) {
 
 TEST(PlanSchedule, OpensToSundayOnlyWhenCaughtUp) {
   const Plan plan = samplePlan();
-  const DayNumber start = day("2027-01-03");
+  const DayNumber start = day("2027-01-04");
   const DayNumber sunday = day("2027-01-10");
   Progress progress;
-  EXPECT_EQ(sundayToOpen(plan, progress, start, start), start);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, start - 1), NO_DAY);  // the Sunday before the plan starts
+  EXPECT_EQ(sundayToOpen(plan, progress, start, start - 2), NO_DAY);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, start), NO_DAY);
   progress.setDone({1, 1}, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
   EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), NO_DAY);
   progress.setDone({1, 2}, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 2), NO_DAY);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), sunday);
   EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), sunday);
   EXPECT_EQ(sundayToOpen(plan, progress, start, sunday + 1), NO_DAY);
   progress.setLessonDone(sunday, true);
+  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
   EXPECT_EQ(sundayToOpen(plan, progress, start, sunday), NO_DAY);
-}
-
-TEST(PlanSchedule, OpensToTheNextSundayOnASaturdayOnceTheWeekIsDone) {
-  const Plan plan = samplePlan();
-  const DayNumber start = day("2027-01-03");
-  const DayNumber sunday = day("2027-01-10");
-  Progress progress;
-  EXPECT_EQ(sundayToOpen(plan, progress, start, start - 1), start);  // the day before the plan starts
-  progress.setDone({1, 1}, true);
-  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
-  progress.setDone({1, 2}, true);
-  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), sunday);
-  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 2), NO_DAY);
-  progress.setLessonDone(sunday, true);
-  EXPECT_EQ(sundayToOpen(plan, progress, start, sunday - 1), NO_DAY);
 }
 
 TEST(PlanSchedule, ReadsLessons) {

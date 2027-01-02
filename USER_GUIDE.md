@@ -846,16 +846,16 @@ Each devotional EPUB covers one calendar year. Name it for its year, such as `20
 
 Copy a plan to the SD card as `/Bibles/reading-plan.txt`, beside your Bibles. **Daily Reading** then appears on the Home screen. For Sunday readings, also copy `/Bibles/lectionary.txt`. The [reading plan format](docs/reading-plan-format.md) describes both files.
 
-**Daily Reading** opens the plan on your next unread reading. Each row is a week, with its Sunday's date and five numbered readings. The current week is underlined. The passages of the selected reading are below, with a box beside each one that is checked once you have read it.
+**Daily Reading** opens the plan on your next unread reading. Each row is a week, with its Monday's date and five numbered readings. Saturday and Sunday are for catching up. The current week is underlined. The passages of the selected reading are below, with a box beside each one that is checked once you have read it.
 
 - The front buttons move by one reading and the side buttons by one week. Hold a front button to move by a week, or a side button to move by four.
 - Press **Confirm** to read in the Bible version you used last. Hold **Confirm** to mark the reading done or not done yourself.
-- A reading shows only its own verses. The approximate date of the events is under each chapter's title, when the plan gives one. Sunday readings have no dates.
+- A reading shows only its own verses, and names them in the title when they are part of a chapter, such as "Matthew 2:1–12". The approximate date of the events is under each chapter's title, when the plan gives one. Sunday readings have no dates.
 - Turning past the end of a passage opens the next one. Turning past the last one marks the reading done and shows what is next. Hold a page button to skip between passages without marking them.
 - While reading, press **Confirm** for the plan, or hold it for the Bible menu. Verse numbers and text settings are the same as in the [Bible](#54-bible-x4-classic-only). Your place in the Bible itself does not move. Readings have no bookmarks, and the version list shows only Bibles that have every passage.
-- Week 1 starts on the Sunday of the week you first open the plan, or on the next one from Wednesday on. Readings from past weeks count as readings to catch up. The plan never skips them.
-- The **S** box holds the Sunday readings. They never count as readings to catch up. On a Sunday the plan opens on them if you are caught up. On a Saturday it opens on the next day's, once all of this week's readings are done.
-- The calendar icon on the Home screen gets a check mark when you have no readings to catch up and have finished one today, or all of this week's. A new day starts at 4 AM.
+- Week 1 starts on the Monday of the week you first open the plan, or on the next one from Thursday on. You can start reading before then. Sunday readings begin with week 1. Readings from past weeks count as readings to catch up. The plan never skips them.
+- The **S** box holds the Sunday readings. They never count as readings to catch up. On a Sunday, and on the Saturday before it, the plan opens on them once all readings up to that week are done.
+- The calendar icon on the Home screen gets a check mark when you have no readings to catch up and have finished one today, or all of this week's. On a Sunday that includes the Sunday readings. A new day starts at 4 AM.
 - If the clock is not set, the plan works without dates, Sunday readings, and the check mark on Home.
 
 Progress stays on this device and is not synced.

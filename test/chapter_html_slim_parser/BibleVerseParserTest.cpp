@@ -729,6 +729,71 @@ TEST_F(BibleVerseParser, SkippedHeadingsLeaveNoGapAfterTheFirstParagraph) {
   EXPECT_EQ(part.find("three").y - part.find("two").y, part.find("four").y - part.find("three").y);
 }
 
+TEST_F(BibleVerseParser, NamesTheVersesOfAPartOfAChapter) {
+  write(CHAPTER);
+  const auto verses = [this](const int first, const int last) { return findVerseRange(path, first, last).verses; };
+  EXPECT_EQ(verses(0, 0), "");
+  EXPECT_EQ(verses(1, 7), "");
+  EXPECT_EQ(verses(1, 0), "");
+  EXPECT_EQ(verses(0, 99), "");
+  EXPECT_EQ(verses(1, 2),
+            "1\xE2\x80\x93"
+            "2");
+  EXPECT_EQ(verses(0, 2),
+            "1\xE2\x80\x93"
+            "2");
+  EXPECT_EQ(verses(3, 3), "3");
+  EXPECT_EQ(verses(3, 0),
+            "3\xE2\x80\x93"
+            "7");
+  EXPECT_EQ(verses(3, 99),
+            "3\xE2\x80\x93"
+            "7");
+  EXPECT_EQ(verses(7, 7), "7");
+  EXPECT_EQ(verses(8, 9), "");
+}
+
+TEST_F(BibleVerseParser, TitleNamesTheVersesOfAnExcerpt) {
+  write(CHAPTER);
+  bibleLayout = true;
+  const Layout whole = layout(false);
+  const VerseRange range = findVerseRange(path, 3, 4);
+  excerpt = {"c. 30 AD", range.start, range.end, range.verses};
+  const Layout part = layout(false);
+  // A line may break after the dash, so the range is two pieces.
+  const std::string first = "1:3\xE2\x80\x93";
+  EXPECT_EQ(part.text(), "Mark " + first + " 4 c. 30 AD Second 3 three 4 four");
+  EXPECT_EQ(part.find(first).style, whole.find("Mark").style);
+  EXPECT_EQ(part.find("4").style, whole.find("Mark").style);
+  EXPECT_EQ(part.find("three").start, whole.find("three").start);
+  // What the reader adds ends where the title does, so highlights and clippings of the text below leave it out.
+  const uint32_t titleEnd = whole.find("1").end;
+  EXPECT_EQ(part.find(first).start, whole.find("1").start);
+  EXPECT_EQ(part.find(first).end, titleEnd);
+  for (const char* added : {"4", "c.", "30", "AD"}) {
+    EXPECT_EQ(part.find(added).start, titleEnd) << added;
+    EXPECT_EQ(part.find(added).end, titleEnd) << added;
+  }
+  EXPECT_EQ(part.find("Second").start, whole.find("Second").start);
+  EXPECT_EQ(part.find("Second").end, whole.find("Second").end);
+  write("<h2 class=\"chapter\">Jude</h2><p>" + verse(1) + "one " + verse(2) + "two</p>");
+  excerpt = {"", 0, ChapterExcerpt::TO_THE_END, "2"};
+  EXPECT_EQ(layout(false).text(), "Jude 2 1 one 2 two");
+}
+
+TEST_F(BibleVerseParser, HiddenTitleLeavesTheTextItsOffsets) {
+  loadCss("h2 { display: none; }");
+  write(CHAPTER);
+  bibleLayout = true;
+  const Layout whole = layout(false);
+  const VerseRange range = findVerseRange(path, 3, 4);
+  excerpt = {"", range.start, range.end, range.verses};
+  const Layout part = layout(false);
+  EXPECT_EQ(part.text(), "Second 3 three 4 four");
+  EXPECT_EQ(part.find("Second").end, whole.find("Second").end);
+  EXPECT_EQ(part.find("three").end, whole.find("three").end);
+}
+
 TEST_F(BibleVerseParser, NoteStandsUnderTheChapterTitle) {
   loadCss("h2 { margin: 0 0 1em 0; } h3 { text-align: left; }");
   write(CHAPTER);
@@ -750,5 +815,6 @@ TEST(ChapterExcerpt, SignatureTellsLayoutsApart) {
   EXPECT_NE(dated.signature(), 0u);
   EXPECT_NE(dated.signature(), ChapterExcerpt{"c. 971 BC"}.signature());
   EXPECT_NE(dated.signature(), (ChapterExcerpt{"c. 970 BC", 5}).signature());
+  EXPECT_NE((ChapterExcerpt{"", 5, 9, "1"}).signature(), (ChapterExcerpt{"", 5, 9, "2"}).signature());
   EXPECT_NE((ChapterExcerpt{"", 5}).signature(), (ChapterExcerpt{"", 0, 5}).signature());
 }

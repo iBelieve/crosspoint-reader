@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <climits>
 #include <cstdlib>
+#include <string_view>
 
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -387,9 +388,15 @@ bool ClipSelectionActivity::buildSelectedText(const int first, const int last, s
     char separator = '\0';
     if (i > 0) {
       const WordBox& previous = words[order[i - 1]];
-      const bool sourceKnown = previous.endOffset != UINT32_MAX && current.startOffset != UINT32_MAX;
-      const bool separated = sourceKnown ? current.startOffset > previous.endOffset
-                                         : current.row != previous.row || current.x > previous.x + previous.width + 2;
+      // Text that layout added, such as a reading's verses in the title, has an empty range.
+      const bool added = previous.startOffset == previous.endOffset || current.startOffset == current.endOffset;
+      const bool sourceKnown = !added && previous.endOffset != UINT32_MAX && current.startOffset != UINT32_MAX;
+      const bool gap = current.x > previous.x + previous.width + 2 || previous.x > current.x + current.width + 2;
+      // A line may break after the dash of a verse range.
+      const bool newRow =
+          current.row != previous.row && !(added && std::string_view(previous.text).ends_with("\u2013"));
+      const bool separated =
+          sourceKnown ? current.startOffset > previous.endOffset : newRow || (current.row == previous.row && gap);
       if (current.paragraphStart) {
         separator = '\n';
       } else if (separated) {
@@ -440,6 +447,8 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
     result.startOffset = std::min(result.startOffset, words[i].startOffset);
     result.endOffset = std::max(result.endOffset, words[i].endOffset);
   }
+  // Only text that layout added: it has no place in the chapter, so the clipping goes by page and word.
+  if (result.startOffset == result.endOffset) result.startOffset = result.endOffset = UINT32_MAX;
   setResult(std::move(result));
   finish();
 }
