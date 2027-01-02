@@ -72,7 +72,7 @@ void FlashcardSyncActivity::onExit() {
   silentRestartToFlashcards();
 }
 
-void FlashcardSyncActivity::sync() {
+bool FlashcardSyncActivity::sync() {
   // The calls block, so the button has to be read from inside them.
   bool cancelled = false;
   unsigned long readAt = millis();
@@ -85,14 +85,20 @@ void FlashcardSyncActivity::sync() {
                 mappedInput.wasPressed(MappedInputManager::Button::Back);
     return cancelled;
   });
+  return cancelled;
 }
 
 void FlashcardSyncActivity::loop() {
   if (!finished) {
     requestUpdateAndWait();  // shows "Syncing" before the calls block
-    sync();
+    const bool cancelled = sync();
     finished = true;
-    requestUpdate();  // after a cancel, letting go of Back leaves
+    // After a cancel, letting go of Back leaves. A power click has no release to wait for.
+    if (cancelled && !mappedInput.isPressed(MappedInputManager::Button::Back)) {
+      finish();
+      return;
+    }
+    requestUpdate();
     return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
