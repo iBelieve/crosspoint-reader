@@ -11,6 +11,7 @@
 #include "FlashcardSession.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "util/EarlyPowerClick.h"
 
 // Shows one card after another from a deck and saves an answer for each.
 class FlashcardStudyActivity final : public Activity {
@@ -69,6 +70,7 @@ class FlashcardStudyActivity final : public Activity {
   size_t page = 0;
   const char* problem = nullptr;  // shown instead of the card until the next step
   std::atomic<bool> seen{false};  // set by the render task once this side or page is on the screen
+  EarlyPowerClick earlyPower;
   OptionPopup menu;
   uint32_t waitUntil = 0;
   unsigned long shownAt = 0;

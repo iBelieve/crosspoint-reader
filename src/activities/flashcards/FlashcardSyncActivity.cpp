@@ -72,25 +72,33 @@ void FlashcardSyncActivity::onExit() {
   silentRestartToFlashcards();
 }
 
-void FlashcardSyncActivity::sync() {
+bool FlashcardSyncActivity::sync() {
   // The calls block, so the button has to be read from inside them.
   bool cancelled = false;
   unsigned long readAt = millis();
   status = flashcardSync::run([this, &cancelled, &readAt] {
     if (cancelled || millis() - readAt < BUTTON_READ_MS) return cancelled;
     readAt = millis();
-    mappedInput.update(true);  // a power click is kept for the main loop
-    cancelled = mappedInput.isPressed(MappedInputManager::Button::Back);
+    mappedInput.update(true);
+    // A power click that acts as Back is only reported as an edge, for one update.
+    cancelled = mappedInput.isPressed(MappedInputManager::Button::Back) ||
+                mappedInput.wasPressed(MappedInputManager::Button::Back);
     return cancelled;
   });
+  return cancelled;
 }
 
 void FlashcardSyncActivity::loop() {
   if (!finished) {
     requestUpdateAndWait();  // shows "Syncing" before the calls block
-    sync();
+    const bool cancelled = sync();
     finished = true;
-    requestUpdate();  // after a cancel, letting go of Back leaves
+    // After a cancel, letting go of Back leaves. A power click has no release to wait for.
+    if (cancelled && !mappedInput.isPressed(MappedInputManager::Button::Back)) {
+      finish();
+      return;
+    }
+    requestUpdate();
     return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||

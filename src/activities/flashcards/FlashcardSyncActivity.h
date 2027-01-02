@@ -18,7 +18,7 @@ class FlashcardSyncActivity final : public Activity {
   bool preventAutoSleep() override { return !finished; }
 
  private:
-  void sync();
+  bool sync();  // true if it was cancelled
 
   bool finished = false;
   flashcards::SyncStatus status = flashcards::SyncStatus::Ok;

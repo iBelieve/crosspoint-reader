@@ -309,13 +309,21 @@ void FlashcardStudyActivity::loop() {
     finish();
     return;
   }
-  if (!seen) {
+  const bool ready = seen;
+  const bool early = earlyPower.update(millis(), ready,
+                                       mappedInput.isPressed(Button::Power) || mappedInput.wasReleased(Button::Power));
+  if (!ready) {
     // A quick second press must not act on what is not on the screen yet, nor when it ends after that.
     for (const Button button : {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down}) {
       if (mappedInput.isPressed(button)) mappedInput.suppressNextRelease(button);
     }
     return;
   }
+  // The same for a power click that acts as Back or Confirm. Only such a click is pressed and released at once.
+  const auto clicked = [this](const Button button) {
+    return mappedInput.wasPressed(button) && mappedInput.wasReleased(button);
+  };
+  if (early && (clicked(Button::Back) || clicked(Button::Confirm))) return;
   if (menu.isActive()) {
     menu.handleInput(mappedInput, [this] { requestUpdate(); });
     if (menu.isActive()) return;

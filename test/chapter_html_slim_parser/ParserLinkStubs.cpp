@@ -12,9 +12,11 @@ const char* lookupHtmlEntity(const char*, size_t) { return nullptr; }
 
 #include <BidiUtils.h>
 
-// Tests that need hyphenation set this; every word then breaks after its second letter.
+// Breaks at a soft hyphen. Tests that need more set the flag; every other word then breaks after its second letter.
 bool breakEveryWordForTest = false;
 std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& word, bool) {
+  const size_t softHyphen = word.find("\xC2\xAD");
+  if (softHyphen != std::string::npos) return {{softHyphen + 2, true}};
   if (!breakEveryWordForTest || word.size() < 4) return {};
   return {{2, true}};
 }
@@ -30,5 +32,5 @@ ImageToFramebufferDecoder* ImageDecoderFactory::getDecoder(const std::string&) {
 void ImageBlock::render(GfxRenderer&, int, int) {}
 void ImageBlock::renderPlaceholder(GfxRenderer&, int, int) const {}
 bool ImageBlock::needsDecode() const { return false; }
-bool ImageBlock::serialize(HalFile&) { return false; }
+bool ImageBlock::serialize(serialization::BufferedFileWriter&) { return false; }
 std::unique_ptr<ImageBlock> ImageBlock::deserialize(HalFile&) { return nullptr; }

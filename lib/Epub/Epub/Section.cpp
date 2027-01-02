@@ -103,7 +103,9 @@ namespace {
 // v86: Bible verse number gaps, wrapped poetry and the space below headings changed.
 // v87: Bible lists wrap like poetry.
 // v88: Text that is not justified is not hyphenated, unless the reader aligns all text left.
-constexpr uint8_t SECTION_FILE_VERSION = 88;
+// v89: Upstream's v85 to v87: footnotes are stored on the page their reference is drawn on, headings follow the font
+//      weight of the book's CSS, and words with a dash or word joiner at an edge ("word\u2014") are hyphenated.
+constexpr uint8_t SECTION_FILE_VERSION = 89;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
